@@ -1,5 +1,6 @@
-from validar_datos import *
+from suma import sumar
 from division import division
+from validar_datos import *
 
 print("Iniciando calculadora")
 todo_validado = False
@@ -30,7 +31,7 @@ operando_2 = int(operando_2)
 
 match operador:
     case "+":
-        print("Falta la operación sumar")
+        print(sumar(operando_1, operando_2))
         # sumar
     case "-":
         print("Falta la operación restar")
