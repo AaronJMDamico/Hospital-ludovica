@@ -1,5 +1,6 @@
+from suma import sumar
+from division import division
 from validar_datos import *
-from suma import *
 
 print("Iniciando calculadora")
 todo_validado = False
@@ -29,14 +30,18 @@ operando_1 = int(operando_1)
 operando_2 = int(operando_2)
 
 match operador:
-  case "+":
-    print(sumar(operando_1, operando_2))
-  case "-":
-    print("Falta la operación restar")
-    #restar
-  case "*":
-    print("Falta la operación multiplicar")
-    #multiplicar
-  case "/":
-    print("Falta la operación dividir")
-    #dividir
+    case "+":
+        print(sumar(operando_1, operando_2))
+        # sumar
+    case "-":
+        print("Falta la operación restar")
+        # restar
+    case "*":
+        print("Falta la operación multiplicar")
+        # multiplicar
+    case "/":
+        res = division(operando_1, operando_2)
+        if res is None:
+            print("No se puede dividir por 0")
+        else:
+            print(f"{res:.2f}")
