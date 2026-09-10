@@ -1,6 +1,7 @@
-from suma import sumar
 from division import division
 from multiplicar import multiplicar
+from resta import restar
+from suma import sumar
 from validar_datos import *
 
 print("Iniciando calculadora")
@@ -33,13 +34,10 @@ operando_2 = int(operando_2)
 match operador:
     case "+":
         print(sumar(operando_1, operando_2))
-        # sumar
     case "-":
-        print("Falta la operación restar")
-        # restar
+        print(restar(operando_1, operando_2))
     case "*":
         print(multiplicar(operando_1, operando_2))
-        # multiplicar
     case "/":
         res = division(operando_1, operando_2)
         if res is None:
