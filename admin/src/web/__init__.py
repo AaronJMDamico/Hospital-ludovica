@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, render_template
 
 
 def create_app(env="development", static_folder="../../static"):
@@ -6,6 +6,6 @@ def create_app(env="development", static_folder="../../static"):
 
     @app.route('/')
     def home():
-        return '¡Hola Mundo!'
+        return render_template('home.html')
 
     return app
