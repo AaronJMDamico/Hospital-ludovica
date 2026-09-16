@@ -1,12 +1,45 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    {% block head %}
     <meta charset="UTF-8">
-    <title>{% block title %}Mi Aplicación{% endblock %}</title>
+    <!--  --> 
+    <title>{% block title %}Sitio Web {% endblock %}</title> 
+    <!-- title define el texto que aparece en la pestana o en resultados de busqueda -->
+    {% block head %}
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     {% endblock %}
 </head>
+
 <body>
-    {% block content %}{% endblock %}
+    <header>
+        {% block header %}
+        <h1>Nombre del Sitio</h1>
+        <!-- seccion superior/encabezado de pagina --> 
+        {% endblock %}
+    </header>
+    <nav>
+    <!-- indica que el contenido del interior es una seccion denavegacion con enlaces primarios --> 
+        {% block nav %}
+        <!-- Extender o cambiar enlaces de navegación -->
+        <a href="/">Inicio</a>
+        <a href="/acerca">Acerca de</a>
+        <a href="/contacto">Contacto</a>
+        <!-- enlaces de navegacion -->
+        {% endblock %}
+    </nav>
+
+    <main> 
+        {% block content %}
+            Contenido principal de la página
+        {% endblock %}
+    </main>
+
+    <footer>
+        {% block footer %}
+        <!-- Personalizar pie de página -->
+        <p> &copy; {{ current_year }} Nombre del Sitio. Todos los derechos reservados. </p>
+        {% endblock %}
+    </footer>
 </body>
 </html>
