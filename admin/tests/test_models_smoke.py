@@ -1,6 +1,6 @@
 from flask import Flask
 from web.extensions import db
-from web import models  # noqa: F401  (fuerza a registrar todos los modelos)
+from app.database import models  # noqa: F401  (fuerza a registrar todos los modelos)
 
 app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
