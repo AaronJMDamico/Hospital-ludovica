@@ -15,7 +15,8 @@ dependencies = [
 ]
 
 [tool.poetry]
-packages = [{include = "web", from = "src"}]
+packages = [{include = "web", from = "src"},
+            {include = "app"},]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
