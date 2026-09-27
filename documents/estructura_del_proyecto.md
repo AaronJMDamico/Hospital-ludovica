@@ -53,13 +53,6 @@ code/
 │       ├── __init__.py
 │       ├── test_constraints.py
 │       └── test_models_smoke.py
-└── calculadora_ACT_1/
-    ├── calculadora.py
-    ├── division.py
-    ├── multiplicar.py
-    ├── resta.py
-    ├── suma.py
-    └── validar_datos.py
 ```
 
 ## 2. Gestión de dependencias
