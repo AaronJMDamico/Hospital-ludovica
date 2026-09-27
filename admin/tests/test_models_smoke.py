@@ -1,5 +1,5 @@
 from flask import Flask
-from web.extensions import db
+from app.database.extensions import db
 from app.database import models  # noqa: F401  (fuerza a registrar todos los modelos)
 
 app = Flask(__name__)
