@@ -1,5 +1,5 @@
 from datetime import datetime
-from web.extensions import db
+from app.database.extensions import db
 
 
 class HistorialOperacion(db.Model):

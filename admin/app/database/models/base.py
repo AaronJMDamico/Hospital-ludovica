@@ -1,4 +1,4 @@
-from web.extensions import db
+from app.database.extensions import db
 
 
 class TipoComida(db.Model):
