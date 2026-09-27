@@ -25,7 +25,7 @@ class Cupo(db.Model):
 class Pedido(db.Model):
     __tablename__ = "pedido"
     id = db.Column(db.Integer, primary_key=True)
-    fecha = db.Column(db.Date, nullable=False)
+    fecha = db.Column(db.Date, nullable=False, index=True)
     fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
     fecha_modificacion = db.Column(
         db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -33,7 +33,7 @@ class Pedido(db.Model):
     sector_id = db.Column(db.Integer, db.ForeignKey(
         "sector.id"), nullable=False)
     estado_pedido_id = db.Column(db.Integer, db.ForeignKey(
-        "estado_pedido.id"), nullable=False)
+        "estado_pedido.id"), nullable=False, index=True)
     creado_por_id = db.Column(
         db.Integer, db.ForeignKey("usuario.id"), nullable=False)
     modificado_por_id = db.Column(
@@ -100,7 +100,7 @@ class Entrega(db.Model):
     __tablename__ = "entrega"
     id = db.Column(db.Integer, primary_key=True)
     fecha_hora = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False)
+        db.DateTime, default=datetime.utcnow, nullable=False, index=True)
 
     usuario_id = db.Column(db.Integer, db.ForeignKey(
         "usuario.id"), nullable=False)

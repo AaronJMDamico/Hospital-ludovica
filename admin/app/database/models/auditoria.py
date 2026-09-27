@@ -15,3 +15,7 @@ class HistorialOperacion(db.Model):
 
     usuario_id = db.Column(db.Integer, db.ForeignKey(
         "usuario.id"), nullable=False)
+
+    __table_args__ = (
+        db.Index("ix_historial_entidad", "entidad", "entidad_id"),
+    )
