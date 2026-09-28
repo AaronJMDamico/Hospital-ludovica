@@ -9,39 +9,43 @@ class Request(db.Model):
 
     __tablename__ = "pedido"
     __table_args__ = (
-        db.UniqueConstraint("sector_id", "fecha", name="uq_pedido_sector_fecha"),
+        db.UniqueConstraint("sector_id", "fecha",
+                            name="uq_pedido_sector_fecha"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
     fecha = db.Column(db.Date, nullable=False)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    fecha_creacion = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False)
     fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
 
-    sector_id = db.Column(db.Integer, db.ForeignKey("sector.id"), nullable=False)
+    sector_id = db.Column(db.Integer, db.ForeignKey(
+        "sector.id"), nullable=False)
     estado_pedido_id = db.Column(
         db.Integer, db.ForeignKey("estado_pedido.id"), nullable=False
     )
-    creado_por_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
+    creado_por_id = db.Column(
+        db.Integer, db.ForeignKey("usuario.id"), nullable=False)
     modificado_por_id = db.Column(
         db.Integer, db.ForeignKey("usuario.id"), nullable=True
     )
 
     sector = db.relationship("Sector", back_populates="pedidos")
-    estado_pedido = db.relationship("EstadoPedido", back_populates="pedidos")
+    estado_pedido = db.relationship("RequestState", back_populates="pedidos")
     creado_por = db.relationship(
-        "Usuario", foreign_keys=[creado_por_id], back_populates="pedidos_creados"
+        "User", foreign_keys=[creado_por_id], back_populates="pedidos_creados"
     )
     modificado_por = db.relationship(
-        "Usuario",
+        "User",
         foreign_keys=[modificado_por_id],
         back_populates="pedidos_modificados",
     )
 
     detalles = db.relationship(
-        "PedidoDetalle", back_populates="pedido", cascade="all, delete-orphan"
+        "RequestDetail", back_populates="pedido", cascade="all, delete-orphan"
     )
     autorizacion = db.relationship(
-        "Autorizacion", back_populates="pedido", uselist=False
+        "Authorization", back_populates="pedido", uselist=False
     )
 
     def __repr__(self):
@@ -69,20 +73,23 @@ class RequestDetail(db.Model):
     tipo_comida_id = db.Column(
         db.Integer, db.ForeignKey("tipo_comida.id"), nullable=False
     )
-    persona_id = db.Column(db.Integer, db.ForeignKey("personal.id"), nullable=False)
-    tipo_menu_id = db.Column(db.Integer, db.ForeignKey("tipo_menu.id"), nullable=False)
+    persona_id = db.Column(db.Integer, db.ForeignKey(
+        "personal.id"), nullable=False)
+    tipo_menu_id = db.Column(db.Integer, db.ForeignKey(
+        "tipo_menu.id"), nullable=False)
     condicion_id = db.Column(
         db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=False
     )
 
-    pedido = db.relationship("Pedido", back_populates="detalles")
-    tipo_comida = db.relationship("TipoComida", back_populates="pedido_detalles")
-    persona = db.relationship("Personal", back_populates="pedido_detalles")
-    tipo_menu = db.relationship("TipoMenu", back_populates="pedido_detalles")
-    condicion = db.relationship("CondicionSolicitud", back_populates="pedido_detalles")
+    pedido = db.relationship("Request", back_populates="detalles")
+    tipo_comida = db.relationship("FoodType", back_populates="pedido_detalles")
+    persona = db.relationship("Staff", back_populates="pedido_detalles")
+    tipo_menu = db.relationship("MenuType", back_populates="pedido_detalles")
+    condicion = db.relationship(
+        "RequestCondition", back_populates="pedido_detalles")
 
     autorizacion_detalle = db.relationship(
-        "AutorizacionDetalle", back_populates="pedido_detalle", uselist=False
+        "AuthorizationDetail", back_populates="pedido_detalle", uselist=False
     )
 
     def __repr__(self):

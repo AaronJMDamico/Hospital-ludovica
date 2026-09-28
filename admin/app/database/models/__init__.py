@@ -30,7 +30,7 @@ __all__ = [
     "MenuType",
     "OperationHistory",
     "Permission",
-    "Personal",
+    "Staff",
     "Quota",
     "Request",
     "RequestCondition",

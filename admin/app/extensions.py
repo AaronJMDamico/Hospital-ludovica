@@ -3,7 +3,9 @@
 Se definen acá, separadas de la application factory, para evitar
 importaciones circulares entre app/__init__.py y app/models/.
 """
-from flask import Migrate, Session, SQLAlchemy
+from flask_migrate import Migrate
+from flask_session import Session
+from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
 migrate = Migrate()

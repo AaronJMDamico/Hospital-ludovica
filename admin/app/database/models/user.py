@@ -21,29 +21,32 @@ class User(db.Model):
     dni = db.Column(db.String(10), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     activo = db.Column(db.Boolean, default=True, nullable=False)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    fecha_creacion = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False)
     fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
 
     rol_id = db.Column(db.Integer, db.ForeignKey("rol.id"), nullable=False)
-    sector_id = db.Column(db.Integer, db.ForeignKey("sector.id"), nullable=True)
+    sector_id = db.Column(
+        db.Integer, db.ForeignKey("sector.id"), nullable=True)
 
-    rol = db.relationship("Rol", back_populates="usuarios")
+    rol = db.relationship("Role", back_populates="usuarios")
     sector = db.relationship("Sector", back_populates="usuarios")
-    personal = db.relationship("Personal", back_populates="usuario", uselist=False)
+    personal = db.relationship(
+        "Staff", back_populates="usuario", uselist=False)
     tokens = db.relationship(
-        "TokenAcceso", back_populates="usuario", cascade="all, delete-orphan"
+        "AccessToken", back_populates="usuario", cascade="all, delete-orphan"
     )
     pedidos_creados = db.relationship(
-        "Pedido", back_populates="creado_por", foreign_keys="Pedido.creado_por_id"
+        "Request", back_populates="creado_por", foreign_keys="Request.creado_por_id"
     )
     pedidos_modificados = db.relationship(
-        "Pedido",
+        "Request",
         back_populates="modificado_por",
-        foreign_keys="Pedido.modificado_por_id",
+        foreign_keys="Request.modificado_por_id",
     )
-    autorizaciones = db.relationship("Autorizacion", back_populates="usuario")
-    entregas = db.relationship("Entrega", back_populates="usuario")
-    historial = db.relationship("HistorialOperacion", back_populates="usuario")
+    autorizaciones = db.relationship("Authorization", back_populates="usuario")
+    entregas = db.relationship("Delivery", back_populates="usuario")
+    historial = db.relationship("OperationHistory", back_populates="usuario")
 
     def __repr__(self):
         return f"<Usuario {self.email}>"

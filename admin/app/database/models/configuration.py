@@ -24,12 +24,14 @@ class Configuration(db.Model):
 
     __tablename__ = "configuracion"
     __table_args__ = (
-        db.CheckConstraint("items_por_pagina > 0", name="ck_configuracion_items_positivos"),
+        db.CheckConstraint("items_por_pagina > 0",
+                           name="ck_configuracion_items_positivos"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
     items_por_pagina = db.Column(db.Integer, nullable=False, default=25)
-    sitio_en_mantenimiento = db.Column(db.Boolean, nullable=False, default=False)
+    sitio_en_mantenimiento = db.Column(
+        db.Boolean, nullable=False, default=False)
     mensaje_mantenimiento = db.Column(
         db.String(255),
         nullable=False,
