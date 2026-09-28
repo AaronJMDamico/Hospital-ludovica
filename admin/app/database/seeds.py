@@ -1,0 +1,349 @@
+"""Script de inicialización (seeding) de datos por defecto del sistema.
+
+Este módulo es el único responsable de crear y confirmar (``commit``) los
+datos iniciales del sistema: catálogos fijos, roles y permisos base,
+sectores de ejemplo, la fila única de ``Configuracion`` y un usuario
+Administrador inicial para poder acceder por primera vez a la aplicación
+privada.
+
+Los modelos (``app/models/*.py``) no deben decidir cuándo persistir datos
+por su cuenta: esa responsabilidad se concentra acá, de forma explícita y
+auditable. Cada función de seed es idempotente: puede ejecutarse varias
+veces (por ejemplo en cada deploy) sin duplicar registros, porque siempre
+verifica primero si el dato ya existe antes de insertarlo.
+
+Uso típico (ajustar el import del factory de la app según el proyecto)::
+
+    from app import create_app
+    from app.extensions import db
+    from app.seeds import run_seeds
+
+    app = create_app()
+    with app.app_context():
+        run_seeds()
+
+También puede exponerse como comando de Flask CLI, por ejemplo::
+
+    @app.cli.command("seed")
+    def seed_command():
+        run_seeds()
+"""
+import bcrypt
+
+from app.database.models.catalogues import (
+    CondicionSolicitud,
+    EstadoPedido,
+    TipoComida,
+    TipoMenu,
+    TipoPersonal,
+)
+from app.database.models.configuration import Configuracion
+from app.database.models.permission import Permiso
+from app.database.models.role import Rol, RolPermiso
+from app.database.models.sector import Sector
+from app.database.models.user import Usuario
+from app.extensions import db
+
+# ---------------------------------------------------------------------------
+# Datos por defecto
+# ---------------------------------------------------------------------------
+
+TIPOS_PERSONAL = [
+    # (nombre, requiere_sector)
+    ("Residente", False),
+    ("Personal Fijo", True),
+]
+
+TIPOS_MENU = ["General", "Vegetariano", "Celiaco"]
+
+TIPOS_COMIDA = ["Desayuno", "Almuerzo", "Merienda", "Cena"]
+
+ESTADOS_PEDIDO = ["Confirmado", "Autorizado", "Rechazado"]
+
+CONDICIONES_SOLICITUD = ["Regular", "Excepcion"]
+
+# Sectores de ejemplo tomados textualmente de la consigna (Etapa 1, nota [*2]).
+# La consigna permite instanciar solo algunos o la totalidad; se cargan todos
+# para no tener que elegir un subconjunto arbitrario.
+SECTORES = [
+    "Medicos Internos",
+    "Medicos De Guardia (Urg)",
+    "Quirofano",
+    "Equipo De Guardia",
+    "Intendencia",
+    "Policia",
+    "Mantenimiento",
+    "Electricidad",
+    "Conmutador",
+    "Admision De Camas",
+    "Prep De Materiales",
+    "Laboratorio De Guardia",
+    "Economia Y Gestion",
+    "Hemoterapia",
+    "Secretarias De Guardia Estadistica",
+    "Rayos",
+    "Esterilizacion",
+    "Ssp",
+    "Mensajeria",
+    "Ate",
+    "Limpieza",
+    "Cefli",
+    "Lavadero",
+    "Salud Mental",
+    "Quirofano Cardiovascular",
+    "Alimentacion",
+    "Direccion",
+    "Deposito Central",
+    "Alegria Intensiva",
+    "Estadistica",
+    "Neurocirugia",
+    "Hermanas",
+    "Residentes Jefes",
+    "Niño Sano 63 Y 16",
+    "Genetica Idip",
+]
+
+# Roles del sistema (Etapa 1, sección "Roles del sistema").
+ROLES = ["Administrador", "Jefe de Servicio", "Servicio de Alimentacion", "Sector Comedor"]
+
+# Permisos base siguiendo el patrón modulo_accion propuesto en la consigna.
+# Se listan los módulos de la Etapa 1; se pueden ampliar en la Etapa 2 sin
+# afectar los ya creados, ya que la carga es idempotente.
+MODULOS_CON_CRUD_COMPLETO = [
+    "usuario",
+    "sector",
+    "personal",
+    "tipo_personal",
+    "tipo_menu",
+    "cupo",
+    "pedido",
+    "entrega",
+]
+ACCIONES_CRUD = ["index", "show", "new", "update", "destroy"]
+
+# Permisos puntuales que no siguen el CRUD estándar de 5 acciones.
+PERMISOS_ADICIONALES = [
+    ("rol_index", "Listar roles"),
+    ("rol_asignar", "Asignar rol a un usuario"),
+    ("usuario_bloquear", "Bloquear o desbloquear un usuario"),
+    ("configuracion_show", "Consultar parámetros generales del sistema"),
+    ("configuracion_update", "Modificar parámetros generales del sistema"),
+    ("pedido_autorizar", "Autorizar o rechazar un pedido"),
+    ("pedido_rechazar", "Rechazar un pedido"),
+]
+
+# Credenciales del administrador inicial. Deben cambiarse en el primer login;
+# se seedean solo para poder acceder por primera vez a la aplicación privada.
+ADMIN_EMAIL = "admin@hospital-ludovica.gob.ar"
+ADMIN_PASSWORD_INICIAL = "CambiarInmediatamente123"
+ADMIN_DNI = "00000000"
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _hash_password(password: str) -> str:
+    """Genera el hash seguro de una contraseña usando bcrypt.
+
+    Nota: si la aplicación ya centraliza el hasheo de contraseñas en otro
+    módulo (por ejemplo ``app.auth.security``), reemplazar esta función por
+    esa utilidad para no duplicar la lógica de seguridad en dos lugares.
+    """
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def _get_or_create(modelo, defaults=None, **filtros):
+    """Busca una fila por ``filtros``; si no existe, la crea con ``defaults``.
+
+    No hace commit: cada función de seed decide cuándo confirmar la
+    transacción, de modo que un grupo de inserciones relacionadas quede
+    en una sola unidad atómica.
+    """
+    instancia = modelo.query.filter_by(**filtros).first()
+    if instancia is not None:
+        return instancia, False
+    datos = {**filtros, **(defaults or {})}
+    instancia = modelo(**datos)
+    db.session.add(instancia)
+    db.session.flush()  # asigna id sin cerrar la transacción
+    return instancia, True
+
+
+# ---------------------------------------------------------------------------
+# Seeds por módulo
+# ---------------------------------------------------------------------------
+
+
+def seed_tipos_personal():
+    """Carga los tipos de personal predefinidos (Residente, Personal Fijo)."""
+    for nombre, requiere_sector in TIPOS_PERSONAL:
+        _get_or_create(
+            TipoPersonal, nombre=nombre, defaults={"requiere_sector": requiere_sector}
+        )
+    db.session.commit()
+
+
+def seed_tipos_menu():
+    """Carga los tipos de menú predefinidos (General, Vegetariano, Celíaco)."""
+    for nombre in TIPOS_MENU:
+        _get_or_create(TipoMenu, nombre=nombre)
+    db.session.commit()
+
+
+def seed_tipos_comida():
+    """Carga los tipos de comida predefinidos (Desayuno, Almuerzo, Merienda, Cena)."""
+    for nombre in TIPOS_COMIDA:
+        _get_or_create(TipoComida, nombre=nombre)
+    db.session.commit()
+
+
+def seed_estados_pedido():
+    """Carga los estados posibles de un pedido (Confirmado, Autorizado, Rechazado)."""
+    for nombre in ESTADOS_PEDIDO:
+        _get_or_create(EstadoPedido, nombre=nombre)
+    db.session.commit()
+
+
+def seed_condiciones_solicitud():
+    """Carga las condiciones de una solicitud (Regular, Excepción)."""
+    for nombre in CONDICIONES_SOLICITUD:
+        _get_or_create(CondicionSolicitud, nombre=nombre)
+    db.session.commit()
+
+
+def seed_sectores():
+    """Carga los sectores/servicios de ejemplo listados en la consigna."""
+    for nombre in SECTORES:
+        _get_or_create(Sector, nombre=nombre, defaults={"activo": True})
+    db.session.commit()
+
+
+def seed_permisos():
+    """Carga los permisos base siguiendo el patrón ``modulo_accion``."""
+    for modulo in MODULOS_CON_CRUD_COMPLETO:
+        for accion in ACCIONES_CRUD:
+            nombre = f"{modulo}_{accion}"
+            _get_or_create(
+                Permiso,
+                nombre=nombre,
+                defaults={"descripcion": f"Permiso para {accion} sobre {modulo}"},
+            )
+    for nombre, descripcion in PERMISOS_ADICIONALES:
+        _get_or_create(Permiso, nombre=nombre, defaults={"descripcion": descripcion})
+    db.session.commit()
+
+
+def seed_roles():
+    """Carga los cuatro roles del sistema."""
+    for nombre in ROLES:
+        _get_or_create(Rol, nombre=nombre)
+    db.session.commit()
+
+
+def seed_rol_permisos():
+    """Asigna al rol Administrador todos los permisos existentes.
+
+    Los demás roles operativos (Jefe de Servicio, Servicio de Alimentación,
+    Sector Comedor) no reciben permisos por defecto en este seed: sus
+    permisos puntuales dependen de las reglas de negocio de cada módulo y
+    quedan a criterio del equipo asignarlos según se implementen los
+    endpoints correspondientes.
+    """
+    admin = Rol.query.filter_by(nombre="Administrador").first()
+    if admin is None:
+        raise RuntimeError(
+            "El rol Administrador no existe. Ejecutar seed_roles() antes de "
+            "seed_rol_permisos()."
+        )
+    for permiso in Permiso.query.all():
+        _get_or_create(RolPermiso, rol_id=admin.id, permiso_id=permiso.id)
+    db.session.commit()
+
+
+def seed_configuracion():
+    """Crea la única fila de ``Configuracion`` si todavía no existe.
+
+    A diferencia de ``Configuracion.obtener()`` (que solo consulta), este
+    seed es el único punto del sistema autorizado a crear y confirmar la
+    fila de configuración inicial.
+    """
+    if Configuracion.query.first() is None:
+        db.session.add(Configuracion())
+        db.session.commit()
+
+
+def seed_usuario_admin():
+    """Crea un usuario Administrador inicial para el primer acceso.
+
+    La contraseña queda hasheada, nunca en texto plano. Debe cambiarse
+    apenas se realice el primer login; este seed solo garantiza que exista
+    una puerta de entrada al sistema recién desplegado.
+    """
+    rol_admin = Rol.query.filter_by(nombre="Administrador").first()
+    if rol_admin is None:
+        raise RuntimeError(
+            "El rol Administrador no existe. Ejecutar seed_roles() antes de "
+            "seed_usuario_admin()."
+        )
+    _get_or_create(
+        Usuario,
+        email=ADMIN_EMAIL,
+        defaults={
+            "nombre": "Administrador",
+            "apellido": "Sistema",
+            "dni": ADMIN_DNI,
+            "password_hash": _hash_password(ADMIN_PASSWORD_INICIAL),
+            "activo": True,
+            "rol_id": rol_admin.id,
+            "sector_id": None,
+        },
+    )
+    db.session.commit()
+
+
+# ---------------------------------------------------------------------------
+# Orquestador
+# ---------------------------------------------------------------------------
+
+
+def run_seeds():
+    """Ejecuta todos los seeds en el orden correcto según sus dependencias.
+
+    Debe llamarse dentro de un contexto de aplicación Flask activo
+    (``app.app_context()``), ya que todas las operaciones usan
+    ``db.session``.
+    """
+    # 1. Catálogos sin dependencias de FK.
+    seed_tipos_personal()
+    seed_tipos_menu()
+    seed_tipos_comida()
+    seed_estados_pedido()
+    seed_condiciones_solicitud()
+    seed_sectores()
+
+    # 2. Permisos y roles (independientes entre sí hasta el paso 3).
+    seed_permisos()
+    seed_roles()
+
+    # 3. Asociación rol-permiso (depende de 2).
+    seed_rol_permisos()
+
+    # 4. Configuración general del sistema.
+    seed_configuracion()
+
+    # 5. Usuario administrador inicial (depende del rol Administrador).
+    seed_usuario_admin()
+
+    print("Seed completado correctamente.")
+
+
+if __name__ == "__main__":
+    # Ajustar este import según el factory real de la aplicación
+    # (por ejemplo: from app import create_app).
+    from app import create_app
+
+    app = create_app()
+    with app.app_context():
+        run_seeds()
