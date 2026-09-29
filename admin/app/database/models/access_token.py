@@ -17,12 +17,14 @@ class AccessToken(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     token_hash = db.Column(db.String(255), unique=True, nullable=False)
-    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    usuario_id = db.Column(db.Integer, db.ForeignKey(
+        "usuario.id"), nullable=False)
+    fecha_creacion = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False)
     fecha_expiracion = db.Column(db.DateTime, nullable=False)
     revocado = db.Column(db.Boolean, default=False, nullable=False)
 
-    usuario = db.relationship("Usuario", back_populates="tokens")
+    usuario = db.relationship("User", back_populates="tokens")
 
     def __repr__(self):
         return f"<TokenAcceso usuario_id={self.usuario_id}>"

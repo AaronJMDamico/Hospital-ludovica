@@ -11,9 +11,9 @@ class Role(db.Model):
     nombre = db.Column(db.String(50), unique=True, nullable=False)
     descripcion = db.Column(db.String(255))
 
-    usuarios = db.relationship("Usuario", back_populates="rol")
+    usuarios = db.relationship("User", back_populates="rol")
     permisos = db.relationship(
-        "RolPermiso", back_populates="rol", cascade="all, delete-orphan"
+        "RolePermission", back_populates="rol", cascade="all, delete-orphan"
     )
 
     def __repr__(self):
@@ -36,8 +36,8 @@ class RolePermission(db.Model):
         db.Integer, db.ForeignKey("permiso.id", ondelete="CASCADE"), nullable=False
     )
 
-    rol = db.relationship("Rol", back_populates="permisos")
-    permiso = db.relationship("Permiso", back_populates="roles")
+    rol = db.relationship("Role", back_populates="permisos")
+    permiso = db.relationship("Permission", back_populates="roles")
 
     def __repr__(self):
         return f"<RolPermiso rol_id={self.rol_id} permiso_id={self.permiso_id}>"
