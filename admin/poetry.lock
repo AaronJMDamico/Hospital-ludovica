@@ -807,4 +807,4 @@ email = ["email-validator (>=2.0)"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.14"
-content-hash = "55fa1df191d164c20630a715d7f10539af75690374b16dcd012058ee12c03e2e"
+content-hash = "4d456f3c1ab3f3dc93fa6dfe1b2a4882c760610dbc4693c0ee6abda22f40e84c"
