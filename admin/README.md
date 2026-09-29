@@ -18,9 +18,32 @@ de esa manera se actualizan solos los archivos mencionados en el paso 2
 
 
 ## Ejecución
-Paso 1. Pararte dentro de la carpeta 'admin'
 
-Paso 2. ejecutar el siguiente comando 'poetry run flask --app web run'
+### Desarrollo
 
-Nota: Si se quiere ejecutar la aplicacion el modo debug, se debe ejecutar este comando
-    'poetry run flask --app web:create_app --debug run'
+```bash
+# 1. Instalar dependencias de Python (poetry install)
+
+# 2. Instalar dependencias de Node.js
+npm install
+
+# 3. Compilar CSS en modo watch (recompila automáticamente al guardar)
+npm run watch:css
+
+# 4. Ejecutar Flask en modo debug (en otra terminal)
+poetry run flask --app web:create_app --debug run
+```
+
+### Producción
+
+```bash
+# 1. Instalar dependencias
+poetry install
+npm install
+
+# 2. Compilar CSS minificado
+npm run build:css
+
+# 3. Ejecutar Flask
+poetry run flask --app web run
+```

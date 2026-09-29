@@ -1,0 +1,22 @@
+/* static/src/input.css */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import "tailwindcss";
+@import "flowbite/src/themes/default";
+
+@plugin "flowbite/plugin";
+
+@source "../../node_modules/flowbite";
+
+@theme {
+  --color-primary-50:  oklch(97.0% 0.012 22);
+  --color-primary-100: oklch(93.0% 0.030 22);
+  --color-primary-200: oklch(87.0% 0.060 22);
+  --color-primary-300: oklch(78.0% 0.095 22);
+  --color-primary-400: oklch(67.0% 0.130 22);
+  --color-primary-500: oklch(0.762 0.203 150.964);
+  --color-primary-600: oklch(0.794 0.196 154.514);
+  --color-primary-700: oklch(40.0% 0.160 22);
+  --color-primary-800: oklch(31.0% 0.135 22);
+  --color-primary-900: oklch(22.0% 0.100 22);
+}

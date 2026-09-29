@@ -7,7 +7,7 @@
     <!-- title define el texto que aparece en la pestana o en resultados de busqueda -->
     {% block head %}
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+        <link rel="stylesheet" href="{{url_for('static',filename='dist/output.css')}}">
     {% endblock %}
 </head>
 
@@ -42,4 +42,7 @@
         {% endblock %}
     </footer>
 </body>
+
+<script src="{{url_for('static', filename='dist/flowbite.min.js')}}"></script>
+
 </html>
