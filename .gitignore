@@ -13,3 +13,4 @@ htmlcov/
 
 # Local environment files
 .env
+/.idea
