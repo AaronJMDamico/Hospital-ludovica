@@ -1,12 +1,17 @@
 from flask_wtf import FlaskForm
-from wtforms import PasswordField, EmailField
-from wtforms.validators import DataRequired, Email
+from wtforms import EmailField, PasswordField
+from wtforms.validators import DataRequired, Email, Length
 
-class LoginForm (FlaskForm):
-    Email = EmailField('Email',
-                       validators=[DataRequired("Este campo es obligatorio"), Email ("El campo debe ser un correo electrónico válido")],
-                       description="Ingrese su correo electrónico")
-    
-    Password = PasswordField('Contraseña',
-                             validators=[DataRequired("Este campo es obligatorio")],
-                             description="Ingrese su contraseña")
+
+class LoginForm(FlaskForm):
+    email = EmailField('Email',
+                       validators=[DataRequired("Este campo es obligatorio"),
+                                   Email("El campo debe ser un correo electrónico"),
+                                   Length(max=120)],
+                       filters=[lambda v: v.strip().lower() if v else v],
+                       description='ejemplo@correo.com')
+
+    password = PasswordField('Contraseña',
+                             validators=[DataRequired("Este campo es obligatorio"),
+                                         Length(min=6, max=120)],
+                             description='Contraseña')
