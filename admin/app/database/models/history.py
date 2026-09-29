@@ -21,5 +21,9 @@ class OperationHistory(db.Model):
 
     usuario = db.relationship("User", back_populates="historial")
 
+    __table_args__ = (
+        db.Index("ix_historial_entidad", "entidad", "entidad_id"),
+    )
+
     def __repr__(self):
         return f"<HistorialOperacion {self.entidad}#{self.entidad_id} {self.accion}>"

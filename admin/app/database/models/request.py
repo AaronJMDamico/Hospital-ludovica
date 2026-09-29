@@ -14,7 +14,7 @@ class Request(db.Model):
     )
 
     id = db.Column(db.Integer, primary_key=True)
-    fecha = db.Column(db.Date, nullable=False)
+    fecha = db.Column(db.Date, nullable=False, index=True)
     fecha_creacion = db.Column(
         db.DateTime, default=datetime.utcnow, nullable=False)
     fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
@@ -22,7 +22,7 @@ class Request(db.Model):
     sector_id = db.Column(db.Integer, db.ForeignKey(
         "sector.id"), nullable=False)
     estado_pedido_id = db.Column(
-        db.Integer, db.ForeignKey("estado_pedido.id"), nullable=False
+        db.Integer, db.ForeignKey("estado_pedido.id"), nullable=False, index=True
     )
     creado_por_id = db.Column(
         db.Integer, db.ForeignKey("usuario.id"), nullable=False)

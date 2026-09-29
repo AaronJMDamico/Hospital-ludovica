@@ -11,7 +11,7 @@ class Delivery(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     fecha_hora = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False)
+        db.DateTime, default=datetime.utcnow, nullable=False, index=True)
     usuario_id = db.Column(db.Integer, db.ForeignKey(
         "usuario.id"), nullable=False)
     responsable_id = db.Column(
