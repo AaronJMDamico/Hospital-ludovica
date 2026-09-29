@@ -2,7 +2,7 @@ from flask import Flask, render_template
 from flask import abort
 
 from web.handler import errores
-from app.database.extensions import db, migrate
+from app.extensions import db, migrate
 from app.config import Config
 
 
