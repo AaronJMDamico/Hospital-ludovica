@@ -10,9 +10,12 @@ class Delivery(db.Model):
     __tablename__ = "entrega"
 
     id = db.Column(db.Integer, primary_key=True)
-    fecha_hora = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
-    responsable_id = db.Column(db.Integer, db.ForeignKey("personal.id"), nullable=False)
+    fecha_hora = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey(
+        "usuario.id"), nullable=False)
+    responsable_id = db.Column(
+        db.Integer, db.ForeignKey("personal.id"), nullable=False)
 
     usuario = db.relationship("User", back_populates="entregas")
     responsable = db.relationship("Staff", back_populates="entregas_retiradas")
@@ -31,14 +34,16 @@ class DeliveryDetail(db.Model):
     __tablename__ = "entrega_detalle"
 
     id = db.Column(db.Integer, primary_key=True)
-    entrega_id = db.Column(db.Integer, db.ForeignKey("entrega.id"), nullable=False)
+    entrega_id = db.Column(db.Integer, db.ForeignKey(
+        "entrega.id"), nullable=False)
     autorizacion_detalle_id = db.Column(
         db.Integer,
         db.ForeignKey("autorizacion_detalle.id"),
         unique=True,
         nullable=False,
     )
-    tipo_menu_id = db.Column(db.Integer, db.ForeignKey("tipo_menu.id"), nullable=False)
+    tipo_menu_id = db.Column(db.Integer, db.ForeignKey(
+        "tipo_menu.id"), nullable=False)
 
     entrega = db.relationship("Delivery", back_populates="detalles")
     autorizacion_detalle = db.relationship(

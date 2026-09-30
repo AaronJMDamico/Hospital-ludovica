@@ -2,7 +2,7 @@
 
 Este módulo es el único responsable de crear y confirmar (``commit``) los
 datos iniciales del sistema: catálogos fijos, roles y permisos base,
-sectores de ejemplo, la fila única de ``Configuracion`` y un usuario
+sectores de ejemplo, la fila única de ``Configuration`` y un usuario
 Administrador inicial para poder acceder por primera vez a la aplicación
 privada.
 
@@ -32,18 +32,17 @@ También puede exponerse como comando de Flask CLI, por ejemplo::
 import bcrypt
 
 from app.database.models.catalogues import (
-    RequestCondition as CondicionSolicitud,
-    RequestState as EstadoPedido,
-    FoodType as TipoComida,
-    MenuType as TipoMenu,
-    StaffType as TipoPersonal,
+    FoodType,
+    MenuType,
+    RequestCondition,
+    RequestState,
+    StaffType,
 )
-from app.database.models.configuration import Configuration as Configuracion
-from app.database.models.permission import Permission as Permiso
-from app.database.models.role import Role as Rol, RolePermission as RolPermiso
+from app.database.models.configuration import Configuration
+from app.database.models.permission import Permission
+from app.database.models.role import Role, RolePermission
 from app.database.models.sector import Sector
-from app.database.models.user import User as Usuario
-
+from app.database.models.user import User
 from app.extensions import db
 
 # ---------------------------------------------------------------------------
@@ -106,7 +105,8 @@ SECTORES = [
 ]
 
 # Roles del sistema (Etapa 1, sección "Roles del sistema").
-ROLES = ["Administrador", "Jefe de Servicio", "Servicio de Alimentacion", "Sector Comedor"]
+ROLES = ["Administrador", "Jefe de Servicio",
+         "Servicio de Alimentacion", "Sector Comedor"]
 
 # Permisos base siguiendo el patrón modulo_accion propuesto en la consigna.
 # Se listan los módulos de la Etapa 1; se pueden ampliar en la Etapa 2 sin
@@ -182,7 +182,8 @@ def seed_tipos_personal():
     """Carga los tipos de personal predefinidos (Residente, Personal Fijo)."""
     for nombre, requiere_sector in TIPOS_PERSONAL:
         _get_or_create(
-            TipoPersonal, nombre=nombre, defaults={"requiere_sector": requiere_sector}
+            StaffType, nombre=nombre, defaults={
+                "requiere_sector": requiere_sector}
         )
     db.session.commit()
 
@@ -190,28 +191,28 @@ def seed_tipos_personal():
 def seed_tipos_menu():
     """Carga los tipos de menú predefinidos (General, Vegetariano, Celíaco)."""
     for nombre in TIPOS_MENU:
-        _get_or_create(TipoMenu, nombre=nombre)
+        _get_or_create(MenuType, nombre=nombre)
     db.session.commit()
 
 
 def seed_tipos_comida():
     """Carga los tipos de comida predefinidos (Desayuno, Almuerzo, Merienda, Cena)."""
     for nombre in TIPOS_COMIDA:
-        _get_or_create(TipoComida, nombre=nombre)
+        _get_or_create(FoodType, nombre=nombre)
     db.session.commit()
 
 
 def seed_estados_pedido():
     """Carga los estados posibles de un pedido (Confirmado, Autorizado, Rechazado)."""
     for nombre in ESTADOS_PEDIDO:
-        _get_or_create(EstadoPedido, nombre=nombre)
+        _get_or_create(RequestState, nombre=nombre)
     db.session.commit()
 
 
 def seed_condiciones_solicitud():
     """Carga las condiciones de una solicitud (Regular, Excepción)."""
     for nombre in CONDICIONES_SOLICITUD:
-        _get_or_create(CondicionSolicitud, nombre=nombre)
+        _get_or_create(RequestCondition, nombre=nombre)
     db.session.commit()
 
 
@@ -228,19 +229,21 @@ def seed_permisos():
         for accion in ACCIONES_CRUD:
             nombre = f"{modulo}_{accion}"
             _get_or_create(
-                Permiso,
+                Permission,
                 nombre=nombre,
-                defaults={"descripcion": f"Permiso para {accion} sobre {modulo}"},
+                defaults={
+                    "descripcion": f"Permiso para {accion} sobre {modulo}"},
             )
     for nombre, descripcion in PERMISOS_ADICIONALES:
-        _get_or_create(Permiso, nombre=nombre, defaults={"descripcion": descripcion})
+        _get_or_create(Permission, nombre=nombre, defaults={
+                       "descripcion": descripcion})
     db.session.commit()
 
 
 def seed_roles():
     """Carga los cuatro roles del sistema."""
     for nombre in ROLES:
-        _get_or_create(Rol, nombre=nombre)
+        _get_or_create(Role, nombre=nombre)
     db.session.commit()
 
 
@@ -253,26 +256,26 @@ def seed_rol_permisos():
     quedan a criterio del equipo asignarlos según se implementen los
     endpoints correspondientes.
     """
-    admin = Rol.query.filter_by(nombre="Administrador").first()
+    admin = Role.query.filter_by(nombre="Administrador").first()
     if admin is None:
         raise RuntimeError(
             "El rol Administrador no existe. Ejecutar seed_roles() antes de "
             "seed_rol_permisos()."
         )
-    for permiso in Permiso.query.all():
-        _get_or_create(RolPermiso, rol_id=admin.id, permiso_id=permiso.id)
+    for permiso in Permission.query.all():
+        _get_or_create(RolePermission, rol_id=admin.id, permiso_id=permiso.id)
     db.session.commit()
 
 
 def seed_configuracion():
-    """Crea la única fila de ``Configuracion`` si todavía no existe.
+    """Crea la única fila de ``Configuration`` si todavía no existe.
 
-    A diferencia de ``Configuracion.obtener()`` (que solo consulta), este
+    A diferencia de ``Configuration.obtener()`` (que solo consulta), este
     seed es el único punto del sistema autorizado a crear y confirmar la
     fila de configuración inicial.
     """
-    if Configuracion.query.first() is None:
-        db.session.add(Configuracion())
+    if Configuration.query.first() is None:
+        db.session.add(Configuration())
         db.session.commit()
 
 
@@ -283,14 +286,14 @@ def seed_usuario_admin():
     apenas se realice el primer login; este seed solo garantiza que exista
     una puerta de entrada al sistema recién desplegado.
     """
-    rol_admin = Rol.query.filter_by(nombre="Administrador").first()
+    rol_admin = Role.query.filter_by(nombre="Administrador").first()
     if rol_admin is None:
         raise RuntimeError(
             "El rol Administrador no existe. Ejecutar seed_roles() antes de "
             "seed_usuario_admin()."
         )
     _get_or_create(
-        Usuario,
+        User,
         email=ADMIN_EMAIL,
         defaults={
             "nombre": "Administrador",

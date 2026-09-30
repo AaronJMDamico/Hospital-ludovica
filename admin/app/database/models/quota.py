@@ -17,10 +17,12 @@ class Quota(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     cantidad = db.Column(db.Integer, nullable=False)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    fecha_creacion = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False)
     fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
 
-    sector_id = db.Column(db.Integer, db.ForeignKey("sector.id"), nullable=False)
+    sector_id = db.Column(db.Integer, db.ForeignKey(
+        "sector.id"), nullable=False)
     tipo_comida_id = db.Column(
         db.Integer, db.ForeignKey("tipo_comida.id"), nullable=False
     )

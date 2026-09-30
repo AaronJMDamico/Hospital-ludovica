@@ -17,8 +17,10 @@ class AccessToken(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     token_hash = db.Column(db.String(255), unique=True, nullable=False)
-    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    usuario_id = db.Column(db.Integer, db.ForeignKey(
+        "usuario.id"), nullable=False)
+    fecha_creacion = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False)
     fecha_expiracion = db.Column(db.DateTime, nullable=False)
     revocado = db.Column(db.Boolean, default=False, nullable=False)
 

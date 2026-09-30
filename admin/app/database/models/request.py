@@ -9,19 +9,23 @@ class Request(db.Model):
 
     __tablename__ = "pedido"
     __table_args__ = (
-        db.UniqueConstraint("sector_id", "fecha", name="uq_pedido_sector_fecha"),
+        db.UniqueConstraint("sector_id", "fecha",
+                            name="uq_pedido_sector_fecha"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
-    fecha = db.Column(db.Date, nullable=False)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    fecha = db.Column(db.Date, nullable=False, index=True)
+    fecha_creacion = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False)
     fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
 
-    sector_id = db.Column(db.Integer, db.ForeignKey("sector.id"), nullable=False)
+    sector_id = db.Column(db.Integer, db.ForeignKey(
+        "sector.id"), nullable=False)
     estado_pedido_id = db.Column(
-        db.Integer, db.ForeignKey("estado_pedido.id"), nullable=False
+        db.Integer, db.ForeignKey("estado_pedido.id"), nullable=False, index=True
     )
-    creado_por_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
+    creado_por_id = db.Column(
+        db.Integer, db.ForeignKey("usuario.id"), nullable=False)
     modificado_por_id = db.Column(
         db.Integer, db.ForeignKey("usuario.id"), nullable=True
     )
@@ -69,8 +73,10 @@ class RequestDetail(db.Model):
     tipo_comida_id = db.Column(
         db.Integer, db.ForeignKey("tipo_comida.id"), nullable=False
     )
-    persona_id = db.Column(db.Integer, db.ForeignKey("personal.id"), nullable=False)
-    tipo_menu_id = db.Column(db.Integer, db.ForeignKey("tipo_menu.id"), nullable=False)
+    persona_id = db.Column(db.Integer, db.ForeignKey(
+        "personal.id"), nullable=False)
+    tipo_menu_id = db.Column(db.Integer, db.ForeignKey(
+        "tipo_menu.id"), nullable=False)
     condicion_id = db.Column(
         db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=False
     )
@@ -79,7 +85,8 @@ class RequestDetail(db.Model):
     tipo_comida = db.relationship("FoodType", back_populates="pedido_detalles")
     persona = db.relationship("Staff", back_populates="pedido_detalles")
     tipo_menu = db.relationship("MenuType", back_populates="pedido_detalles")
-    condicion = db.relationship("RequestCondition", back_populates="pedido_detalles")
+    condicion = db.relationship(
+        "RequestCondition", back_populates="pedido_detalles")
 
     autorizacion_detalle = db.relationship(
         "AuthorizationDetail", back_populates="pedido_detalle", uselist=False

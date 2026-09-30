@@ -13,7 +13,8 @@ class Sector(db.Model):
     nombre = db.Column(db.String(120), unique=True, nullable=False)
     descripcion = db.Column(db.String(255))
     activo = db.Column(db.Boolean, default=True, nullable=False)
-    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    fecha_creacion = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False)
     fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
 
     usuarios = db.relationship("User", back_populates="sector")

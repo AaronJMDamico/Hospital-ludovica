@@ -13,8 +13,10 @@ class Authorization(db.Model):
     pedido_id = db.Column(
         db.Integer, db.ForeignKey("pedido.id"), unique=True, nullable=False
     )
-    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
-    fecha_hora = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    usuario_id = db.Column(db.Integer, db.ForeignKey(
+        "usuario.id"), nullable=False)
+    fecha_hora = db.Column(
+        db.DateTime, default=datetime.utcnow, nullable=False)
     motivo_rechazo = db.Column(db.String(255), nullable=True)
 
     pedido = db.relationship("Request", back_populates="autorizacion")
