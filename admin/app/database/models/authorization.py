@@ -17,11 +17,11 @@ class Authorization(db.Model):
     fecha_hora = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     motivo_rechazo = db.Column(db.String(255), nullable=True)
 
-    pedido = db.relationship("Pedido", back_populates="autorizacion")
-    usuario = db.relationship("Usuario", back_populates="autorizaciones")
+    pedido = db.relationship("Request", back_populates="autorizacion")
+    usuario = db.relationship("User", back_populates="autorizaciones")
 
     detalles = db.relationship(
-        "AutorizacionDetalle",
+        "AuthorizationDetail",
         back_populates="autorizacion",
         cascade="all, delete-orphan",
     )
@@ -44,13 +44,13 @@ class AuthorizationDetail(db.Model):
     )
     autorizada = db.Column(db.Boolean, nullable=False, default=False)
 
-    autorizacion = db.relationship("Autorizacion", back_populates="detalles")
+    autorizacion = db.relationship("Authorization", back_populates="detalles")
     pedido_detalle = db.relationship(
-        "PedidoDetalle", back_populates="autorizacion_detalle"
+        "RequestDetail", back_populates="autorizacion_detalle"
     )
 
     entrega_detalle = db.relationship(
-        "EntregaDetalle", back_populates="autorizacion_detalle", uselist=False
+        "DeliveryDetail", back_populates="autorizacion_detalle", uselist=False
     )
 
     def __repr__(self):

@@ -22,7 +22,7 @@ class AccessToken(db.Model):
     fecha_expiracion = db.Column(db.DateTime, nullable=False)
     revocado = db.Column(db.Boolean, default=False, nullable=False)
 
-    usuario = db.relationship("Usuario", back_populates="tokens")
+    usuario = db.relationship("User", back_populates="tokens")
 
     def __repr__(self):
         return f"<TokenAcceso usuario_id={self.usuario_id}>"

@@ -14,11 +14,11 @@ class Delivery(db.Model):
     usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
     responsable_id = db.Column(db.Integer, db.ForeignKey("personal.id"), nullable=False)
 
-    usuario = db.relationship("Usuario", back_populates="entregas")
-    responsable = db.relationship("Personal", back_populates="entregas_retiradas")
+    usuario = db.relationship("User", back_populates="entregas")
+    responsable = db.relationship("Staff", back_populates="entregas_retiradas")
 
     detalles = db.relationship(
-        "EntregaDetalle", back_populates="entrega", cascade="all, delete-orphan"
+        "DeliveryDetail", back_populates="entrega", cascade="all, delete-orphan"
     )
 
     def __repr__(self):
@@ -40,11 +40,11 @@ class DeliveryDetail(db.Model):
     )
     tipo_menu_id = db.Column(db.Integer, db.ForeignKey("tipo_menu.id"), nullable=False)
 
-    entrega = db.relationship("Entrega", back_populates="detalles")
+    entrega = db.relationship("Delivery", back_populates="detalles")
     autorizacion_detalle = db.relationship(
-        "AutorizacionDetalle", back_populates="entrega_detalle"
+        "AuthorizationDetail", back_populates="entrega_detalle"
     )
-    tipo_menu = db.relationship("TipoMenu", back_populates="entrega_detalles")
+    tipo_menu = db.relationship("MenuType", back_populates="entrega_detalles")
 
     def __repr__(self):
         return f"<EntregaDetalle entrega_id={self.entrega_id}>"

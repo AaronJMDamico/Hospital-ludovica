@@ -12,7 +12,7 @@ class Permission(db.Model):
     descripcion = db.Column(db.String(255))
 
     roles = db.relationship(
-        "RolPermiso", back_populates="permiso", cascade="all, delete-orphan"
+        "RolePermission", back_populates="permiso", cascade="all, delete-orphan"
     )
 
     def __repr__(self):

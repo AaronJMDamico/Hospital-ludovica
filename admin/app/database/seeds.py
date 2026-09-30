@@ -14,7 +14,7 @@ verifica primero si el dato ya existe antes de insertarlo.
 
 Uso típico (ajustar el import del factory de la app según el proyecto)::
 
-    from app import create_app
+    from web import create_app
     from app.extensions import db
     from app.seeds import run_seeds
 
@@ -28,20 +28,22 @@ También puede exponerse como comando de Flask CLI, por ejemplo::
     def seed_command():
         run_seeds()
 """
+
 import bcrypt
 
 from app.database.models.catalogues import (
-    CondicionSolicitud,
-    EstadoPedido,
-    TipoComida,
-    TipoMenu,
-    TipoPersonal,
+    RequestCondition as CondicionSolicitud,
+    RequestState as EstadoPedido,
+    FoodType as TipoComida,
+    MenuType as TipoMenu,
+    StaffType as TipoPersonal,
 )
-from app.database.models.configuration import Configuracion
-from app.database.models.permission import Permiso
-from app.database.models.role import Rol, RolPermiso
+from app.database.models.configuration import Configuration as Configuracion
+from app.database.models.permission import Permission as Permiso
+from app.database.models.role import Role as Rol, RolePermission as RolPermiso
 from app.database.models.sector import Sector
-from app.database.models.user import Usuario
+from app.database.models.user import User as Usuario
+
 from app.extensions import db
 
 # ---------------------------------------------------------------------------

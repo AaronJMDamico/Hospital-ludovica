@@ -17,7 +17,7 @@ class OperationHistory(db.Model):
     accion = db.Column(db.String(50), nullable=False)
     detalle = db.Column(db.JSON, nullable=True)
 
-    usuario = db.relationship("Usuario", back_populates="historial")
+    usuario = db.relationship("User", back_populates="historial")
 
     def __repr__(self):
         return f"<HistorialOperacion {self.entidad}#{self.entidad_id} {self.accion}>"

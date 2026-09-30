@@ -26,7 +26,7 @@ class Quota(db.Model):
     )
 
     sector = db.relationship("Sector", back_populates="cupos")
-    tipo_comida = db.relationship("TipoComida", back_populates="cupos")
+    tipo_comida = db.relationship("FoodType", back_populates="cupos")
 
     def __repr__(self):
         return f"<Cupo sector_id={self.sector_id} tipo_comida_id={self.tipo_comida_id}>"

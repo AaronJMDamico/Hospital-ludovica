@@ -1,0 +1,37 @@
+<aside class="sidebar">
+	{% etiqueta semantica, se usa para contenido secundario al contenido principal de la página %}
+	<nav class="sidebar-nav" aria-label="Navegación principal">
+		<ul>
+			<li class="{{ 'active' if request.endpoint and request.endpoint.startswith('users.') }}">
+				<a href="{{ url_for('users.index') }}" {% if request.endpoint and request.endpoint.startswith('users.') %}aria-current="page"{% endif %}>
+					<span class="icon" aria-hidden="true">&#128100;</span>
+					<span class="label">Gestión de usuarios</span>
+				</a>
+			</li>
+			<li class="{{ 'active' if request.endpoint and request.endpoint.startswith('sectors.') }}">
+				<a href="{{ url_for('sectors.index') }}" {% if request.endpoint and request.endpoint.startswith('sectors.') %}aria-current="page"{% endif %}>
+					<span class="icon" aria-hidden="true">&#127970;</span>
+					<span class="label">Sectores y servicios</span>
+				</a>
+			</li>
+			<li class="{{ 'active' if request.endpoint and request.endpoint.startswith('staff.') }}">
+				<a href="{{ url_for('staff.index') }}" {% if request.endpoint and request.endpoint.startswith('staff.') %}aria-current="page"{% endif %}>
+					<span class="icon" aria-hidden="true">&#128101;</span>
+					<span class="label">Gestión de personal</span>
+				</a>
+			</li>
+			<li class="{{ 'active' if request.endpoint and request.endpoint.startswith('menu_types.') }}">
+				<a href="{{ url_for('menu_types.index') }}" {% if request.endpoint and request.endpoint.startswith('menu_types.') %}aria-current="page"{% endif %}>
+					<span class="icon" aria-hidden="true">&#127869;</span>
+					<span class="label">Tipos de menú</span>
+				</a>
+			</li>
+			<li class="{{ 'active' if request.endpoint and request.endpoint.startswith('settings.') }}">
+				<a href="{{ url_for('settings.index') }}" {% if request.endpoint and request.endpoint.startswith('settings.') %}aria-current="page"{% endif %}>
+					<span class="icon" aria-hidden="true">&#9881;</span>
+					<span class="label">Parámetros del sistema</span>
+				</a>
+			</li>
+		</ul>
+	</nav>
+</aside>
