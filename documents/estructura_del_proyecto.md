@@ -18,6 +18,8 @@ code/
 │   ├── README.md
 │   ├── pyproject.toml
 │   ├── poetry.lock
+│   ├── package.json
+│   ├── package-lock.json
 │   ├── app/
 │   │   ├── __init__.py
 │   │   ├── config.py
@@ -57,11 +59,16 @@ code/
 │   │           ├── home.html
 │   │           └── layout.html
 │   ├── static/
-│   │   └── style.css
+│   │   ├── style.css
+│   │   ├── src/
+│   │   │   └── input.css
+│   │   └── dist/
+│   │       └── output.css
 │   └── tests/
 │       ├── __init__.py
 │       ├── test_constraints.py
-│       └── test_models_smoke.py
+│       ├── test_models_smoke.py
+│       └── test_pedidos_tres_estados.py
 ```
 
 ## 2. Gestión de dependencias
