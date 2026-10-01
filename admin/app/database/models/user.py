@@ -1,4 +1,4 @@
-c"""Modelo de usuarios de la aplicación privada y las interfaces operativas."""
+"""Modelo de usuarios de la aplicación privada y las interfaces operativas."""
 from datetime import datetime
 
 from app.extensions import db

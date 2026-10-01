@@ -1,12 +1,10 @@
 import os
 
 from flask import Flask, Blueprint, abort, redirect, render_template, session, url_for
-from app.extensions import db
+from app.extensions import db, migrate
 from app.database.models.sector import Sector
 
 from web.handler import errores
-from app.extensions import db, migrate
-from app.config import Config
 
 
 users = Blueprint("users", __name__, url_prefix="/usuarios")
@@ -79,6 +77,7 @@ def create_app(env="development", static_folder="../../static"):
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     db.init_app(app)
+    migrate.init_app(app, db)
 
     @app.cli.command("init-db")
     def init_db_command():
