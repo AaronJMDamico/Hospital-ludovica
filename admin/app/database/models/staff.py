@@ -38,10 +38,8 @@ class Staff(db.Model):
     sector = db.relationship("Sector", back_populates="personal")
     usuario = db.relationship("User", back_populates="personal")
 
-    pedido_detalles = db.relationship(
-        "RequestDetail", back_populates="persona")
-    entregas_retiradas = db.relationship(
-        "Delivery", back_populates="responsable")
+    pedido_detalles = db.relationship("RequestDetail", back_populates="persona")
+    entregas_retiradas = db.relationship("Delivery", back_populates="responsable")
 
     def __repr__(self):
         return f"<Personal {self.apellido}, {self.nombre} ({self.dni})>"
