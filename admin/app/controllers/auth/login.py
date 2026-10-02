@@ -19,8 +19,10 @@ def login():
         if not usuario.activo:
             abort (403, "Tu cuenta ha sido desactivada. Por favor, contacta al administrador para más información.")
 
-        session.clear()
+        session.permanent = True
         session["user_id"] = usuario.id
+        session["nombre"] = usuario.nombre
+        session["apellido"] = usuario.apellido
 
         return redirect("/")
 
