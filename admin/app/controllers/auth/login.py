@@ -1,12 +1,14 @@
-from flask import render_template, redirect, session, abort, blueprints
+from flask import render_template, redirect, session, abort, Blueprint, url_for, flash
 from app.database.models.user import User
 from app.forms.auth.login import LoginForm
 
-login_bp = blueprints.Blueprint("loginController", __name__, url_prefix="/auth")
+login_bp = Blueprint("loginController", __name__, url_prefix="/auth")
 
 # Ruta para login
 @login_bp.route("/login", methods=["GET", "POST"])
 def login():
+    """Muestra el formulario de login y autentica al usuario."""
+
     form = LoginForm()
     if form.validate_on_submit():
         usuario = User.find_by_email(form.email.data)
@@ -17,19 +19,23 @@ def login():
             return render_template("login.html", form=form), 401
 
         if not usuario.activo:
-            abort (403, "Tu cuenta ha sido desactivada. Por favor, contacta al administrador para más información.")
+            form.form_errors.append("Tu cuenta está desactivada. Contactá al administrador.")
+            abort (403)
 
+        session.clear()
         session.permanent = True
         session["user_id"] = usuario.id
-        session["nombre"] = usuario.nombre
-        session["apellido"] = usuario.apellido
+        flash("Sesión iniciada correctamente.", "success")
 
-        return redirect("/")
+        return redirect(url_for("home"))
 
     return render_template("login.html", form=form)
 
 # Ruta para logout
-@login_bp.route("/logout")
+@login_bp.route("/logout", methods=["POST"])
 def logout():
+    """Cierra la sesión del usuario y lo redirige al login. Solo acepta POST (con token CSRF) para que un enlace externo no pueda desloguear a un usuario."""
+
     session.clear()
-    return redirect("/login")
+    flash("Sesión cerrada correctamente.", "info")
+    return redirect(url_for("loginController.login"))
