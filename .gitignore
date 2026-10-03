@@ -64,3 +64,5 @@ poetry.toml
 # Flask
 instance/
 .webassets-cache
+flask_session/
+admin/flask_session/
