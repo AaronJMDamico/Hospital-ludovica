@@ -1,16 +1,18 @@
 import os
 from datetime import timedelta
 
-from flask import Flask, Blueprint, abort, request, redirect, render_template, session, url_for
+from flask import Flask, Blueprint, abort, request, redirect, render_template, session, url_for, g
 
+from app.utils.decorators import permission_required
 from app.database.models.sector import Sector
-from app.database.models import User # Modelo de usuario para before_request
+from app.database.models import User
 from app.controllers.auth.login import login_bp # Blueprint de login
+from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
 from app.extensions import db, migrate, csrf, session as server_session
 from src.web.handler import errores
-from src.web.handler.errores import register_error_handlers
-from app.config import Config
+from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
 
+PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"} # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
 
 users = Blueprint("users", __name__, url_prefix="/usuarios")
 sectors = Blueprint("sectors", __name__, url_prefix="/sectores")
@@ -18,27 +20,16 @@ staff = Blueprint("staff", __name__, url_prefix="/personal")
 menu_types = Blueprint("menu_types", __name__, url_prefix="/tipos-menu")
 settings = Blueprint("settings", __name__, url_prefix="/configuracion")
 profile = Blueprint("profile", __name__, url_prefix="/perfil")
-auth = Blueprint("auth", __name__)
-
-
-def inject_user():
-    nombre = session.get('nombre', '')
-    apellido = session.get('apellido', '')
-    return {
-        'usuario': {
-            'nombre': nombre,
-            'apellido': apellido,
-            'nombre_completo': f"{nombre} {apellido}".strip() or 'Usuario',
-        }
-    }
 
 
 @users.get("/")
+@permission_required("usuario_index")
 def index():
     return render_template("users/index.html")
 
 
 @sectors.get("/")
+@permission_required("sector_index")
 def index():
     # Consulta los sectores en orden y los entrega a la plantilla.
     sectores = Sector.query.order_by(Sector.nombre).all()
@@ -46,16 +37,19 @@ def index():
 
 
 @staff.get("/")
+@permission_required("personal_index")
 def index():
     return render_template("staff/index.html")
 
 
 @menu_types.get("/")
+@permission_required("tipo_menu_index")
 def index():
     return render_template("menu_types/index.html")
 
 
 @settings.get("/")
+@permission_required("configuracion_show")
 def index():
     return render_template("settings/index.html")
 
@@ -65,18 +59,9 @@ def index():
     return render_template("profile.html")
 
 
-@auth.get("/cerrar-sesion")
-def logout():
-    session.clear()
-    return redirect(url_for("home"))
-
-
-PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"}
-
-
-def create_app(env="development", static_folder="../../static"):
+def create_app(env="development", static_folder="../../static", test_config=None):
     app = Flask(__name__, static_folder=static_folder)
-    app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-me")
+    secret_key = os.environ.get("SECRET_KEY")
     if not secret_key:
         raise ValueError("No se ha definido la variable de entorno SECRET_KEY")
 
@@ -103,7 +88,6 @@ def create_app(env="development", static_folder="../../static"):
     @app.cli.command("init-db")
     def init_db_command():
         """Crea las tablas definidas por los modelos registrados."""
-        import app.database.models
 
         db.create_all()
         print("Tablas creadas correctamente.")
@@ -117,6 +101,7 @@ def create_app(env="development", static_folder="../../static"):
 
     @app.context_processor
     def inject_user():
+        """Expone ``usuario`` (nombre y apellido) a todos los templates."""
         user = g.get("current_user")
         nombre = user.nombre if user else ""
         apellido = user.apellido if user else ""
@@ -130,6 +115,7 @@ def create_app(env="development", static_folder="../../static"):
 
     @app.context_processor
     def inject_permissions():
+        """Expone ``has_permission(nombre)`` a todos los templates Jinja."""
         def has_permission(nombre):
             user = g.get("current_user")
             return bool(user and user.has_permission(nombre))
@@ -138,6 +124,7 @@ def create_app(env="development", static_folder="../../static"):
 
     @app.before_request
     def require_login():
+        """Protege todas las rutas salvo las de ``PUBLIC_ENDPOINTS``."""
         g.current_user = None
         endpoint = request.endpoint
 
@@ -169,7 +156,8 @@ def create_app(env="development", static_folder="../../static"):
     def home():
         return render_template('home.html')
 
-    # Dejo las rutas comentadas por ahora
+
+    # Dejo las rutas comentadas por ahora =)
 
     # @app.route('/500')  # Enlace para probar el error 500
     # def forzar_500():
@@ -179,16 +167,15 @@ def create_app(env="development", static_folder="../../static"):
     # def forzar_401():
     #    abort(401)
 
-    app.context_processor(inject_user)
 
     app.register_blueprint(login_bp)
+    app.register_blueprint(block_bp)
     app.register_blueprint(users)
     app.register_blueprint(sectors)
     app.register_blueprint(staff)
     app.register_blueprint(menu_types)
     app.register_blueprint(settings)
     app.register_blueprint(profile)
-    app.register_blueprint(auth)
 
     # Registrar manejadores de errores
     register_error_handlers(app)
