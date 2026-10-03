@@ -4,6 +4,8 @@ from wtforms.validators import DataRequired, Email, Length
 
 
 class LoginForm(FlaskForm):
+    """Formulario de inicio de sesión de la aplicación privada."""
+
     email = EmailField('Email',
                        validators=[DataRequired("Este campo es obligatorio"),
                                    Email("El campo debe ser un correo electrónico"),
@@ -13,5 +15,5 @@ class LoginForm(FlaskForm):
 
     password = PasswordField('Contraseña',
                              validators=[DataRequired("Este campo es obligatorio"),
-                                         Length(min=6, max=120)],
+                                         Length(max=128)],
                              description='Contraseña')
