@@ -104,6 +104,7 @@ class User(db.Model):
         return self._permisos_cache
 
     def has_permission(self, nombre: str) -> bool:
+        """Indica si el rol del usuario incluye el permiso ``nombre``."""
         return nombre in self.permission_names()
 
     def __repr__(self) -> str:
