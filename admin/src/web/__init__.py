@@ -1,9 +1,6 @@
-from flask import Flask, render_template
-from flask import abort
+from flask import Flask, abort, render_template
 
 from web.handler import errores
-from app.extensions import db, migrate
-from app.config import Config
 
 
 def create_app(env="development", static_folder="../../static"):
