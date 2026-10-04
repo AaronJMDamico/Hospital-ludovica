@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+
+{% block title %}Importar personal{% endblock %}
+
+{% block content %}
+<div class="container">
+  <section class="card">
+    <h2>Importar personal desde CSV</h2>
+    <p>
+      Columnas: <code>dni, nombre, apellido, tipo_personal, tipo_menu, sector</code>.
+      Si <code>tipo_menu</code> queda vacío se usa General; los residentes van sin sector.
+      <a href="{{ url_for('staff.download_csv_template') }}">Descargar plantilla</a>
+      · <a href="{{ url_for('staff.new') }}">Cargar una persona manualmente</a>
+    </p>
+
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('staff.import_csv') }}">
+      <label for="archivo">Archivo CSV (UTF-8, hasta 2 MB)</label>
+      <input type="file" id="archivo" name="archivo" accept=".csv,text/csv" required>
+      <button type="submit" class="btn">Importar</button>
+    </form>
+  </section>
+
+  {% if report %}
+  <section class="card" aria-labelledby="resultado-titulo">
+    <h2 id="resultado-titulo">Resultado de la importación</h2>
+
+    {% if report.error_archivo %}
+    <div class="alert" role="alert">{{ report.error_archivo }}</div>
+    {% endif %}
+
+    <p>
+      <strong>Procesadas:</strong> {{ report.procesados }} ·
+      <strong>Importadas:</strong> {{ report.importados }} ·
+      <strong>Rechazadas:</strong> {{ report.rechazados }}
+    </p>
+
+    {% if report.errores %}
+    <div class="table-wrap">
+      <table>
+        <caption>Filas rechazadas</caption>
+        <thead>
+          <tr><th scope="col">Fila</th><th scope="col">DNI</th><th scope="col">Motivo</th></tr>
+        </thead>
+        <tbody>
+          {% for e in report.errores %}
+          <tr>
+            <td>{{ e.fila }}</td>
+            <td>{{ e.dni or '—' }}</td>
+            <td>{{ e.motivos | join(' ') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
