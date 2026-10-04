@@ -1,0 +1,11 @@
+<div class="flash-messages-container" aria-live="polite">
+	{% with messages = get_flashed_messages(with_categories=true) %}
+		{% for category, message in messages %}
+			{% set alert_category = category if category in ['success', 'info', 'warning', 'error'] else 'info' %}
+			<div class="alert alert-{{ alert_category }}" role="{{ 'alert' if alert_category == 'error' else 'status' }}">
+				<span class="alert-message">{{ message }}</span>
+				<button type="button" class="alert-close" aria-label="Cerrar mensaje" onclick="this.parentElement.remove();">&times;</button>
+			</div>
+		{% endfor %}
+	{% endwith %}
+</div>

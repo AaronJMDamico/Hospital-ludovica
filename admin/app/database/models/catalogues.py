@@ -26,10 +26,8 @@ class MenuType(db.Model):
     nombre = db.Column(db.String(50), unique=True, nullable=False)
 
     personal = db.relationship("Staff", back_populates="tipo_menu")
-    pedido_detalles = db.relationship(
-        "RequestDetail", back_populates="tipo_menu")
-    entrega_detalles = db.relationship(
-        "DeliveryDetail", back_populates="tipo_menu")
+    pedido_detalles = db.relationship("RequestDetail", back_populates="tipo_menu")
+    entrega_detalles = db.relationship("DeliveryDetail", back_populates="tipo_menu")
 
     def __repr__(self):
         return f"<TipoMenu {self.nombre}>"
@@ -44,8 +42,7 @@ class FoodType(db.Model):
     nombre = db.Column(db.String(50), unique=True, nullable=False)
 
     cupos = db.relationship("Quota", back_populates="tipo_comida")
-    pedido_detalles = db.relationship(
-        "RequestDetail", back_populates="tipo_comida")
+    pedido_detalles = db.relationship("RequestDetail", back_populates="tipo_comida")
 
     def __repr__(self):
         return f"<TipoComida {self.nombre}>"
@@ -73,8 +70,7 @@ class RequestCondition(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(50), unique=True, nullable=False)
 
-    pedido_detalles = db.relationship(
-        "RequestDetail", back_populates="condicion")
+    pedido_detalles = db.relationship("RequestDetail", back_populates="condicion")
 
     def __repr__(self):
         return f"<CondicionSolicitud {self.nombre}>"
