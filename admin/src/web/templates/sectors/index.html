@@ -1,0 +1,40 @@
+{% extends "layout.html" %}
+
+{% block title %}Sectores y servicios | Gestión Hospitalaria{% endblock %}
+
+{% block content %}
+{# Encabezado del módulo que aparece en el área principal del layout. #}
+<div class="module-header">
+    <h1>Sectores y servicios</h1>
+    <p>Consulta y administra los sectores del sistema.</p>
+</div>
+
+{# Muestra la tabla cuando hay datos y un mensaje cuando la lista está vacía. #}
+{% if sectores %}
+<div class="table-scroll">
+    <table class="data-table">
+    <!-- contenido principal de la tabla, con <thead> -> encabezado y <tbody> -> cuerpo de la tabla -->
+        <thead>
+            <tr>
+            <!-- para poner  los títulos de cada columna -->
+                <th>Nombre</th>
+                <th>Descripción</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody>
+            {# Cada fila representa un sector obtenido desde la base de datos. #}
+            {% for sector in sectores %}
+            <tr>
+                <td>{{ sector.nombre }}</td>
+                <td>{{ sector.descripcion or "-" }}</td>
+                <td>{{ "Activo" if sector.activo else "Inactivo" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p>No hay sectores cargados.</p>
+{% endif %}
+{% endblock %}

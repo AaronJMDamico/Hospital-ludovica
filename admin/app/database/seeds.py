@@ -14,7 +14,7 @@ verifica primero si el dato ya existe antes de insertarlo.
 
 Uso típico (ajustar el import del factory de la app según el proyecto)::
 
-    from app import create_app
+    from web import create_app
     from app.extensions import db
     from app.seeds import run_seeds
 
@@ -28,7 +28,7 @@ También puede exponerse como comando de Flask CLI, por ejemplo::
     def seed_command():
         run_seeds()
 """
-import bcrypt
+
 
 from app.database.models.catalogues import (
     FoodType,
@@ -131,7 +131,42 @@ PERMISOS_ADICIONALES = [
     ("configuracion_update", "Modificar parámetros generales del sistema"),
     ("pedido_autorizar", "Autorizar o rechazar un pedido"),
     ("pedido_rechazar", "Rechazar un pedido"),
+    ("comida_autorizada_index", "Consultar comidas autorizadas"),
+    ("resumen_index", "Consultar resúmenes de pedidos, autorizaciones y entregas"),
 ]
+
+# Diccionario que asigna a cada rol operativo (no Administrador) la lista de permisos. El Administrador recibe todos los permisos en seed_rol_permisos.
+PERMISOS_POR_ROL = {
+    "Jefe de Servicio": [
+        "pedido_index", "pedido_show", "pedido_new",
+        "pedido_update", "pedido_destroy",
+        "personal_index", "personal_show", "personal_new",
+        "personal_update", "personal_destroy",
+        "cupo_index", "cupo_show",
+        "tipo_menu_index", "tipo_personal_index",
+        "resumen_index",
+    ],
+    "Servicio de Alimentacion": [
+        "pedido_index", "pedido_show", "pedido_autorizar", "pedido_rechazar",
+        "cupo_index", "cupo_show", "cupo_new", "cupo_update",
+        "personal_index", "personal_show", "personal_new",
+        "personal_update", "personal_destroy",
+        "sector_index", "sector_show",
+        "entrega_index", "entrega_show",
+        "comida_autorizada_index",
+        "tipo_menu_index", "tipo_personal_index",
+        "resumen_index",
+    ],
+    "Sector Comedor": [
+        "comida_autorizada_index",
+        "entrega_index", "entrega_show", "entrega_new",
+        "personal_index", "personal_show",
+        "sector_index", "sector_show",
+        "cupo_index", "cupo_show",
+        "tipo_menu_index", "tipo_personal_index",
+        "resumen_index",
+    ],
+}
 
 # Credenciales del administrador inicial. Deben cambiarse en el primer login;
 # se seedean solo para poder acceder por primera vez a la aplicación privada.
@@ -143,16 +178,6 @@ ADMIN_DNI = "00000000"
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-
-def _hash_password(password: str) -> str:
-    """Genera el hash seguro de una contraseña usando bcrypt.
-
-    Nota: si la aplicación ya centraliza el hasheo de contraseñas en otro
-    módulo (por ejemplo ``app.auth.security``), reemplazar esta función por
-    esa utilidad para no duplicar la lógica de seguridad en dos lugares.
-    """
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
 def _get_or_create(modelo, defaults=None, **filtros):
@@ -255,6 +280,8 @@ def seed_rol_permisos():
     quedan a criterio del equipo asignarlos según se implementen los
     endpoints correspondientes.
     """
+    permisos = {p.nombre: p for p in Permission.query.all()}
+    roles = {r.nombre: r for r in Role.query.all()}
     admin = Role.query.filter_by(nombre="Administrador").first()
     if admin is None:
         raise RuntimeError(
@@ -263,6 +290,15 @@ def seed_rol_permisos():
         )
     for permiso in Permission.query.all():
         _get_or_create(RolePermission, rol_id=admin.id, permiso_id=permiso.id)
+
+    for nombre_rol, nombres in PERMISOS_POR_ROL.items():
+        rol = roles[nombre_rol]
+        for nombre in nombres:
+            permiso = permisos.get(nombre)
+            if permiso is None:
+                raise RuntimeError(f"El permiso '{nombre}' no existe en el catálogo")
+            _get_or_create(RolePermission, rol_id=rol.id, permiso_id=permiso.id)
+
     db.session.commit()
 
 
@@ -298,7 +334,7 @@ def seed_usuario_admin():
             "nombre": "Administrador",
             "apellido": "Sistema",
             "dni": ADMIN_DNI,
-            "password_hash": _hash_password(ADMIN_PASSWORD_INICIAL),
+            "password": ADMIN_PASSWORD_INICIAL,
             "activo": True,
             "rol_id": rol_admin.id,
             "sector_id": None,

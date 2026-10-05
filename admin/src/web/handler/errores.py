@@ -19,7 +19,19 @@ def not_auth(e):
                   "No tienes acceso para entrar a esta página")
     return render_template('error.html', error=error), 401
 
+def forbidden(e):
+    error = HTTPError(403, "Acceso prohibido",
+                  "No tienes permisos para entrar a esta página")
+    return render_template('error.html', error=error), 403
+
 def internal(e):
     error = HTTPError(500, "Error interno del servidor",
                   "Lo lamentamos. Ocurrió un error en nuestro servidor.")
     return render_template('error.html', error=error), 500
+
+# Función para registrar los manejadores de errores en la aplicación Flask
+def register_error_handlers(app):
+    app.register_error_handler(401, not_auth)
+    app.register_error_handler(403, forbidden)
+    app.register_error_handler(404, not_found)
+    app.register_error_handler(500, internal)

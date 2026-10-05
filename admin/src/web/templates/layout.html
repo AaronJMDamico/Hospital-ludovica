@@ -2,47 +2,34 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <!--  --> 
-    <title>{% block title %}Sitio Web {% endblock %}</title> 
-    <!-- title define el texto que aparece en la pestana o en resultados de busqueda -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Administración{% endblock %}</title>
+    
+    <!-- Main CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% block styles %}{% endblock %}
     {% block head %}
-        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="stylesheet" href="{{url_for('static',filename='dist/output.css')}}">
     {% endblock %}
 </head>
+<body class="admin-layout">
 
-<body>
-    <header>
-        {% block header %}
-        <h1>Nombre del Sitio</h1>
-        <!-- seccion superior/encabezado de pagina --> 
-        {% endblock %}
-    </header>
-    <nav>
-    <!-- indica que el contenido del interior es una seccion denavegacion con enlaces primarios --> 
-        {% block nav %}
-        <!-- Extender o cambiar enlaces de navegación -->
-        <a href="/">Inicio</a>
-        <a href="/acerca">Acerca de</a>
-        <a href="/contacto">Contacto</a>
-        <!-- enlaces de navegacion -->
-        {% endblock %}
-    </nav>
+    {% include "components/navbar.html" %}
 
-    <main> 
-        {% block content %}
-            Contenido principal de la página
-        {% endblock %}
-    </main>
+    <div class="layout-body">
+        {% include "components/sidebar.html" %}
 
-    <footer>
-        {% block footer %}
-        <!-- Personalizar pie de página -->
-        <p> &copy; {{ current_year }} Nombre del Sitio. Todos los derechos reservados. </p>
-        {% endblock %}
-    </footer>
+        <main class="main-content">
+            {% include "components/messages.html" %}
+
+            <div class="content-wrapper">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    {% block scripts %}{% endblock %}
+    <script src="{{ url_for('static', filename='dist/flowbite.min.js') }}"></script>
 </body>
-
-<script src="{{url_for('static', filename='dist/flowbite.min.js')}}"></script>
 
 </html>

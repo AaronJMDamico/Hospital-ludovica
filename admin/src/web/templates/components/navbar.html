@@ -1,0 +1,31 @@
+<header class="top-navbar">
+	<a class="navbar-brand" href="{{ url_for('home') }}" aria-label="Ir al inicio">
+		<span class="logo-icon" aria-hidden="true">GH</span>
+		<span class="app-name">Gestión Hospitalaria</span>
+	</a>
+
+	{% set first_name = session.get('nombre') or session.get('first_name', '') %}
+	{% set last_name = session.get('apellido') or session.get('last_name', '') %}
+	{% set display_name = (first_name ~ ' ' ~ last_name) | trim %}
+	<details class="user-menu-dropdown">
+		<!-- details permite mostrar/ocultar contenido, se hace click para abrir/cerrar -->
+		<summary class="user-menu-trigger">
+			<!-- titulo del desplegable, el "boton" que se presiona para abrir o cerrar -->
+			<span class="user-name">{{ display_name or 'Usuario' }}</span>
+			<!-- elemento inline para poner texto o estilos pequeños dentro del summary -->
+			<span aria-hidden="true">&#9662;</span>
+		</summary>
+		<ul class="dropdown-menu">
+		<!-- lista sin numeración -->
+			<li><a href="{{ url_for('profile.index') }}">Ver perfil</a></li>
+			<!-- elemento de la lista, con <a> -> enlace clickeable -->
+			<li class="divider" aria-hidden="true"></li>
+			<li>
+			  <form method="post" action="{{ url_for('loginController.logout') }}">
+				<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+				<button type="submit" class="text-danger">Cerrar sesión</button>
+			  </form>
+			</li>
+		</ul>
+	</details>
+</header>
