@@ -12,6 +12,7 @@
     </p>
 
     <form method="post" action="{{ url_for('staff.new') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div>
         <label for="dni">DNI</label>
         <input type="text" id="dni" name="dni" value="{{ form.get('dni', '') }}"

@@ -14,6 +14,7 @@
     </p>
 
     <form method="post" enctype="multipart/form-data" action="{{ url_for('staff.import_csv') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"> 
       <label for="archivo">Archivo CSV (UTF-8, hasta 2 MB)</label>
       <input type="file" id="archivo" name="archivo" accept=".csv,text/csv" required>
       <button type="submit" class="btn">Importar</button>
