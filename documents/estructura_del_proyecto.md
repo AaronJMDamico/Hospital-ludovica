@@ -7,7 +7,6 @@
 
 ```text
 code/
-├── .env
 ├── .env.example
 ├── .gitignore
 ├── README.md
@@ -25,7 +24,14 @@ code/
 │   │   ├── config.py
 │   │   ├── extensions.py
 │   │   ├── controllers/
-│   │   │   └── __init__.py
+│   │   │   ├── __init__.py
+│   │   │   ├── auth/
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── login.py
+│   │   │   └── user/
+│   │   │       ├── __init__.py
+│   │   │       ├── block.py
+│   │   │       └── index.py
 │   │   ├── database/
 │   │   │   ├── __init__.py
 │   │   │   ├── seeds.py
@@ -45,10 +51,17 @@ code/
 │   │   │       ├── staff.py
 │   │   │       └── user.py
 │   │   ├── forms/
-│   │   │   └── __init__.py
-│   │   └── services/
+│   │   │   ├── __init__.py
+│   │   │   └── auth/
+│   │   │       ├── __init__.py
+│   │   │       └── login.py
+│   │   ├── services/
+│   │   │   ├── __init__.py
+│   │   │   ├── audit.py
+│   │   │   └── user_admin.py
+│   │   └── utils/
 │   │       ├── __init__.py
-│   │       └── audit.py
+│   │       └── decorators.py
 │   ├── src/
 │   │   └── web/
 │   │       ├── __init__.py
@@ -57,7 +70,23 @@ code/
 │   │       └── templates/
 │   │           ├── error.html
 │   │           ├── home.html
-│   │           └── layout.html
+│   │           ├── layout.html
+│   │           ├── login.html
+│   │           ├── profile.html
+│   │           ├── components/
+│   │           │   ├── messages.html
+│   │           │   ├── navbar.html
+│   │           │   └── sidebar.html
+│   │           ├── menu_types/
+│   │           │   └── index.html
+│   │           ├── sectors/
+│   │           │   └── index.html
+│   │           ├── settings/
+│   │           │   └── index.html
+│   │           ├── staff/
+│   │           │   └── index.html
+│   │           └── users/
+│   │               └── index.html
 │   ├── static/
 │   │   ├── style.css
 │   │   ├── src/
@@ -66,9 +95,15 @@ code/
 │   │       └── output.css
 │   └── tests/
 │       ├── __init__.py
+│       ├── conftest.py
+│       ├── constantes.py
+│       ├── test_bloqueo.py
 │       ├── test_constraints.py
+│       ├── test_login_form.py
 │       ├── test_models_smoke.py
-│       └── test_pedidos_tres_estados.py
+│       ├── test_pedidos_tres_estados.py
+│       ├── test_permisos.py
+│       └── test_sesion.py
 ```
 
 ## 2. Gestión de dependencias
