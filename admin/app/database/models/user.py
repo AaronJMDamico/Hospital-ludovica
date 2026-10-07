@@ -1,7 +1,8 @@
 """Modelo de usuarios de la aplicación privada y las interfaces operativas."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.extensions import db
+from werkzeug.security import generate_password_hash, check_password_hash
 
 
 class User(db.Model):
@@ -22,8 +23,8 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     activo = db.Column(db.Boolean, default=True, nullable=False)
     fecha_creacion = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False)
-    fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
+        db.DateTime, default=datetime.now(timezone.utc), nullable=False)
+    fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.now(timezone.utc))
 
     rol_id = db.Column(db.Integer, db.ForeignKey("rol.id"), nullable=False)
     sector_id = db.Column(
@@ -48,5 +49,63 @@ class User(db.Model):
     entregas = db.relationship("Delivery", back_populates="usuario")
     historial = db.relationship("OperationHistory", back_populates="usuario")
 
-    def __repr__(self):
-        return f"<Usuario {self.email}>"
+    def __init__(self, email: str, nombre: str, apellido: str, dni: str, password,
+                 activo: bool = True, rol_id: int = None, sector_id: int = None):
+        """Inicializa un nuevo usuario con los datos proporcionados."""
+        self.email = email
+        self.nombre = nombre
+        self.apellido = apellido
+        self.dni = dni
+        self.set_password(password)
+        self.activo = activo
+        self.rol_id = rol_id
+        self.sector_id = sector_id
+
+    def set_password(self, password: str) -> None:
+        """Genera un hash seguro de la contraseña."""
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password: str) -> bool:
+        """Verifica si la contraseña proporcionada coincide con el hash almacenado."""
+        return check_password_hash(self.password_hash, password)
+
+    @classmethod
+    def create(cls, email: str, nombre: str, apellido: str, dni: str, password: str, rol_id: int, sector_id: int = None) -> "User":
+        """Crea un nuevo usuario y lo guarda en la base de datos."""
+        user = cls(
+            email=email,
+            nombre=nombre,
+            apellido=apellido,
+            dni=dni,
+            password=password,
+            rol_id=rol_id,
+            sector_id=sector_id,
+        )
+        db.session.add(user)
+        db.session.commit()
+        return user
+
+    @classmethod
+    def find_by_email(cls, email: str) -> "User | None":
+        """Busca un usuario por email (ya normalizado)."""
+        return db.session.execute(db.select(cls).filter_by(email=email)).scalar_one_or_none()
+
+    def permission_names(self) -> frozenset[str]:
+        """Nombres de los permisos del rol (se consulta una vez por request)."""
+        if not hasattr(self, "_permisos_cache"):
+            from app.database.models.permission import Permission
+            from app.database.models.role import RolePermission
+            stmt = (
+                db.select(Permission.nombre)
+                .join(RolePermission, RolePermission.permiso_id == Permission.id)
+                .where(RolePermission.rol_id == self.rol_id)
+            )
+            self._permisos_cache = frozenset(db.session.scalars(stmt))
+        return self._permisos_cache
+
+    def has_permission(self, nombre: str) -> bool:
+        """Indica si el rol del usuario incluye el permiso ``nombre``."""
+        return nombre in self.permission_names()
+
+    def __repr__(self) -> str:
+        return f'<User {self.email}>'
