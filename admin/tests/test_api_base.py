@@ -1,31 +1,23 @@
-"""Base de la API: blueprint /api, errores JSON y regresión privada."""
+"""11.1 · Base de la API: blueprint /api, errores JSON y regresión privada."""
 import pytest
 from flask import abort
 
 from app.utils.api_errors import api_error
+from tests.api_helpers import assert_error
 
 
-def _registrar_forzar(flask_app):
-    """Registra una ruta temporal que aborta con el código pedido."""
+@pytest.fixture
+def rutas_temporales(flask_app):
+    """Registra rutas temporales de prueba (antes del primer request)."""
 
     def forzar(codigo):
         abort(codigo)
 
-    flask_app.add_url_rule(
-        "/api/forzar/<int:codigo>", endpoint="forzar", view_func=forzar
-    )
+    def romper():
+        raise RuntimeError("fallo interno simulado")
 
-
-def _es_error_json(resp, codigo):
-    """Verifica el formato común de error JSON."""
-    assert "application/json" in resp.content_type
-    cuerpo = resp.get_json()
-    assert set(cuerpo) == {"error"}
-    assert cuerpo["error"]["codigo"] == codigo
-    assert isinstance(cuerpo["error"]["mensaje"], str)
-    assert cuerpo["error"]["mensaje"]
-    assert "html" not in resp.get_data(as_text=True).lower()
-    return cuerpo
+    flask_app.add_url_rule("/api/_t/forzar/<int:codigo>", endpoint="t_forzar", view_func=forzar)
+    flask_app.add_url_rule("/api/_t/romper", endpoint="t_romper", view_func=romper)
 
 
 def test_health_ok(client):
@@ -39,28 +31,28 @@ def test_health_ok(client):
 def test_ruta_inexistente_api_404_json(client):
     """Un 404 bajo /api sale en JSON, no en HTML."""
     resp = client.get("/api/ruta-inexistente")
-    assert resp.status_code == 404
-    _es_error_json(resp, 404)
+    assert_error(resp, 404)
+    assert "html" not in resp.get_data(as_text=True).lower()
+
+
+def test_api_exacto_404_json(client):
+    """``/api`` sin barra ni subruta también responde en JSON."""
+    assert_error(client.get("/api"), 404)
 
 
 def test_health_post_405_json(client):
     """POST a una ruta solo GET de la API responde 405 en JSON."""
-    resp = client.post("/api/health")
-    assert resp.status_code == 405
-    _es_error_json(resp, 405)
+    assert_error(client.post("/api/health"), 405)
 
 
 @pytest.mark.parametrize("codigo", [400, 401, 403, 409, 415])
-def test_aborts_api_en_json(flask_app, client, codigo):
+def test_aborts_api_en_json(rutas_temporales, client, codigo):
     """Los abort de la API usan el formato común con su código."""
-    _registrar_forzar(flask_app)
-    resp = client.get(f"/api/forzar/{codigo}")
-    assert resp.status_code == codigo
-    _es_error_json(resp, codigo)
+    assert_error(client.get(f"/api/_t/forzar/{codigo}"), codigo)
 
 
 def test_api_error_con_detalles_opcionales(flask_app):
-    """El helper solo incluye detalles cuando se pasan."""
+    """El helper solo incluye ``detalles`` cuando se pasan."""
     with flask_app.test_request_context():
         resp, codigo = api_error(400, "Solicitud inválida")
         assert codigo == 400
@@ -80,31 +72,15 @@ def test_api_error_con_detalles_opcionales(flask_app):
         }
 
 
-def test_500_api_json_sin_traza(flask_app, client):
+def test_500_api_json_sin_traza(rutas_temporales, flask_app, client):
     """Una excepción no controlada responde 500 genérico en JSON."""
-    def romper():
-        raise RuntimeError("fallo interno simulado")
-
-    flask_app.add_url_rule("/api/romper", endpoint="romper", view_func=romper)
     flask_app.config["PROPAGATE_EXCEPTIONS"] = False
-    resp = client.get("/api/romper")
-    assert resp.status_code == 500
-    cuerpo = _es_error_json(resp, 500)
+    resp = client.get("/api/_t/romper")
+    cuerpo = assert_error(resp, 500)
     assert cuerpo["error"]["mensaje"] == "Error interno del servidor"
     texto = resp.get_data(as_text=True)
     assert "Traceback" not in texto
     assert "fallo interno simulado" not in texto
-
-
-def test_post_api_sin_csrf(client):
-    """Un POST JSON a /api no es rechazado por CSRF.
-
-    /api/health solo acepta GET y está en el blueprint eximido:
-    sin el csrf.exempt respondería 400 en vez de 405.
-    """
-    resp = client.post("/api/health", json={"hola": "mundo"})
-    assert resp.status_code == 405
-    _es_error_json(resp, 405)
 
 
 def test_errores_fuera_de_api_siguen_en_html(client):
@@ -123,3 +99,7 @@ def test_nada_fuera_de_api_quedo_publico(client):
     assert client.get("/api/health").status_code == 200
     assert client.get("/").status_code == 401
     assert client.get("/usuarios/").status_code == 401
+
+# Nota: la comprobación de que /api está eximido del CSRF global se hace en
+# test_api_auth.py (POST /api/auth/login con CSRF activado), porque recién ahí
+# existe una ruta POST dentro del blueprint.
