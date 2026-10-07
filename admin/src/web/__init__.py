@@ -4,15 +4,20 @@ from datetime import timedelta
 from flask import Flask, Blueprint, abort, request, redirect, render_template, session, url_for, g
 
 from app.utils.decorators import permission_required
+from app.utils.paginations import paginate
 from app.database.models.sector import Sector
-from app.database.models import User
-from app.controllers.auth.login import login_bp # Blueprint de login
-from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
+from app.database.models import Configuration, User
+from app.controllers.auth.login import login_bp  # Blueprint de login
+# Blueprint de bloqueo de usuarios
+from app.controllers.user.block import block_bp
 from app.extensions import db, migrate, csrf, session as server_session
 from src.web.handler import errores
-from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
+# Función para registrar manejadores de errores
+from src.web.handler.errores import register_error_handlers
 
-PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"} # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
+# Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
+PUBLIC_ENDPOINTS = {"loginController.login",
+                    "loginController.logout", "static"}
 
 users = Blueprint("users", __name__, url_prefix="/usuarios")
 sectors = Blueprint("sectors", __name__, url_prefix="/sectores")
@@ -33,7 +38,8 @@ def index():
 def index():
     # Consulta los sectores en orden y los entrega a la plantilla.
     sectores = Sector.query.order_by(Sector.nombre).all()
-    return render_template("sectors/index.html", sectores=sectores)
+    pagina = paginate(db.select(Sector).order_by(Sector.nombre))
+    return render_template("sectors/index.html", sectores=pagina.items, pagina=pagina)
 
 
 @staff.get("/")
@@ -80,6 +86,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=(env == "production"),
     )
+    app.config.update(test_config or {})
     db.init_app(app)
     migrate.init_app(app, db)
     server_session.init_app(app)
@@ -140,6 +147,22 @@ def create_app(env="development", static_folder="../../static", test_config=None
             else:
                 session.clear()  # usuario borrado o desactivado con sesión abierta
 
+        # --- Modo mantenimiento ---
+        # Pasan las rutas públicas y quien puede editar ajustes (para poder apagarlo).
+        if endpoint not in PUBLIC_ENDPOINTS:
+            config = Configuration.obtener()
+            if (
+                config is not None
+                and config.sitio_en_mantenimiento
+                and not (
+                    g.current_user
+                    and g.current_user.has_permission("configuracion_update")
+                )
+            ):
+                return render_template(
+                    "maintenance.html", mensaje=config.mensaje_mantenimiento
+                ), 503
+
         # Ya autenticado y entra al login: mandarlo al inicio
         if g.current_user is not None:
             if endpoint == "loginController.login":
@@ -156,7 +179,6 @@ def create_app(env="development", static_folder="../../static", test_config=None
     def home():
         return render_template('home.html')
 
-
     # Dejo las rutas comentadas por ahora =)
 
     # @app.route('/500')  # Enlace para probar el error 500
@@ -166,7 +188,6 @@ def create_app(env="development", static_folder="../../static", test_config=None
     # @app.route('/401')  # Enlace para probar el error 401
     # def forzar_401():
     #    abort(401)
-
 
     app.register_blueprint(login_bp)
     app.register_blueprint(block_bp)
