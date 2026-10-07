@@ -7,8 +7,10 @@ from app.utils.decorators import permission_required
 from app.database.models.sector import Sector
 from app.database.models import User
 from app.controllers.auth.login import login_bp # Blueprint de login
+from app.controllers.api import api_bp # Blueprint de la API
 from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
 from app.extensions import db, migrate, csrf, session as server_session
+from app.utils.api_errors import es_ruta_api
 from src.web.handler import errores
 from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
 
@@ -126,6 +128,10 @@ def create_app(env="development", static_folder="../../static", test_config=None
     def require_login():
         """Protege todas las rutas salvo las de ``PUBLIC_ENDPOINTS``."""
         g.current_user = None
+        # Rutas de la API: públicas por ahora. La autenticación con
+        # token Bearer se agrega en 11.2 y 11.4.
+        if es_ruta_api():
+            return None
         endpoint = request.endpoint
 
         # Ruta inexistente: que responda el 404
@@ -176,6 +182,8 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(menu_types)
     app.register_blueprint(settings)
     app.register_blueprint(profile)
+    csrf.exempt(api_bp)
+    app.register_blueprint(api_bp)
 
     # Registrar manejadores de errores
     register_error_handlers(app)

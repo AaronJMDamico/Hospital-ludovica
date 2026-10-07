@@ -1,0 +1,19 @@
+"""Blueprint base de la API.
+
+Expone rutas públicas de verificación. La autenticación de la API
+(token Bearer) se agrega en los puntos 11.2 y 11.4.
+"""
+
+from flask import Blueprint, jsonify
+
+api_bp = Blueprint("api", __name__, url_prefix="/api")
+
+
+@api_bp.get("/health")
+def health():
+    """Verifica que el blueprint de la API está montado.
+
+    Ruta pública y temporal: sirve para probar el montaje y el 405.
+    El equipo puede borrarla o ajustarla si define otra cosa.
+    """
+    return jsonify({"estado": "ok"}), 200
