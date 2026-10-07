@@ -1,26 +1,22 @@
-<header class="top-navbar">
-	<a class="navbar-brand" href="{{ url_for('home') }}" aria-label="Ir al inicio">
-		<span class="logo-icon" aria-hidden="true">GH</span>
-		<span class="app-name">Gestión Hospitalaria</span>
+<header class="relative z-20 flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 shadow-sm sm:px-6">
+	<a class="flex items-center gap-3 font-semibold text-gray-900" href="{{ url_for('home') }}" aria-label="Ir al inicio">
+		<span class="flex size-10 items-center justify-center rounded-lg bg-blue-700 text-sm font-bold text-white" aria-hidden="true">GH</span>
+		<span class="text-lg">Gestión Hospitalaria</span>
 	</a>
 
 	{% set first_name = session.get('nombre') or session.get('first_name', '') %}
 	{% set last_name = session.get('apellido') or session.get('last_name', '') %}
 	{% set display_name = (first_name ~ ' ' ~ last_name) | trim %}
-	<details class="user-menu-dropdown">
-		<!-- details permite mostrar/ocultar contenido, se hace click para abrir/cerrar -->
-		<summary class="user-menu-trigger">
-			<!-- titulo del desplegable, el "boton" que se presiona para abrir o cerrar -->
-			<span class="user-name">{{ display_name or 'Usuario' }}</span>
-			<!-- elemento inline para poner texto o estilos pequeños dentro del summary -->
-			<span aria-hidden="true">&#9662;</span>
+	<details class="group relative">
+		<summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-100">
+			<span>{{ display_name or 'Usuario' }}</span>
+			<svg class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+				<path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4"/>
+			</svg>
 		</summary>
-		<ul class="dropdown-menu">
-		<!-- lista sin numeración -->
-			<li><a href="{{ url_for('profile.index') }}">Ver perfil</a></li>
-			<!-- elemento de la lista, con <a> -> enlace clickeable -->
-			<li class="divider" aria-hidden="true"></li>
-			<li><a href="{{ url_for('auth.logout') }}" class="text-danger">Cerrar sesión</a></li>
+		<ul class="absolute right-0 top-full z-50 mt-2 hidden w-48 divide-y divide-gray-100 rounded-lg bg-white py-2 text-sm text-gray-700 shadow-lg group-open:block">
+			<li><a class="block px-4 py-2 hover:bg-gray-100" href="{{ url_for('profile.index') }}">Ver perfil</a></li>
+			<li><a class="block px-4 py-2 text-red-600 hover:bg-gray-100" href="{{ url_for('auth.logout') }}">Cerrar sesión</a></li>
 		</ul>
 	</details>
 </header>
