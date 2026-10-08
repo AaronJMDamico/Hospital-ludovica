@@ -1,4 +1,6 @@
-{% if pagina.pages > 1 %}
+{# Se muestra si hay más de una página, o si hay registros en total
+   aunque la página actual esté vacía (fuera de rango), para poder volver. #}
+{% if pagina.pages > 1 or (pagina.total > 0 and not pagina.items) %}
 <nav class="flex items-center justify-between mt-4" aria-label="Paginación">
 	<span class="text-sm text-gray-600">
 		Página {{ pagina.page }} de {{ pagina.pages }} ({{ pagina.total }} resultados)

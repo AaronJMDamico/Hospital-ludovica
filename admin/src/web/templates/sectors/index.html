@@ -9,8 +9,9 @@
     <p>Consulta y administra los sectores del sistema.</p>
 </div>
 
-{# Muestra la tabla cuando hay datos y un mensaje cuando la lista está vacía. #}
-{% if sectores %}
+{# La tabla y la paginación se muestran si hay registros en total,
+   aunque la página pedida esté vacía (fuera de rango). #}
+{% if pagina.total > 0 %}
 <div class="table-scroll">
     <table class="data-table">
     <!-- contenido principal de la tabla, con <thead> -> encabezado y <tbody> -> cuerpo de la tabla -->

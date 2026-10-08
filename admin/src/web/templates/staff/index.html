@@ -7,4 +7,38 @@
 	<h1>Gestión de personal</h1>
 	<p>Consulta y administra el personal registrado.</p>
 </div>
+
+{% if pagina.total > 0 %}
+<div class="table-scroll">
+	<table class="data-table">
+		<thead>
+			<tr>
+				<th>DNI</th>
+				<th>Nombre</th>
+				<th>Apellido</th>
+				<th>Tipo de personal</th>
+				<th>Menú</th>
+				<th>Sector</th>
+				<th>Estado</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for persona in personal %}
+			<tr>
+				<td>{{ persona.dni }}</td>
+				<td>{{ persona.nombre }}</td>
+				<td>{{ persona.apellido }}</td>
+				<td>{{ persona.tipo_personal.nombre }}</td>
+				<td>{{ persona.tipo_menu.nombre }}</td>
+				<td>{{ persona.sector.nombre if persona.sector else "-" }}</td>
+				<td>{{ "Activo" if persona.activo else "Inactivo" }}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+	{% include "components/paginations.html" %}
+</div>
+{% else %}
+<p>No hay personal cargado.</p>
+{% endif %}
 {% endblock %}

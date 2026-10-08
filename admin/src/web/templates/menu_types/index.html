@@ -7,4 +7,26 @@
 	<h1>Tipos de menú</h1>
 	<p>Consulta y administra los tipos de menú disponibles.</p>
 </div>
+
+{% if pagina.total > 0 %}
+<div class="table-scroll">
+	<table class="data-table">
+		<thead>
+			<tr>
+				<th>Nombre</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for tipo in tipos_menu %}
+			<tr>
+				<td>{{ tipo.nombre }}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+	{% include "components/paginations.html" %}
+</div>
+{% else %}
+<p>No hay tipos de menú cargados.</p>
+{% endif %}
 {% endblock %}

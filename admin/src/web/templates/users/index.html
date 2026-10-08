@@ -8,7 +8,34 @@
     <p>Administra las cuentas y los roles del sistema.</p>
 </div>
 
-<div class="panel">
-    <p>El contenido de usuarios se incorporará en este módulo.</p>
+{# Se itera sobre pagina.items; password_hash nunca se expone en esta vista. #}
+{% if pagina.total > 0 %}
+<div class="table-scroll">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Email</th>
+                <th>Nombre</th>
+                <th>Apellido</th>
+                <th>Rol</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for usuario in usuarios %}
+            <tr>
+                <td>{{ usuario.email }}</td>
+                <td>{{ usuario.nombre }}</td>
+                <td>{{ usuario.apellido }}</td>
+                <td>{{ usuario.rol.nombre }}</td>
+                <td>{{ "Activo" if usuario.activo else "Inactivo" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% include "components/paginations.html" %}
 </div>
+{% else %}
+<p>No hay usuarios cargados.</p>
+{% endif %}
 {% endblock %}
