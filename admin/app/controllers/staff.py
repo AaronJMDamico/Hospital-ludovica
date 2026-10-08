@@ -10,7 +10,9 @@ from flask import (
     url_for,
 )
 
-from app.services.permissions import permission_required
+from app.forms.staff_filters import validate_staff_filters
+from app.services.site_settings import get_items_per_page
+from app.services.staff_listing import get_filter_catalogs, list_staff
 from app.services.staff_service import (
     MAX_CSV_BYTES,
     build_csv_template,
@@ -18,8 +20,10 @@ from app.services.staff_service import (
     get_form_catalogs,
     import_staff_csv,
 )
+from app.utils.decorators import permission_required
 
 bp = Blueprint("staff", __name__, url_prefix="/admin/personal")
+_PARAMS_FILTRO = ("dni", "q", "sector_id", "tipo_personal_id", "estado", "sort", "dir")
 
 
 @bp.route("/nuevo", methods=["GET", "POST"])
@@ -70,4 +74,21 @@ def download_csv_template():
         build_csv_template(),
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=plantilla_personal.csv"},
+    )
+
+@bp.get("/")
+@permission_required("personal_index")
+def index():
+    """Lista el personal con búsqueda, filtros combinables, orden y paginado."""
+    filters, errors = validate_staff_filters(request.args)
+    pagination = list_staff(filters, get_items_per_page())
+    # Filtros vigentes, para conservarlos en los enlaces de paginación.
+    params = {k: filters[k] for k in _PARAMS_FILTRO if filters[k] not in ("", None)}
+    return render_template(
+        "staff/index.html",
+        pagination=pagination,
+        filters=filters,
+        errors=errors,
+        params=params,
+        **get_filter_catalogs(),
     )
