@@ -1,22 +1,37 @@
 import os
 from datetime import timedelta
 
-from flask import Flask, Blueprint, abort, request, redirect, render_template, session, url_for, g
+from flask import (
+    Blueprint,
+    Flask,
+    abort,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
-from app.utils.decorators import permission_required
-from app.database.models.sector import Sector
+from app.controllers.auth.login import login_bp  # Blueprint de login
+from app.controllers.staff import staff_bp
+from app.controllers.user.block import block_bp  # Blueprint de bloqueo de usuarios
 from app.database.models import User
-from app.controllers.auth.login import login_bp # Blueprint de login
-from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
-from app.extensions import db, migrate, csrf, session as server_session
+from app.database.models.sector import Sector
+from app.extensions import csrf, db, migrate
+from app.extensions import session as server_session
+from app.services.site_settings import register_maintenance
+from app.utils.decorators import permission_required
 from src.web.handler import errores
-from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
+from src.web.handler.errores import (
+    register_error_handlers,  # Función para registrar manejadores de errores
+)
 
 PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"} # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
 
 users = Blueprint("users", __name__, url_prefix="/usuarios")
 sectors = Blueprint("sectors", __name__, url_prefix="/sectores")
-staff = Blueprint("staff", __name__, url_prefix="/personal")
+#staff = Blueprint("staff", __name__, url_prefix="/personal")
 menu_types = Blueprint("menu_types", __name__, url_prefix="/tipos-menu")
 settings = Blueprint("settings", __name__, url_prefix="/configuracion")
 profile = Blueprint("profile", __name__, url_prefix="/perfil")
@@ -35,11 +50,6 @@ def index():
     sectores = Sector.query.order_by(Sector.nombre).all()
     return render_template("sectors/index.html", sectores=sectores)
 
-
-@staff.get("/")
-@permission_required("personal_index")
-def index():
-    return render_template("staff/index.html")
 
 
 @menu_types.get("/")
@@ -172,10 +182,11 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(block_bp)
     app.register_blueprint(users)
     app.register_blueprint(sectors)
-    app.register_blueprint(staff)
     app.register_blueprint(menu_types)
     app.register_blueprint(settings)
     app.register_blueprint(profile)
+    app.register_blueprint(staff_bp)
+    register_maintenance(app)
 
     # Registrar manejadores de errores
     register_error_handlers(app)
