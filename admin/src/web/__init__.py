@@ -7,25 +7,18 @@ from app.utils.decorators import permission_required
 from app.database.models.sector import Sector
 from app.database.models import User
 from app.controllers.auth.login import login_bp # Blueprint de login
-from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
+from app.controllers.user import user_bp # Blueprint de usuarios
 from app.extensions import db, migrate, csrf, session as server_session
 from src.web.handler import errores
 from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
 
 PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"} # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
 
-users = Blueprint("users", __name__, url_prefix="/usuarios")
 sectors = Blueprint("sectors", __name__, url_prefix="/sectores")
 staff = Blueprint("staff", __name__, url_prefix="/personal")
 menu_types = Blueprint("menu_types", __name__, url_prefix="/tipos-menu")
 settings = Blueprint("settings", __name__, url_prefix="/configuracion")
 profile = Blueprint("profile", __name__, url_prefix="/perfil")
-
-
-@users.get("/")
-@permission_required("usuario_index")
-def index():
-    return render_template("users/index.html")
 
 
 @sectors.get("/")
@@ -150,7 +143,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
         if endpoint in PUBLIC_ENDPOINTS:
             return None
 
-        abort(401)
+        return redirect(url_for("loginController.login"))
 
     @app.route('/')
     def home():
@@ -169,8 +162,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
 
 
     app.register_blueprint(login_bp)
-    app.register_blueprint(block_bp)
-    app.register_blueprint(users)
+    app.register_blueprint(user_bp)
     app.register_blueprint(sectors)
     app.register_blueprint(staff)
     app.register_blueprint(menu_types)
