@@ -7,6 +7,7 @@
 
 ```text
 code/
+├── .env
 ├── .env.example
 ├── .gitignore
 ├── README.md
@@ -58,10 +59,12 @@ code/
 │   │   ├── services/
 │   │   │   ├── __init__.py
 │   │   │   ├── audit.py
+│   │   │   ├── settings.py
 │   │   │   └── user_admin.py
 │   │   └── utils/
 │   │       ├── __init__.py
-│   │       └── decorators.py
+│   │       ├── decorators.py
+│   │       └── paginations.py
 │   ├── src/
 │   │   └── web/
 │   │       ├── __init__.py
@@ -72,10 +75,12 @@ code/
 │   │           ├── home.html
 │   │           ├── layout.html
 │   │           ├── login.html
+│   │           ├── maintenance.html
 │   │           ├── profile.html
 │   │           ├── components/
 │   │           │   ├── messages.html
 │   │           │   ├── navbar.html
+│   │           │   ├── paginations.html
 │   │           │   └── sidebar.html
 │   │           ├── menu_types/
 │   │           │   └── index.html
@@ -99,11 +104,14 @@ code/
 │       ├── constantes.py
 │       ├── test_bloqueo.py
 │       ├── test_constraints.py
+│       ├── test_listados_paginacion.py
 │       ├── test_login_form.py
+│       ├── test_maintenance_pagination.py
 │       ├── test_models_smoke.py
 │       ├── test_pedidos_tres_estados.py
 │       ├── test_permisos.py
-│       └── test_sesion.py
+│       ├── test_sesion.py
+│       └── test_settings_service.py
 ```
 
 ## 2. Gestión de dependencias
