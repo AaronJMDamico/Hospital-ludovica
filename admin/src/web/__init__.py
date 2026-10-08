@@ -1,9 +1,16 @@
 import os
 from datetime import timedelta
 
-from flask import Flask, Blueprint, abort, request, redirect, render_template, session, url_for, g
+from flask import Flask, Blueprint, abort, flash, request, redirect, render_template, session, url_for, g
 from sqlalchemy.orm import selectinload
 
+from app.forms.settings import SettingsForm
+from app.services.settings import (
+    AjustesError,
+    AjustesPermisoError,
+    actualizar_ajustes,
+    obtener_ajustes,
+)
 from app.utils.decorators import permission_required
 from app.utils.paginations import paginate
 from app.database.models.catalogues import MenuType
@@ -70,10 +77,27 @@ def index():
     return render_template("menu_types/index.html", tipos_menu=pagina.items, pagina=pagina)
 
 
-@settings.get("/")
+@settings.route("/", methods=["GET", "POST"])
 @permission_required("configuracion_show")
 def index():
-    return render_template("settings/index.html")
+    puede_editar = g.current_user.has_permission("configuracion_update")
+    form = SettingsForm(obj=obtener_ajustes())
+    if form.validate_on_submit():
+        try:
+            actualizar_ajustes(
+                g.current_user,
+                items_por_pagina=form.items_por_pagina.data,
+                sitio_en_mantenimiento=form.sitio_en_mantenimiento.data,
+                mensaje_mantenimiento=form.mensaje_mantenimiento.data,
+            )
+        except AjustesPermisoError:
+            abort(403)
+        except AjustesError as e:
+            flash(str(e), "error")
+        else:
+            flash("Ajustes actualizados correctamente.", "success")
+            return redirect(url_for("settings.index"))
+    return render_template("settings/index.html", form=form, puede_editar=puede_editar)
 
 
 @profile.get("/")
