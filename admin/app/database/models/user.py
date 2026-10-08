@@ -22,9 +22,8 @@ class User(db.Model):
     dni = db.Column(db.String(10), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     activo = db.Column(db.Boolean, default=True, nullable=False)
-    fecha_creacion = db.Column(
-        db.DateTime, default=datetime.now(timezone.utc), nullable=False)
-    fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.now(timezone.utc))
+    fecha_creacion = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    fecha_modificacion = db.Column(db.DateTime, onupdate=lambda: datetime.now(timezone.utc))
 
     rol_id = db.Column(db.Integer, db.ForeignKey("rol.id"), nullable=False)
     sector_id = db.Column(
@@ -89,6 +88,16 @@ class User(db.Model):
     def find_by_email(cls, email: str) -> "User | None":
         """Busca un usuario por email (ya normalizado)."""
         return db.session.execute(db.select(cls).filter_by(email=email)).scalar_one_or_none()
+
+    @classmethod
+    def find_by_id(cls, user_id: int) -> "User | None":
+        """Busca un usuario por ID."""
+        return db.session.execute(db.select(cls).filter_by(id=user_id)).scalar_one_or_none()
+
+    @classmethod
+    def find_by_dni(cls, dni: str) -> "User | None":
+        """Busca un usuario por DNI."""
+        return db.session.execute(db.select(cls).filter_by(dni=dni)).scalar_one_or_none()
 
     def permission_names(self) -> frozenset[str]:
         """Nombres de los permisos del rol (se consulta una vez por request)."""
