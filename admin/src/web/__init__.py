@@ -2,10 +2,13 @@ import os
 from datetime import timedelta
 
 from flask import Flask, Blueprint, abort, request, redirect, render_template, session, url_for, g
+from sqlalchemy.orm import selectinload
 
 from app.utils.decorators import permission_required
 from app.utils.paginations import paginate
+from app.database.models.catalogues import MenuType
 from app.database.models.sector import Sector
+from app.database.models.staff import Staff
 from app.database.models import Configuration, User
 from app.controllers.auth.login import login_bp  # Blueprint de login
 # Blueprint de bloqueo de usuarios
@@ -30,14 +33,17 @@ profile = Blueprint("profile", __name__, url_prefix="/perfil")
 @users.get("/")
 @permission_required("usuario_index")
 def index():
-    return render_template("users/index.html")
+    pagina = paginate(
+        db.select(User)
+        .options(selectinload(User.rol))
+        .order_by(User.apellido, User.nombre, User.id)
+    )
+    return render_template("users/index.html", usuarios=pagina.items, pagina=pagina)
 
 
 @sectors.get("/")
 @permission_required("sector_index")
 def index():
-    # Consulta los sectores en orden y los entrega a la plantilla.
-    sectores = Sector.query.order_by(Sector.nombre).all()
     pagina = paginate(db.select(Sector).order_by(Sector.nombre))
     return render_template("sectors/index.html", sectores=pagina.items, pagina=pagina)
 
@@ -45,13 +51,23 @@ def index():
 @staff.get("/")
 @permission_required("personal_index")
 def index():
-    return render_template("staff/index.html")
+    pagina = paginate(
+        db.select(Staff)
+        .options(
+            selectinload(Staff.tipo_personal),
+            selectinload(Staff.tipo_menu),
+            selectinload(Staff.sector),
+        )
+        .order_by(Staff.apellido, Staff.nombre, Staff.id)
+    )
+    return render_template("staff/index.html", personal=pagina.items, pagina=pagina)
 
 
 @menu_types.get("/")
 @permission_required("tipo_menu_index")
 def index():
-    return render_template("menu_types/index.html")
+    pagina = paginate(db.select(MenuType).order_by(MenuType.nombre))
+    return render_template("menu_types/index.html", tipos_menu=pagina.items, pagina=pagina)
 
 
 @settings.get("/")
