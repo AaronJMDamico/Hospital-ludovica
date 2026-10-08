@@ -1,0 +1,103 @@
+{% extends "layout.html" %}
+
+{% block title %}Nuevo personal{% endblock %}
+
+{% block content %}
+<div class="container">
+  <section class="card">
+    <h2>Nuevo miembro del personal</h2>
+    <p>
+      Registrá a una persona que podrá incluirse en los pedidos de comida.
+      También podés <a href="{{ url_for('staff.import_csv') }}">importar personal desde un CSV</a>.
+    </p>
+
+    <form method="post" action="{{ url_for('staff.new') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div>
+        <label for="dni">DNI</label>
+        <input type="text" id="dni" name="dni" value="{{ form.get('dni', '') }}"
+               required inputmode="numeric" pattern="[0-9]{7,8}" maxlength="8" autocomplete="off"
+               {% if errors.dni %}aria-invalid="true" aria-describedby="dni-error"{% endif %}>
+        <p class="form-hint">Solo números, sin puntos (7 u 8 dígitos).</p>
+        {% if errors.dni %}<p class="field-error" id="dni-error">{{ errors.dni }}</p>{% endif %}
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label for="nombre">Nombre</label>
+          <input type="text" id="nombre" name="nombre" value="{{ form.get('nombre', '') }}"
+                 required minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' \-]+"
+                 {% if errors.nombre %}aria-invalid="true" aria-describedby="nombre-error"{% endif %}>
+          {% if errors.nombre %}<p class="field-error" id="nombre-error">{{ errors.nombre }}</p>{% endif %}
+        </div>
+
+        <div>
+          <label for="apellido">Apellido</label>
+          <input type="text" id="apellido" name="apellido" value="{{ form.get('apellido', '') }}"
+                 required minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' \-]+"
+                 {% if errors.apellido %}aria-invalid="true" aria-describedby="apellido-error"{% endif %}>
+          {% if errors.apellido %}<p class="field-error" id="apellido-error">{{ errors.apellido }}</p>{% endif %}
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div>
+          <label for="tipo_personal_id">Tipo de personal</label>
+          <select id="tipo_personal_id" name="tipo_personal_id" required
+                  {% if errors.tipo_personal_id %}aria-invalid="true" aria-describedby="tipo-personal-error"{% endif %}>
+            <option value="">Seleccionar…</option>
+            {% for t in tipos_personal %}
+            <option value="{{ t.id }}" data-requiere-sector="{{ 1 if t.requiere_sector else 0 }}"
+                    {% if form.get('tipo_personal_id') == t.id|string %}selected{% endif %}>{{ t.nombre }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.tipo_personal_id %}<p class="field-error" id="tipo-personal-error">{{ errors.tipo_personal_id }}</p>{% endif %}
+        </div>
+
+        <div>
+          <label for="tipo_menu_id">Tipo de menú</label>
+          <select id="tipo_menu_id" name="tipo_menu_id" required
+                  {% if errors.tipo_menu_id %}aria-invalid="true" aria-describedby="tipo-menu-error"{% endif %}>
+            <option value="">Seleccionar…</option>
+            {% for m in tipos_menu %}
+            <option value="{{ m.id }}" {% if form.get('tipo_menu_id') == m.id|string %}selected{% endif %}>{{ m.nombre }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.tipo_menu_id %}<p class="field-error" id="tipo-menu-error">{{ errors.tipo_menu_id }}</p>{% endif %}
+        </div>
+      </div>
+
+      <div>
+        <label for="sector_id">Sector</label>
+        <select id="sector_id" name="sector_id"
+                {% if errors.sector_id %}aria-invalid="true" aria-describedby="sector-error"{% endif %}>
+          <option value="">Seleccionar…</option>
+          {% for s in sectores %}
+          <option value="{{ s.id }}" {% if form.get('sector_id') == s.id|string %}selected{% endif %}>{{ s.nombre }}</option>
+          {% endfor %}
+        </select>
+        <p class="form-hint">Obligatorio para personal fijo; no aplica a residentes.</p>
+        {% if errors.sector_id %}<p class="field-error" id="sector-error">{{ errors.sector_id }}</p>{% endif %}
+      </div>
+
+      <button type="submit" class="btn">Registrar persona</button>
+    </form>
+  </section>
+</div>
+
+<script>
+  (function () {
+    var tipo = document.getElementById('tipo_personal_id');
+    var sector = document.getElementById('sector_id');
+    function sync() {
+      var opt = tipo.options[tipo.selectedIndex];
+      var requiere = !!opt && opt.dataset.requiereSector === '1';
+      sector.disabled = !requiere;
+      sector.required = requiere;
+      if (!requiere) { sector.value = ''; }
+    }
+    tipo.addEventListener('change', sync);
+    sync();
+  })();
+</script>
+{% endblock %}
