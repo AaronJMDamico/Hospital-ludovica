@@ -14,7 +14,7 @@ from flask import (
 )
 
 from app.controllers.auth.login import login_bp  # Blueprint de login
-from app.controllers.staff import bp as staff_bp
+from app.controllers.staff import staff_bp
 from app.controllers.user.block import block_bp  # Blueprint de bloqueo de usuarios
 from app.database.models import User
 from app.database.models.sector import Sector
@@ -50,11 +50,6 @@ def index():
     sectores = Sector.query.order_by(Sector.nombre).all()
     return render_template("sectors/index.html", sectores=sectores)
 
-
-#@staff.get("/")
-#@permission_required("personal_index")
-#def index():
-#    return render_template("staff/index.html")
 
 
 @menu_types.get("/")
@@ -187,7 +182,6 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(block_bp)
     app.register_blueprint(users)
     app.register_blueprint(sectors)
-    #app.register_blueprint(staff)
     app.register_blueprint(menu_types)
     app.register_blueprint(settings)
     app.register_blueprint(profile)
