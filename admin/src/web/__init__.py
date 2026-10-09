@@ -145,7 +145,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
     def set_cache_headers(response):
         """Evita que el navegador guarde en caché las páginas de la aplicación."""
         if request.endpoint == "static":
-            return response  # CSS/JS no son sensibles: que se cacheen
+            return response
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -154,17 +154,6 @@ def create_app(env="development", static_folder="../../static", test_config=None
     @app.route('/')
     def home():
         return render_template('home.html')
-
-
-    # Dejo las rutas comentadas por ahora =)
-
-    # @app.route('/500')  # Enlace para probar el error 500
-    # def forzar_500():
-    #    abort(500)
-
-    # @app.route('/401')  # Enlace para probar el error 401
-    # def forzar_401():
-    #    abort(401)
 
 
     app.register_blueprint(login_bp)
