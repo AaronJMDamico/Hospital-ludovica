@@ -3,7 +3,7 @@ import pytest
 
 from app.database.models.configuration import Configuration
 from app.extensions import db
-from tests.test_api_helpers import (  # noqa: F401
+from tests.api_helpers import (  # noqa: F401
     ROLES_API,
     api_auth,
     assert_error,
