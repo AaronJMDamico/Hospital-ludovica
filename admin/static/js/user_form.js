@@ -11,6 +11,8 @@ document.addEventListener("DOMContentLoaded", function () {
     const sector = document.getElementById("sector_id");
     const wrapper = document.getElementById("sector-wrapper");
     const dni = document.getElementById("dni");
+    const password = document.getElementById("password");
+    const confirmPassword = document.getElementById("confirm_password");
 
     if (rol && sector && wrapper) {
         const toggleSector = function () {
@@ -30,5 +32,22 @@ document.addEventListener("DOMContentLoaded", function () {
         dni.addEventListener("input", function () {
             dni.value = dni.value.replace(/\D/g, "");
         });
+    }
+
+    if (password && confirmPassword) {
+        const validatePasswordMatch = function () {
+            const missingConfirmation = password.value && !confirmPassword.value;
+            const mismatch = confirmPassword.value && password.value !== confirmPassword.value;
+            confirmPassword.setCustomValidity(
+                missingConfirmation
+                    ? "Confirma la nueva contraseña."
+                    : mismatch
+                        ? "Las contraseñas no coinciden."
+                        : ""
+            );
+        };
+        password.addEventListener("input", validatePasswordMatch);
+        confirmPassword.addEventListener("input", validatePasswordMatch);
+        validatePasswordMatch();
     }
 });
