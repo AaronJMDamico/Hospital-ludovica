@@ -1,3 +1,4 @@
+import math
 import os
 from datetime import timedelta
 
@@ -61,6 +62,24 @@ def index():
     return render_template("profile.html")
 
 
+def _ttl_token_horas():
+    """Lee el TTL de los tokens de la API desde el entorno, en horas."""
+    crudo = os.environ.get("API_TOKEN_TTL_HOURS", "8")
+    try:
+        ttl = float(crudo.strip())
+    except (AttributeError, ValueError):
+        raise ValueError(
+            "API_TOKEN_TTL_HOURS debe ser un número positivo de horas "
+            f"(recibido: {crudo!r})."
+        )
+    if not math.isfinite(ttl) or ttl <= 0:
+        raise ValueError(
+            "API_TOKEN_TTL_HOURS debe ser un número positivo de horas "
+            f"(recibido: {crudo!r})."
+        )
+    return ttl
+
+
 def create_app(env="development", static_folder="../../static", test_config=None):
     app = Flask(__name__, static_folder=static_folder)
     secret_key = os.environ.get("SECRET_KEY")
@@ -71,10 +90,13 @@ def create_app(env="development", static_folder="../../static", test_config=None
     if not database_url:
         raise RuntimeError("Falta definir DATABASE_URL en esta terminal.")
 
+    ttl_horas = _ttl_token_horas()
+
     app.config.update(
         SECRET_KEY=secret_key,
         SQLALCHEMY_DATABASE_URI=database_url,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
+        API_TOKEN_TTL_HOURS=ttl_horas,
         SESSION_TYPE="filesystem",
         SESSION_PERMANENT=True,
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
