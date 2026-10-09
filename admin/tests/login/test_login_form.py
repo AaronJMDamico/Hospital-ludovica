@@ -1,11 +1,14 @@
 """Verifica el renderizado del formulario de login y sus validaciones."""
 
+from pathlib import Path
+
 from flask import Flask
 from app.controllers.auth.login import login_bp
 
 
 def make_app(csrf_enabled=True):
-    app = Flask(__name__, template_folder="../src/web/templates")
+    template_folder = Path(__file__).resolve().parents[2] / "src" / "web" / "templates"
+    app = Flask(__name__, template_folder=str(template_folder))
     app.config.update(
         SECRET_KEY="test-secret",
         WTF_CSRF_ENABLED=csrf_enabled,
