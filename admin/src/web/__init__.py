@@ -5,7 +5,7 @@ from flask import Flask, Blueprint, abort, request, redirect, render_template, s
 
 from app.controllers.auth.login import login_bp # Blueprint de login
 from app.controllers.user import user_bp # Blueprint de usuarios
-from app.controllers.staff import staff_bp
+from app.controllers.staff import staff_bp # Blueprint de personal
 from app.database.models import User
 from app.database.models.sector import Sector
 from app.extensions import db, migrate, csrf, session as server_session
@@ -140,6 +140,16 @@ def create_app(env="development", static_folder="../../static", test_config=None
             return None
 
         return redirect(url_for("loginController.login"))
+
+    @app.after_request
+    def set_cache_headers(response):
+        """Evita que el navegador guarde en caché las páginas de la aplicación."""
+        if request.endpoint == "static":
+            return response  # CSS/JS no son sensibles: que se cacheen
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
 
     @app.route('/')
     def home():
