@@ -29,6 +29,8 @@ code/
 │   │   │   ├── auth/
 │   │   │   │   ├── __init__.py
 │   │   │   │   └── login.py
+│   │   │   ├── menu_types.py
+│   │   │   ├── staff_types.py
 │   │   │   └── user/
 │   │   │       ├── __init__.py
 │   │   │       ├── block.py
@@ -53,12 +55,15 @@ code/
 │   │   │       └── user.py
 │   │   ├── forms/
 │   │   │   ├── __init__.py
+│   │   │   ├── catalogs.py
+│   │   │   ├── settings.py
 │   │   │   └── auth/
 │   │   │       ├── __init__.py
 │   │   │       └── login.py
 │   │   ├── services/
 │   │   │   ├── __init__.py
 │   │   │   ├── audit.py
+│   │   │   ├── catalogs.py
 │   │   │   ├── settings.py
 │   │   │   └── user_admin.py
 │   │   └── utils/
@@ -83,13 +88,19 @@ code/
 │   │           │   ├── paginations.html
 │   │           │   └── sidebar.html
 │   │           ├── menu_types/
-│   │           │   └── index.html
+│   │           │   ├── edit.html
+│   │           │   ├── index.html
+│   │           │   └── new.html
 │   │           ├── sectors/
 │   │           │   └── index.html
 │   │           ├── settings/
 │   │           │   └── index.html
 │   │           ├── staff/
 │   │           │   └── index.html
+│   │           ├── staff_types/
+│   │           │   ├── edit.html
+│   │           │   ├── index.html
+│   │           │   └── new.html
 │   │           └── users/
 │   │               └── index.html
 │   ├── static/
@@ -103,6 +114,7 @@ code/
 │       ├── conftest.py
 │       ├── constantes.py
 │       ├── test_bloqueo.py
+│       ├── test_catalogs.py
 │       ├── test_constraints.py
 │       ├── test_listados_paginacion.py
 │       ├── test_login_form.py
@@ -111,6 +123,7 @@ code/
 │       ├── test_pedidos_tres_estados.py
 │       ├── test_permisos.py
 │       ├── test_sesion.py
+│       ├── test_settings_screen.py
 │       └── test_settings_service.py
 ```
 
