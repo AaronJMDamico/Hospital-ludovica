@@ -22,5 +22,11 @@ class Sector(db.Model):
     cupos = db.relationship("Quota", back_populates="sector")
     pedidos = db.relationship("Request", back_populates="sector")
 
+    @classmethod
+    def all_active(cls):
+        return db.session.scalars(
+            db.select(cls).where(cls.activo.is_(True)).order_by(cls.nombre)
+        ).all()
+
     def __repr__(self):
         return f"<Sector {self.nombre}>"

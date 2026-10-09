@@ -22,9 +22,8 @@ class User(db.Model):
     dni = db.Column(db.String(10), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     activo = db.Column(db.Boolean, default=True, nullable=False)
-    fecha_creacion = db.Column(
-        db.DateTime, default=datetime.now(timezone.utc), nullable=False)
-    fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.now(timezone.utc))
+    fecha_creacion = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    fecha_modificacion = db.Column(db.DateTime, onupdate=lambda: datetime.now(timezone.utc))
 
     rol_id = db.Column(db.Integer, db.ForeignKey("rol.id"), nullable=False)
     sector_id = db.Column(
@@ -70,7 +69,7 @@ class User(db.Model):
         return check_password_hash(self.password_hash, password)
 
     @classmethod
-    def create(cls, email: str, nombre: str, apellido: str, dni: str, password: str, rol_id: int, sector_id: int = None) -> "User":
+    def create(cls, email: str, nombre: str, apellido: str, dni: str, password: str, rol_id: int, sector_id: int = None, activo: bool = True) -> "User":
         """Crea un nuevo usuario y lo guarda en la base de datos."""
         user = cls(
             email=email,
@@ -78,6 +77,7 @@ class User(db.Model):
             apellido=apellido,
             dni=dni,
             password=password,
+            activo=activo,
             rol_id=rol_id,
             sector_id=sector_id,
         )
@@ -89,6 +89,65 @@ class User(db.Model):
     def find_by_email(cls, email: str) -> "User | None":
         """Busca un usuario por email (ya normalizado)."""
         return db.session.execute(db.select(cls).filter_by(email=email)).scalar_one_or_none()
+
+    @classmethod
+    def find_by_id(cls, user_id: int) -> "User | None":
+        """Busca un usuario por ID."""
+        return db.session.execute(db.select(cls).filter_by(id=user_id)).scalar_one_or_none()
+
+    @classmethod
+    def find_by_dni(cls, dni: str) -> "User | None":
+        """Busca un usuario por DNI."""
+        return db.session.execute(db.select(cls).filter_by(dni=dni)).scalar_one_or_none()
+
+    @classmethod
+    def search(cls,
+               filters: dict,
+               sort: str = "apellido",
+               direction: str = "asc",
+               page: int = 1,
+               per_page: int = 10
+        ):
+        """Lista usuarios con filtros combinables, orden y paginación."""
+
+        def like(column, text):
+            safe = text.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+            return column.ilike(f"%{safe}%", escape="\\")
+
+        stmt = db.select(cls)
+        if filters.get("email"):
+            stmt = stmt.where(like(cls.email, filters["email"]))
+        if filters.get("nombre"):
+            stmt = stmt.where(db.or_(like(cls.nombre, filters["nombre"]),
+                                     like(cls.apellido, filters["nombre"])))
+        if filters.get("dni"):
+            stmt = stmt.where(like(cls.dni, filters["dni"]))
+        if filters.get("activo") is not None:
+            stmt = stmt.where(cls.activo.is_(filters["activo"]))
+        if filters.get("rol_id"):
+            stmt = stmt.where(cls.rol_id == filters["rol_id"])
+        if filters.get("sector_id"):
+            stmt = stmt.where(cls.sector_id == filters["sector_id"])
+
+        columns = {"apellido": cls.apellido,
+                   "email": cls.email,
+                   "dni": cls.dni,
+                   "activo": cls.activo,
+                   "fecha_creacion": cls.fecha_creacion,
+        }  # lista blanca
+        column = columns.get(sort, cls.apellido)
+        order_columns = (cls.apellido, cls.nombre) if sort == "apellido" else (column,)
+        ordering = [
+            order_column.desc() if direction == "desc" else order_column.asc()
+            for order_column in order_columns
+        ]
+        stmt = stmt.order_by(*ordering, cls.id.asc())
+
+        return db.paginate(stmt,
+                           page=max(page, 1),
+                           per_page=per_page,
+                           error_out=False
+        )
 
     def permission_names(self) -> frozenset[str]:
         """Nombres de los permisos del rol (se consulta una vez por request)."""

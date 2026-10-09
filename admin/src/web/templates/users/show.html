@@ -1,0 +1,68 @@
+{% extends "layout.html" %}
+
+{% block title %}Detalle del usuario | Gestión Hospitalaria{% endblock %}
+
+{% block content %}
+<section class="mx-auto max-w-3xl">
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-gray-900">Detalle del usuario</h1>
+            <p class="mt-1 text-gray-600">Información de la cuenta de {{ user.nombre }} {{ user.apellido }}.</p>
+        </div>
+        {% if has_permission('usuario_update') %}
+        <a href="{{ url_for('users.update_user', user_id=user.id) }}"
+           class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300">
+            Editar datos
+        </a>
+        {% endif %}
+    </div>
+
+    <dl class="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-200 shadow-sm sm:grid-cols-2">
+        <div class="bg-white p-4">
+            <dt class="text-sm font-medium text-gray-500">Nombre</dt>
+            <dd class="mt-1 text-sm text-gray-900">{{ user.nombre }}</dd>
+        </div>
+        <div class="bg-white p-4">
+            <dt class="text-sm font-medium text-gray-500">Apellido</dt>
+            <dd class="mt-1 text-sm text-gray-900">{{ user.apellido }}</dd>
+        </div>
+        <div class="bg-white p-4">
+            <dt class="text-sm font-medium text-gray-500">Correo electrónico</dt>
+            <dd class="mt-1 break-all text-sm text-gray-900">{{ user.email }}</dd>
+        </div>
+        <div class="bg-white p-4">
+            <dt class="text-sm font-medium text-gray-500">DNI</dt>
+            <dd class="mt-1 text-sm text-gray-900">{{ user.dni }}</dd>
+        </div>
+        <div class="bg-white p-4">
+            <dt class="text-sm font-medium text-gray-500">Rol</dt>
+            <dd class="mt-1 text-sm text-gray-900">{{ user.rol.nombre }}</dd>
+        </div>
+        <div class="bg-white p-4">
+            <dt class="text-sm font-medium text-gray-500">Sector</dt>
+            <dd class="mt-1 text-sm text-gray-900">{{ user.sector.nombre if user.sector else '—' }}</dd>
+        </div>
+        <div class="bg-white p-4">
+            <dt class="text-sm font-medium text-gray-500">Estado</dt>
+            <dd class="mt-1 text-sm text-gray-900">{{ 'Activo' if user.activo else 'Inactivo' }}</dd>
+        </div>
+        <div class="bg-white p-4">
+            <dt class="text-sm font-medium text-gray-500">Fecha de creación</dt>
+            <dd class="mt-1 text-sm text-gray-900">{{ user.fecha_creacion.strftime("%d/%m/%Y %H:%M") }}</dd>
+        </div>
+        <div class="bg-white p-4">
+            <dt class="text-sm font-medium text-gray-500">Última modificación</dt>
+            <dd class="mt-1 text-sm text-gray-900">
+                {{ user.fecha_modificacion.strftime("%d/%m/%Y %H:%M") if user.fecha_modificacion else '—' }}
+            </dd>
+        </div>
+    </dl>
+
+    <div class="mt-6">
+        <a href="{{ url_for('users.index') }}"
+           class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200">
+            Volver al listado
+        </a>
+    </div>
+</section>
+{% endblock %}

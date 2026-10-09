@@ -1,70 +1,41 @@
-from src.web.handler.errores import (
-    register_error_handlers,  # Función para registrar manejadores de errores
-)
-from app.extensions import session as server_session
-from app.extensions import csrf, db, migrate
-from app.database.models import User
-# Blueprint de bloqueo de usuarios
-from app.controllers.user.block import block_bp
-from app.controllers.staff import staff_bp
-from flask import (
-    Blueprint,
-    Flask,
-    abort,
-    g,
-    redirect,
-    render_template,
-    request,
-    session,
-    url_for,
-)
-from src.web.handler.errores import register_error_handlers
-from src.web.handler import errores
+import os
+from datetime import timedelta
+
+from flask import Flask, Blueprint, abort, flash, request, redirect, render_template, session, url_for, g
+
 from app.extensions import db, migrate, csrf, session as server_session
+
+from app.controllers.auth.login import login_bp # Blueprint de login
+from app.controllers.user import user_bp # Blueprint de usuarios
+from app.controllers.staff import staff_bp # Blueprint de personal
 from app.controllers.staff_types import staff_types_bp
 from app.controllers.menu_types import menu_types_bp
-from app.controllers.user.block import block_bp
-from app.controllers.auth.login import login_bp  # Blueprint de login
-from app.database.models import Configuration, User
+
+from app.database.models import User
 from app.database.models.sector import Sector
-from app.utils.paginations import paginate
-from app.utils.decorators import permission_required
+from app.database.models import Configuration
+
 from app.services.settings import (
     AjustesError,
     AjustesPermisoError,
     actualizar_ajustes,
     obtener_ajustes,
 )
+
+from app.utils.decorators import permission_required
+from app.utils.paginations import paginate
+
 from app.forms.settings import SettingsForm
 from sqlalchemy.orm import selectinload
-from flask import Flask, Blueprint, abort, flash, request, redirect, render_template, session, url_for, g
-import os
-from datetime import timedelta
+from src.web.handler import errores
+from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
 
 
-# Blueprint de bloqueo de usuarios
-# Función para registrar manejadores de errores
+PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"} # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
 
-
-# Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
-PUBLIC_ENDPOINTS = {"loginController.login",
-                    "loginController.logout", "static"}
-
-users = Blueprint("users", __name__, url_prefix="/usuarios")
 sectors = Blueprint("sectors", __name__, url_prefix="/sectores")
 settings = Blueprint("settings", __name__, url_prefix="/configuracion")
 profile = Blueprint("profile", __name__, url_prefix="/perfil")
-
-
-@users.get("/")
-@permission_required("usuario_index")
-def index():
-    pagina = paginate(
-        db.select(User)
-        .options(selectinload(User.rol))
-        .order_by(User.apellido, User.nombre, User.id)
-    )
-    return render_template("users/index.html", usuarios=pagina.items, pagina=pagina)
 
 
 @sectors.get("/")
@@ -210,25 +181,25 @@ def create_app(env="development", static_folder="../../static", test_config=None
         if endpoint in PUBLIC_ENDPOINTS:
             return None
 
-        abort(401)
+        return redirect(url_for("loginController.login"))
+
+    @app.after_request
+    def set_cache_headers(response):
+        """Evita que el navegador guarde en caché las páginas de la aplicación."""
+        if request.endpoint == "static":
+            return response
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
 
     @app.route('/')
     def home():
         return render_template('home.html')
 
-    # Dejo las rutas comentadas por ahora =)
-
-    # @app.route('/500')  # Enlace para probar el error 500
-    # def forzar_500():
-    #    abort(500)
-
-    # @app.route('/401')  # Enlace para probar el error 401
-    # def forzar_401():
-    #    abort(401)
 
     app.register_blueprint(login_bp)
-    app.register_blueprint(block_bp)
-    app.register_blueprint(users)
+    app.register_blueprint(user_bp)
     app.register_blueprint(sectors)
     app.register_blueprint(menu_types_bp)
     app.register_blueprint(staff_types_bp)

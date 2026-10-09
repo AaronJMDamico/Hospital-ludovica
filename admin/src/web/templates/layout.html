@@ -12,10 +12,15 @@
 </head>
 <body class="min-h-screen bg-gray-50 text-gray-900 antialiased">
 
+    {% block navbar %}
     {% include "components/navbar.html" %}
+    {% endblock %}
 
     <div class="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row">
+
+        {% block sidebar %}
         {% include "components/sidebar.html" %}
+        {% endblock %}
 
         <main class="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
             {% include "components/messages.html" %}
