@@ -1,8 +1,8 @@
 {% macro render_field(field, placeholder='', minlength=None, maxlength=None, class_override='', accept=None, show_extensions=true, width_class='w-full') %}
-  {% set field_class = class_override or 'bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block ' ~ width_class ~ ' p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500' %}
+  {% set field_class = class_override or 'bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block ' ~ width_class ~ ' p-2.5' %}
 
   <div class="mb-5">
-    {{ field.label(class="block mb-2 text-sm font-medium text-gray-900 dark:text-white") }}
+    {{ field.label(class="block mb-2 text-sm font-medium text-gray-900") }}
 
     {% if field.type == 'StringField' or field.type == 'PasswordField' or field.type == 'TextAreaField' or field.type == 'EmailField' %}
       {% set attrs = {'class': field_class, 'placeholder': placeholder or field.description, 'alt': placeholder or field.description} %}
@@ -21,18 +21,18 @@
 
     {% elif field.type == 'SelectMultipleField' %}
   <!-- Contenedor con altura mínima y máxima -->
-  <div class="min-h-40 max-h-80 overflow-y-auto border border-gray-300 rounded-lg p-4 dark:border-gray-600 bg-gray-50 dark:bg-gray-800">
+  <div class="min-h-40 max-h-80 overflow-y-auto border border-gray-300 rounded-lg p-4 bg-gray-50">
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
       {% for subfield in field %}
-        <div class="flex items-center ps-4 border border-gray-200 rounded-lg dark:border-gray-700 bg-white dark:bg-gray-700">
+        <div class="flex items-center ps-4 border border-gray-200 rounded-lg bg-white">
           <input
             type="checkbox"
             id="{{ subfield.id }}"
             name="{{ subfield.name }}"
             value="{{ subfield.data }}"
             {% if subfield.checked %}checked{% endif %}
-            class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600">
-          <label for="{{ subfield.id }}" class="w-full py-2 ms-2 text-sm font-medium text-gray-900 dark:text-gray-300 cursor-pointer">
+            class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-2 focus:ring-blue-500">
+          <label for="{{ subfield.id }}" class="w-full py-2 ms-2 text-sm font-medium text-gray-900 cursor-pointer">
             {{ subfield.label.text }}
           </label>
         </div>
@@ -43,13 +43,13 @@
     {% elif field.type == 'RadioField' %}
       {% for subfield in field %}
         <div class="flex items-center mb-4">
-          {{ subfield(class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600") }}
-          {{ subfield.label(class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300") }}
+          {{ subfield(class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 focus:ring-2") }}
+          {{ subfield.label(class="ms-2 text-sm font-medium text-gray-900") }}
         </div>
       {% endfor %}
 
     {% elif field.type == 'FileField' %}
-      {% set file_attrs = {'class': "block " ~ width_class ~ " text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 dark:text-gray-400 focus:outline-none dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400"} %}
+      {% set file_attrs = {'class': "block " ~ width_class ~ " text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none"} %}
 
       {% if accept %}
         {% set _ = file_attrs.update({'accept': accept}) %}
@@ -69,7 +69,7 @@
     {% if field.type == 'FileField' and show_extensions %}
       {% set extensions = accept or field|get_file_extensions %}
       {% if extensions %}
-        <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+        <p class="text-xs text-gray-500 mt-2">
           Formatos permitidos: {{ extensions|replace('.', '')|upper|replace(',', ', ') }}
         </p>
       {% endif %}
@@ -77,8 +77,8 @@
 
     {% if field.errors %}
       <div class="mt-2">
-        {% for error in field.errores %}
-          <p class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+        {% for error in field.errors %}
+          <p class="text-sm text-red-600">{{ error }}</p>
         {% endfor %}
       </div>
     {% endif %}
