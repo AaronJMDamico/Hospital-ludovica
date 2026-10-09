@@ -48,3 +48,13 @@ def test_password_fields_render_length_constraints(flask_app, form_class):
     assert form.password.render_kw["minlength"] == 8
     assert form.password.render_kw["maxlength"] == 128
     assert form.confirm_password.render_kw["maxlength"] == 128
+
+
+@pytest.mark.parametrize("form_class", [UserCreateForm, UserUpdateForm])
+def test_dni_fields_limit_input_to_ten_digits(flask_app, form_class):
+    with flask_app.test_request_context():
+        form = form_class()
+
+    assert form.dni.render_kw["maxlength"] == 10
+    assert form.dni.render_kw["inputmode"] == "numeric"
+    assert form.dni.render_kw["pattern"] == "[0-9]{7,10}"
