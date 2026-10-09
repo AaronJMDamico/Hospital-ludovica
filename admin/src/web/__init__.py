@@ -13,13 +13,14 @@ from app.services.settings import (
 )
 from app.utils.decorators import permission_required
 from app.utils.paginations import paginate
-from app.database.models.catalogues import MenuType
 from app.database.models.sector import Sector
 from app.database.models.staff import Staff
 from app.database.models import Configuration, User
 from app.controllers.auth.login import login_bp  # Blueprint de login
 # Blueprint de bloqueo de usuarios
 from app.controllers.user.block import block_bp
+from app.controllers.menu_types import menu_types_bp
+from app.controllers.staff_types import staff_types_bp
 from app.extensions import db, migrate, csrf, session as server_session
 from src.web.handler import errores
 # Función para registrar manejadores de errores
@@ -32,7 +33,6 @@ PUBLIC_ENDPOINTS = {"loginController.login",
 users = Blueprint("users", __name__, url_prefix="/usuarios")
 sectors = Blueprint("sectors", __name__, url_prefix="/sectores")
 staff = Blueprint("staff", __name__, url_prefix="/personal")
-menu_types = Blueprint("menu_types", __name__, url_prefix="/tipos-menu")
 settings = Blueprint("settings", __name__, url_prefix="/configuracion")
 profile = Blueprint("profile", __name__, url_prefix="/perfil")
 
@@ -68,13 +68,6 @@ def index():
         .order_by(Staff.apellido, Staff.nombre, Staff.id)
     )
     return render_template("staff/index.html", personal=pagina.items, pagina=pagina)
-
-
-@menu_types.get("/")
-@permission_required("tipo_menu_index")
-def index():
-    pagina = paginate(db.select(MenuType).order_by(MenuType.nombre))
-    return render_template("menu_types/index.html", tipos_menu=pagina.items, pagina=pagina)
 
 
 @settings.route("/", methods=["GET", "POST"])
@@ -234,7 +227,8 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(users)
     app.register_blueprint(sectors)
     app.register_blueprint(staff)
-    app.register_blueprint(menu_types)
+    app.register_blueprint(menu_types_bp)
+    app.register_blueprint(staff_types_bp)
     app.register_blueprint(settings)
     app.register_blueprint(profile)
 

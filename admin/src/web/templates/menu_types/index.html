@@ -8,18 +8,38 @@
 	<p>Consulta y administra los tipos de menú disponibles.</p>
 </div>
 
+{% if has_permission("tipo_menu_new") %}
+<p><a href="{{ url_for('menu_types.nuevo') }}">Nuevo tipo de menú</a></p>
+{% endif %}
+
 {% if pagina.total > 0 %}
 <div class="table-scroll">
 	<table class="data-table">
 		<thead>
 			<tr>
 				<th>Nombre</th>
+				<th>Acciones</th>
 			</tr>
 		</thead>
 		<tbody>
 			{% for tipo in tipos_menu %}
 			<tr>
 				<td>{{ tipo.nombre }}</td>
+				<td>
+					{% if has_permission("tipo_menu_update") %}
+					<a href="{{ url_for('menu_types.editar', tipo_id=tipo.id) }}">Editar</a>
+					{% endif %}
+					{% if has_permission("tipo_menu_destroy") %}
+						{% if tipo.id in no_eliminables %}
+						<button type="button" disabled title="En uso en personal, pedidos o entregas">Eliminar</button>
+						{% else %}
+						<form method="post" action="{{ url_for('menu_types.eliminar', tipo_id=tipo.id) }}">
+							<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+							<button type="submit">Eliminar</button>
+						</form>
+						{% endif %}
+					{% endif %}
+				</td>
 			</tr>
 			{% endfor %}
 		</tbody>
