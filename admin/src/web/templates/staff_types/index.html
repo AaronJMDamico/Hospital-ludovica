@@ -3,41 +3,41 @@
 {% block title %}Tipos de personal | Gestión Hospitalaria{% endblock %}
 
 {% block content %}
-<div class="module-header">
-	<h1>Tipos de personal</h1>
-	<p>Consulta y administra los tipos de personal del sistema.</p>
+<div class="mb-6">
+	<h1 class="text-2xl font-bold tracking-tight text-gray-900">Tipos de personal</h1>
+	<p class="mt-1 text-gray-600">Consulta y administra los tipos de personal del sistema.</p>
 </div>
 
 {% if has_permission("tipo_personal_new") %}
-<p><a href="{{ url_for('staff_types.nuevo') }}">Nuevo tipo de personal</a></p>
+<p class="mb-4"><a class="font-medium text-blue-600 hover:underline" href="{{ url_for('staff_types.nuevo') }}">Nuevo tipo de personal</a></p>
 {% endif %}
 
 {% if pagina.total > 0 %}
-<div class="table-scroll">
-	<table class="data-table">
-		<thead>
+<div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+	<table class="w-full text-left text-sm text-gray-600">
+		<thead class="bg-gray-50 text-xs uppercase text-gray-700">
 			<tr>
-				<th>Nombre</th>
-				<th>Requiere sector</th>
-				<th>Acciones</th>
+				<th scope="col" class="px-6 py-3">Nombre</th>
+				<th scope="col" class="px-6 py-3">Requiere sector</th>
+				<th scope="col" class="px-6 py-3">Acciones</th>
 			</tr>
 		</thead>
 		<tbody>
 			{% for tipo in tipos_personal %}
-			<tr>
-				<td>{{ tipo.nombre }}</td>
-				<td>{{ "Sí" if tipo.requiere_sector else "No" }}</td>
-				<td>
+			<tr class="border-t border-gray-200 odd:bg-white even:bg-gray-100 hover:bg-blue-50">
+				<td class="px-6 py-4 font-medium text-gray-900">{{ tipo.nombre }}</td>
+				<td class="px-6 py-4">{{ "Sí" if tipo.requiere_sector else "No" }}</td>
+				<td class="px-6 py-4">
 					{% if tipo.id in protegidos %}
-					Protegido
+					<span class="text-gray-400" title="Registro protegido: no se puede modificar ni eliminar">Protegido</span>
 					{% else %}
 						{% if has_permission("tipo_personal_update") %}
-						<a href="{{ url_for('staff_types.editar', tipo_id=tipo.id) }}">Editar</a>
+						<a class="font-medium text-blue-600 hover:underline" href="{{ url_for('staff_types.editar', tipo_id=tipo.id) }}">Editar</a>
 						{% endif %}
 						{% if has_permission("tipo_personal_destroy") %}
-						<form method="post" action="{{ url_for('staff_types.eliminar', tipo_id=tipo.id) }}">
+						<form method="post" action="{{ url_for('staff_types.eliminar', tipo_id=tipo.id) }}" class="ml-3 inline">
 							<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-							<button type="submit">Eliminar</button>
+							<button type="submit" class="font-medium text-red-600 hover:underline">Eliminar</button>
 						</form>
 						{% endif %}
 					{% endif %}
@@ -49,6 +49,6 @@
 	{% include "components/paginations.html" %}
 </div>
 {% else %}
-<p>No hay tipos de personal cargados.</p>
+<div class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600 shadow-sm">No hay tipos de personal cargados.</div>
 {% endif %}
 {% endblock %}

@@ -9,33 +9,33 @@
 </div>
 
 {% if has_permission("tipo_menu_new") %}
-<p><a href="{{ url_for('menu_types.nuevo') }}">Nuevo tipo de menú</a></p>
+<p class="mb-4"><a class="font-medium text-blue-600 hover:underline" href="{{ url_for('menu_types.nuevo') }}">Nuevo tipo de menú</a></p>
 {% endif %}
 
 {% if pagina.total > 0 %}
-<div class="table-scroll">
-	<table class="data-table">
-		<thead>
+<div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+	<table class="w-full text-left text-sm text-gray-600">
+		<thead class="bg-gray-50 text-xs uppercase text-gray-700">
 			<tr>
-				<th>Nombre</th>
-				<th>Acciones</th>
+				<th scope="col" class="px-6 py-3">Nombre</th>
+				<th scope="col" class="px-6 py-3">Acciones</th>
 			</tr>
 		</thead>
 		<tbody>
 			{% for tipo in tipos_menu %}
-			<tr>
-				<td>{{ tipo.nombre }}</td>
-				<td>
+			<tr class="border-t border-gray-200 odd:bg-white even:bg-gray-100 hover:bg-blue-50">
+				<td class="px-6 py-4 font-medium text-gray-900">{{ tipo.nombre }}</td>
+				<td class="px-6 py-4">
 					{% if has_permission("tipo_menu_update") %}
-					<a href="{{ url_for('menu_types.editar', tipo_id=tipo.id) }}">Editar</a>
+					<a class="font-medium text-blue-600 hover:underline" href="{{ url_for('menu_types.editar', tipo_id=tipo.id) }}">Editar</a>
 					{% endif %}
 					{% if has_permission("tipo_menu_destroy") %}
 						{% if tipo.id in no_eliminables %}
-						<button type="button" disabled title="En uso en personal, pedidos o entregas">Eliminar</button>
+						<button type="button" disabled title="En uso en personal, pedidos o entregas" class="ml-3 cursor-not-allowed font-medium text-gray-400">Eliminar</button>
 						{% else %}
-						<form method="post" action="{{ url_for('menu_types.eliminar', tipo_id=tipo.id) }}">
+						<form method="post" action="{{ url_for('menu_types.eliminar', tipo_id=tipo.id) }}" class="ml-3 inline">
 							<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-							<button type="submit">Eliminar</button>
+							<button type="submit" class="font-medium text-red-600 hover:underline">Eliminar</button>
 						</form>
 						{% endif %}
 					{% endif %}
@@ -47,6 +47,6 @@
 	{% include "components/paginations.html" %}
 </div>
 {% else %}
-<p>No hay tipos de menú cargados.</p>
+<div class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600 shadow-sm">No hay tipos de menú cargados.</div>
 {% endif %}
 {% endblock %}

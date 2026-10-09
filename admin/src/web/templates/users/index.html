@@ -10,25 +10,27 @@
 
 {# Se itera sobre pagina.items; password_hash nunca se expone en esta vista. #}
 {% if pagina.total > 0 %}
-<div class="table-scroll">
-    <table class="data-table">
-        <thead>
+<div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+    <table class="w-full text-left text-sm text-gray-600">
+        <thead class="bg-gray-50 text-xs uppercase text-gray-700">
             <tr>
-                <th>Email</th>
-                <th>Nombre</th>
-                <th>Apellido</th>
-                <th>Rol</th>
-                <th>Estado</th>
+                <th scope="col" class="px-6 py-3">Email</th>
+                <th scope="col" class="px-6 py-3">Nombre</th>
+                <th scope="col" class="px-6 py-3">Apellido</th>
+                <th scope="col" class="px-6 py-3">Rol</th>
+                <th scope="col" class="px-6 py-3">Estado</th>
             </tr>
         </thead>
         <tbody>
             {% for usuario in usuarios %}
-            <tr>
-                <td>{{ usuario.email }}</td>
-                <td>{{ usuario.nombre }}</td>
-                <td>{{ usuario.apellido }}</td>
-                <td>{{ usuario.rol.nombre }}</td>
-                <td>{{ "Activo" if usuario.activo else "Inactivo" }}</td>
+            <tr class="border-t border-gray-200 odd:bg-white even:bg-gray-100 hover:bg-blue-50">
+                <td class="px-6 py-4 font-medium text-gray-900">{{ usuario.email }}</td>
+                <td class="px-6 py-4">{{ usuario.nombre }}</td>
+                <td class="px-6 py-4">{{ usuario.apellido }}</td>
+                <td class="px-6 py-4">{{ usuario.rol.nombre }}</td>
+                <td class="px-6 py-4">
+                    <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ 'bg-green-100 text-green-800' if usuario.activo else 'bg-gray-100 text-gray-700' }}">{{ "Activo" if usuario.activo else "Inactivo" }}</span>
+                </td>
             </tr>
             {% endfor %}
         </tbody>
@@ -36,6 +38,6 @@
     {% include "components/paginations.html" %}
 </div>
 {% else %}
-<p>No hay usuarios cargados.</p>
+<div class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600 shadow-sm">No hay usuarios cargados.</div>
 {% endif %}
 {% endblock %}
