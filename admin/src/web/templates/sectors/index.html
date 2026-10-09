@@ -3,33 +3,31 @@
 {% block title %}Sectores y servicios | Gestión Hospitalaria{% endblock %}
 
 {% block content %}
-{# Encabezado del módulo que aparece en el área principal del layout. #}
-<div class="module-header">
-    <h1>Sectores y servicios</h1>
-    <p>Consulta y administra los sectores del sistema.</p>
+<div class="mb-6">
+    <h1 class="text-2xl font-bold tracking-tight text-gray-900">Sectores y servicios</h1>
+    <p class="mt-1 text-gray-600">Consulta y administra los sectores del sistema.</p>
 </div>
 
 {# La tabla y la paginación se muestran si hay registros en total,
    aunque la página pedida esté vacía (fuera de rango). #}
 {% if pagina.total > 0 %}
-<div class="table-scroll">
-    <table class="data-table">
-    <!-- contenido principal de la tabla, con <thead> -> encabezado y <tbody> -> cuerpo de la tabla -->
-        <thead>
+<div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+    <table class="w-full text-left text-sm text-gray-600">
+        <thead class="bg-gray-50 text-xs uppercase text-gray-700">
             <tr>
-            <!-- para poner  los títulos de cada columna -->
-                <th>Nombre</th>
-                <th>Descripción</th>
-                <th>Estado</th>
+                <th scope="col" class="px-6 py-3">Nombre</th>
+                <th scope="col" class="px-6 py-3">Descripción</th>
+                <th scope="col" class="px-6 py-3">Estado</th>
             </tr>
         </thead>
         <tbody>
-            {# Cada fila representa un sector obtenido desde la base de datos. #}
             {% for sector in sectores %}
-            <tr>
-                <td>{{ sector.nombre }}</td>
-                <td>{{ sector.descripcion or "-" }}</td>
-                <td>{{ "Activo" if sector.activo else "Inactivo" }}</td>
+            <tr class="border-t border-gray-200 odd:bg-white even:bg-gray-100 hover:bg-blue-50">
+                <td class="px-6 py-4 font-medium text-gray-900">{{ sector.nombre }}</td>
+                <td class="px-6 py-4">{{ sector.descripcion or "-" }}</td>
+                <td class="px-6 py-4">
+                    <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ 'bg-green-100 text-green-800' if sector.activo else 'bg-gray-100 text-gray-700' }}">{{ "Activo" if sector.activo else "Inactivo" }}</span>
+                </td>
             </tr>
             {% endfor %}
         </tbody>
@@ -37,6 +35,6 @@
     {% include "components/paginations.html" %}
 </div>
 {% else %}
-<p>No hay sectores cargados.</p>
+<div class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600 shadow-sm">No hay sectores cargados.</div>
 {% endif %}
 {% endblock %}

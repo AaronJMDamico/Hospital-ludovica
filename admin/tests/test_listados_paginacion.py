@@ -75,7 +75,8 @@ def test_personal_pagina(flask_app, client, make_user, login, email_de):
     _ajustar(flask_app, admin, items_por_pagina=1)
 
     login(email_de(admin_id))
-    resp = client.get("/personal/?page=2")
+    # Listado del equipo en /admin/personal/ (filtros + orden apellido asc).
+    resp = client.get("/admin/personal/?page=2")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert "Zapata" in html
