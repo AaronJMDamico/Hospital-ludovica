@@ -30,7 +30,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (dni) {
         dni.addEventListener("input", function () {
-            dni.value = dni.value.replace(/\D/g, "");
+            dni.value = dni.value.replace(/\D/g, "").slice(0, 10);
         });
     }
 

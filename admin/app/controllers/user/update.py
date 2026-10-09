@@ -33,8 +33,27 @@ def update_user(user_id):
         form.sector_id.data = user.sector_id
         form.activo.data = int(user.activo)
 
-    # Validar y procesar el formulario al enviarlo
-    if form.validate_on_submit():
+    # Validar todos los campos y las restricciones de unicidad en el mismo envío.
+    form_valid = form.validate_on_submit()
+    email_duplicado = False
+    dni_duplicado = False
+    if form.is_submitted():
+        email_data = (form.email.data or "").strip().lower()
+        dni_data = (form.dni.data or "").strip()
+        email_owner = User.find_by_email(email_data) if email_data else None
+        dni_owner = User.find_by_dni(dni_data) if dni_data else None
+        email_duplicado = bool(email_owner and email_owner.id != user.id)
+        dni_duplicado = bool(dni_owner and dni_owner.id != user.id)
+
+        if email_duplicado:
+            form.email.errors.append("El email ya está registrado por otro usuario.")
+        if dni_duplicado:
+            form.dni.errors.append("El DNI ya está registrado por otro usuario.")
+
+        if not form_valid or email_duplicado or dni_duplicado:
+            return render_template("users/update.html", form=form, user=user)
+
+    if form_valid:
         email = form.email.data.strip().lower()
         nombre = form.nombre.data.strip()
         apellido = form.apellido.data.strip()
@@ -43,16 +62,6 @@ def update_user(user_id):
         rol_id = form.rol_id.data
         sector_id = form.sector_id.data
         activo = bool(form.activo.data)
-
-        existing_user = User.find_by_email(email)
-        if existing_user and existing_user.id != user.id:
-            form.email.errors.append("El email ya está registrado por otro usuario.")
-            return render_template("users/update.html", form=form, user=user)
-
-        existing = User.find_by_dni(dni)
-        if existing and existing.id != user.id:
-            form.dni.errors.append("El DNI ya está registrado por otro usuario.")
-            return render_template("users/update.html", form=form, user=user)
 
         try:
             rol = user_admin.aplicar_rol(user, rol_id, sector_id)

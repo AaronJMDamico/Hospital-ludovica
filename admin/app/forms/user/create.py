@@ -44,7 +44,7 @@ class UserCreateForm(FlaskForm):
     dni = StringField('DNI',
                       validators=[DataRequired("Este campo es obligatorio"), Regexp(r"^\d{7,10}$", message="Solo números (7 a 10 dígitos)")],
                       description='12345678',
-                      render_kw={"pattern": "[0-9]{7,10}", "inputmode": "numeric"})
+                      render_kw={"pattern": "[0-9]{7,10}", "inputmode": "numeric", "maxlength": 10})
 
     rol_id = SelectField('Rol',
                            choices=[], coerce=int,

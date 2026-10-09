@@ -16,8 +16,23 @@ def create():
     """Crea un nuevo usuario."""
     form = UserCreateForm()
     load_choices(form)
+    form_valid = form.validate_on_submit()
+    email_duplicado = False
+    dni_duplicado = False
 
-    if form.validate_on_submit():
+    if form.is_submitted():
+        email_data = (form.email.data or "").strip().lower()
+        dni_data = (form.dni.data or "").strip()
+        email_duplicado = bool(email_data and User.find_by_email(email_data))
+        dni_duplicado = bool(dni_data and User.find_by_dni(dni_data))
+
+        if email_duplicado:
+            form.email.errors.append("El email ya está registrado.")
+        if dni_duplicado:
+            form.dni.errors.append("El DNI ya está registrado.")
+
+        if not form_valid or email_duplicado or dni_duplicado:
+            return render_template("users/create.html", form=form)
 
         email = form.email.data.strip().lower()
         nombre = form.nombre.data.strip()
@@ -42,14 +57,6 @@ def create():
             user_admin.validar_estado(rol, activo)
         except ReglaError as e:
             flash(str(e), "error")
-            return render_template("users/create.html", form=form)
-
-        if User.find_by_email(email):
-            form.email.errors.append("El email ya está registrado.")
-            return render_template("users/create.html", form=form)
-
-        if User.find_by_dni(dni):
-            form.dni.errors.append("El DNI ya está registrado.")
             return render_template("users/create.html", form=form)
 
         try:
