@@ -5,6 +5,8 @@ from app.extensions import db
 from app.database.models.user import User
 from app.forms.user.update import UserUpdateForm
 from app.services.helpers import load_choices
+from app.services import user_admin
+from app.services.user_admin import ReglaError
 from app.utils.decorators import permission_required
 
 
@@ -29,6 +31,7 @@ def update_user(user_id):
         form.dni.data = user.dni
         form.rol_id.data = user.rol_id
         form.sector_id.data = user.sector_id
+        form.activo.data = int(user.activo)
 
     # Validar y procesar el formulario al enviarlo
     if form.validate_on_submit():
@@ -39,6 +42,7 @@ def update_user(user_id):
         password = form.password.data
         rol_id = form.rol_id.data
         sector_id = form.sector_id.data
+        activo = bool(form.activo.data)
 
         existing_user = User.find_by_email(email)
         if existing_user and existing_user.id != user.id:
@@ -51,18 +55,24 @@ def update_user(user_id):
             return render_template("users/update.html", form=form, user=user)
 
         try:
+            rol = user_admin.aplicar_rol(user, rol_id, sector_id)
+            user_admin.validar_estado(rol, activo)
+
             user.email = email
             user.nombre = nombre
             user.apellido = apellido
             user.dni = dni
-            user.rol_id = rol_id
-            user.sector_id = sector_id
+            user.activo = activo
 
             if password and password.strip():
                 user.set_password(password)
 
             db.session.commit()
 
+        except ReglaError as e:
+            db.session.rollback()
+            flash(str(e), "error")
+            return render_template("users/update.html", form=form, user=user)
         except Exception as e:
             db.session.rollback()
             flash("No fue posible actualizar el usuario. Error interno.", "danger")

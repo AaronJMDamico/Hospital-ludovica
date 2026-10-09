@@ -1,19 +1,44 @@
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, EmailField, SelectField
-from wtforms.validators import DataRequired, Length, Email, EqualTo, Optional, Regexp
+from wtforms.validators import DataRequired, InputRequired, Length, Email, EqualTo, Optional, Regexp
 
 
 class UserUpdateForm(FlaskForm):
     email = EmailField('Email',
                         validators=[DataRequired("Este campo es obligatorio"), Email("El campo debe ser un correo electrónico"), Length(max=120, message="No debe exceder %(max)d caracteres")],
+                        render_kw={"maxlength": 120},
                         description='ejemplo@correo.com')
 
     nombre = StringField('Nombre',
-                           validators=[DataRequired("Este campo es obligatorio"), Length(min=2, max=80, message="Debe tener entre %(min)d y %(max)d caracteres")],
+                           validators=[
+                               DataRequired("Este campo es obligatorio"),
+                               Length(min=2, max=80, message="Debe tener entre %(min)d y %(max)d caracteres"),
+                               Regexp(
+                                   r"^[^\W\d_][^\W\d_\u0300-\u036f]*(?:[ '\u2019-][^\W\d_][^\W\d_\u0300-\u036f]*)*$",
+                                   message="Use solo letras, espacios, apóstrofes o guiones.",
+                               ),
+                           ],
+                           render_kw={
+                               "minlength": 2,
+                               "maxlength": 80,
+                               "pattern": r"[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*",
+                           },
                            description='Juan')
 
     apellido = StringField('Apellido',
-                           validators=[DataRequired("Este campo es obligatorio"), Length(min=2, max=80, message="Debe tener entre %(min)d y %(max)d caracteres")],
+                           validators=[
+                               DataRequired("Este campo es obligatorio"),
+                               Length(min=2, max=80, message="Debe tener entre %(min)d y %(max)d caracteres"),
+                               Regexp(
+                                   r"^[^\W\d_][^\W\d_\u0300-\u036f]*(?:[ '\u2019-][^\W\d_][^\W\d_\u0300-\u036f]*)*$",
+                                   message="Use solo letras, espacios, apóstrofes o guiones.",
+                               ),
+                           ],
+                           render_kw={
+                               "minlength": 2,
+                               "maxlength": 80,
+                               "pattern": r"[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*",
+                           },
                            description='Gomez')
 
     dni = StringField('DNI',
@@ -25,12 +50,19 @@ class UserUpdateForm(FlaskForm):
 
     sector_id = SelectField('Sector',
                            choices=[], coerce=int,
-                           validators=[DataRequired("Debe seleccionar un sector")])
+                           validators=[InputRequired("Debe seleccionar un sector")])
+
+    activo = SelectField('Estado',
+                         choices=[(1, 'Activo'), (0, 'Inactivo')],
+                         coerce=int,
+                         validators=[InputRequired("Debe seleccionar un estado")])
 
     password = PasswordField('Nueva Contraseña (opcional)',
                              validators=[Optional(), Length(min=8, max=128, message="Debe tener entre %(min)d y %(max)d caracteres")],
+                             render_kw={"minlength": 8, "maxlength": 128},
                              description='Dejar vacío para mantener la contraseña actual')
 
     confirm_password = PasswordField('Confirmar Nueva Contraseña',
                              validators=[EqualTo('password', message='Las contraseñas deben coincidir')],
+                             render_kw={"maxlength": 128},
                              description='Confirmar nueva contraseña si se cambió')
