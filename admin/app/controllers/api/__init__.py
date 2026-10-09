@@ -17,3 +17,6 @@ def health():
     El equipo puede borrarla o ajustarla si define otra cosa.
     """
     return jsonify({"estado": "ok"}), 200
+
+
+from app.controllers.api import auth  # noqa: F401  (registra las rutas de autenticación)
