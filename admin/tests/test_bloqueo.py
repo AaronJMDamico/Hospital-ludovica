@@ -23,11 +23,11 @@ def test_usuario_bloqueado_no_puede_loguearse(client, make_user, login, email_de
 def test_bloqueo_corta_sesion_abierta(flask_app, client, make_user, login, email_de):
     uid = make_user("Servicio de Alimentacion")
     login(email_de(uid))
-    assert client.get("/personal/").status_code == 200
+    assert client.get("/admin/personal/").status_code == 200
     with flask_app.app_context():
         _usuario(flask_app, uid).activo = False
         db.session.commit()
-    assert client.get("/personal/").status_code in (401, 302)
+    assert client.get("/admin/personal/").status_code in (401, 302)
 
 
 def test_servicio_no_bloquea_administrador(flask_app, make_user):

@@ -1,14 +1,15 @@
-{% extends "layout.html" %}
-
-{% block title %}Sitio en mantenimiento | Gestión Hospitalaria{% endblock %}
-
-{% block content %}
-<div class="module-header">
-    <h1>Sitio en mantenimiento</h1>
-</div>
-<div class="container">
-    <section class="card" role="alert">
-        <p>{{ mensaje }}</p>
-    </section>
-</div>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Sitio en mantenimiento</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='dist/output.css') }}">
+</head>
+<body class="flex items-center justify-center min-h-screen bg-gray-50">
+	<main class="max-w-md p-8 text-center">
+		<h1 class="mb-4 text-2xl font-semibold">Sitio en mantenimiento</h1>
+		<p class="text-gray-700">{{ mensaje }}</p>
+	</main>
+</body>
+</html>

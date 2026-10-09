@@ -1,16 +1,11 @@
-"""Lectura de los parámetros generales del sistema y modo mantenimiento."""
-from flask import g, render_template, request
-
+"""Lectura de los parámetros generales del sistema."""
 from app.database.models.configuration import Configuration
+from app.services.settings import MAX_ITEMS_POR_PAGINA
 
 DEFAULT_ITEMS_POR_PAGINA = 25
-# La consigna fija un máximo de 25 registros por página en los listados.
-MAX_ITEMS_POR_PAGINA = 25
-
-# Endpoints que siguen accesibles con el sitio en mantenimiento, para que
-# un Administrador pueda iniciar sesión y desactivar el modo. Deben
-# coincidir con los públicos de ``PUBLIC_ENDPOINTS`` en ``create_app``.
-ENDPOINTS_EXENTOS = {"loginController.login", "loginController.logout", "static"}
+# El tope lo define el servicio de ajustes (valor de /configuracion/,
+# validado entre 1 y MAX_ITEMS_POR_PAGINA): cada listado lo implementa a
+# su manera pero todos respetan ese máximo.
 
 
 def get_items_per_page():
@@ -22,25 +17,3 @@ def get_items_per_page():
     config = Configuration.obtener()
     valor = config.items_por_pagina if config else DEFAULT_ITEMS_POR_PAGINA
     return max(1, min(valor, MAX_ITEMS_POR_PAGINA))
-
-
-def register_maintenance(app):
-    """Registra el control de modo mantenimiento antes de cada request.
-
-    Debe llamarse DESPUÉS de definir el ``before_request`` de login, porque
-    Flask los ejecuta en orden de registro y este usa ``g.current_user``.
-    Con ``sitio_en_mantenimiento`` activo, todos los usuarios que no sean
-    Administrador reciben un 503 con el mensaje configurado.
-    """
-
-    @app.before_request
-    def check_maintenance():
-        if request.endpoint is None or request.endpoint in ENDPOINTS_EXENTOS:
-            return None
-        config = Configuration.obtener()
-        if config is None or not config.sitio_en_mantenimiento:
-            return None
-        user = g.get("current_user")
-        if user is not None and user.rol.nombre == "Administrador":
-            return None
-        return render_template("maintenance.html", mensaje=config.mensaje_mantenimiento), 503

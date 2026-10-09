@@ -26,6 +26,12 @@
 				</a>
 			</li>
 			<li class="shrink-0">
+				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('staff_types.') else 'text-gray-300' }}" href="{{ url_for('staff_types.index') }}" {% if request.endpoint and request.endpoint.startswith('staff_types.') %}aria-current="page"{% endif %}>
+					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20"><path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM1 18a6 6 0 0 1 12 0H1Zm12-8a4 4 0 1 0-2.2-7.34A5.5 5.5 0 0 1 10.7 10H13Zm0 2c-.4 0-.8 0-1.2.1A7.9 7.9 0 0 1 15 18h4a6 6 0 0 0-6-6Z"/></svg>
+					<span>Tipos de personal</span>
+				</a>
+			</li>
+			<li class="shrink-0">
 				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('settings.') else 'text-gray-300' }}" href="{{ url_for('settings.index') }}" {% if request.endpoint and request.endpoint.startswith('settings.') %}aria-current="page"{% endif %}>
 					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.5 1h-3l-.5 2.1a7 7 0 0 0-1.5.9L4.4 3.4l-1.5 2.6 1.5 1.6a7 7 0 0 0 0 1.8l-1.5 1.6 1.5 2.6 2.1-.6a7 7 0 0 0 1.5.9l.5 2.1h3l.5-2.1a7 7 0 0 0 1.5-.9l2.1.6 1.5-2.6-1.5-1.6a7 7 0 0 0 0-1.8l1.5-1.6-1.5-2.6-2.1.6a7 7 0 0 0-1.5-.9L11.5 1ZM10 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clip-rule="evenodd"/></svg>
 					<span>Configuración</span>

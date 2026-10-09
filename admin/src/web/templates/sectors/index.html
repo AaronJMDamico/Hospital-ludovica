@@ -8,7 +8,9 @@
     <p class="mt-1 text-gray-600">Consulta y administra los sectores del sistema.</p>
 </div>
 
-{% if sectores %}
+{# La tabla y la paginación se muestran si hay registros en total,
+   aunque la página pedida esté vacía (fuera de rango). #}
+{% if pagina.total > 0 %}
 <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
     <table class="w-full text-left text-sm text-gray-600">
         <thead class="bg-gray-50 text-xs uppercase text-gray-700">
@@ -30,6 +32,7 @@
             {% endfor %}
         </tbody>
     </table>
+    {% include "components/paginations.html" %}
 </div>
 {% else %}
 <div class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600 shadow-sm">No hay sectores cargados.</div>
