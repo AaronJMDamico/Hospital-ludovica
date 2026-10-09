@@ -1,26 +1,18 @@
 """Endpoints de autenticación de la API (login, logout y perfil)."""
 import secrets
 
-from flask import current_app, jsonify, request
+from flask import current_app, g, jsonify, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.controllers.api import api_bp
 from app.database.models.user import User
-from app.services.api_token import (
-    emitir_token,
-    extraer_token_bearer,
-    obtener_token_valido,
-    revocar_token,
-)
+from app.services.api_token import emitir_token, revocar_token
+from app.utils.api_decorators import MENSAJE_ROL, ROLES_API, token_required
 from app.utils.api_errors import api_error
 from app.utils.api_validators import validar_login
 
-ROLES_API = ("Jefe de Servicio", "Servicio de Alimentacion", "Sector Comedor")
-
 _MENSAJE_CREDENCIALES = "Correo electrónico o contraseña incorrectos"
-_MENSAJE_SIN_AUTORIZACION = "Token de acceso inválido o ausente."
 _MENSAJE_BLOQUEADO = "Tu cuenta está desactivada. Contactá al administrador."
-_MENSAJE_ROL = "Tu rol no tiene acceso a la API."
 
 # Hash ficticio para verificar la contraseña cuando el email no existe:
 # así el tiempo de respuesta no revela si el usuario existe o no.
@@ -48,20 +40,6 @@ def _serializar_usuario(usuario):
     }
 
 
-def _autenticar():
-    """Valida el Bearer del request y devuelve ``(registro, error)``.
-
-    Si el token es válido, ``error`` es None; si no, ``registro`` es None
-    y ``error`` es la respuesta 401 con un mensaje único que no revela
-    el motivo. El punto 11.4 reemplaza este helper por un decorador.
-    """
-    token = extraer_token_bearer(request.headers.get("Authorization"))
-    registro = obtener_token_valido(token)
-    if registro is None:
-        return None, api_error(401, _MENSAJE_SIN_AUTORIZACION)
-    return registro, None
-
-
 @api_bp.post("/auth/login")
 def login():
     """Autentica con email y contraseña y emite un token Bearer.
@@ -83,7 +61,7 @@ def login():
         return api_error(403, _MENSAJE_BLOQUEADO)
     if usuario.rol.nombre not in ROLES_API:
         current_app.logger.warning("Login de API rechazado: rol sin acceso.")
-        return api_error(403, _MENSAJE_ROL)
+        return api_error(403, MENSAJE_ROL)
     token, registro = emitir_token(usuario)
     current_app.logger.info("Login de API exitoso (usuario_id=%s).", usuario.id)
     return jsonify({
@@ -95,20 +73,16 @@ def login():
 
 
 @api_bp.post("/auth/logout")
+@token_required
 def logout():
     """Revoca el token usado para cerrar esa sesión (las otras siguen activas)."""
-    registro, error = _autenticar()
-    if error is not None:
-        return error
-    revocar_token(registro)
-    current_app.logger.info("Logout de API (usuario_id=%s).", registro.usuario_id)
+    revocar_token(g.api_token)
+    current_app.logger.info("Logout de API (usuario_id=%s).", g.current_user.id)
     return jsonify({"mensaje": "Sesión cerrada correctamente."}), 200
 
 
 @api_bp.get("/auth/me")
+@token_required
 def me():
     """Devuelve el usuario del token Bearer, con la misma forma que el login."""
-    registro, error = _autenticar()
-    if error is not None:
-        return error
-    return jsonify(_serializar_usuario(registro.usuario)), 200
+    return jsonify(_serializar_usuario(g.current_user)), 200
