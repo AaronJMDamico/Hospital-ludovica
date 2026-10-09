@@ -1,68 +1,34 @@
 import os
 from datetime import timedelta
 
-from flask import Flask, Blueprint, abort, request, redirect, render_template, session, url_for, g
+from flask import Flask, Blueprint, abort, flash, request, redirect, render_template, session, url_for, g
+
+from app.extensions import db, migrate, csrf, session as server_session
 
 from app.controllers.auth.login import login_bp # Blueprint de login
 from app.controllers.user import user_bp # Blueprint de usuarios
 from app.controllers.staff import staff_bp # Blueprint de personal
+from app.controllers.staff_types import staff_types_bp
+from app.controllers.menu_types import menu_types_bp
+
 from app.database.models import User
 from app.database.models.sector import Sector
-from app.extensions import db, migrate, csrf, session as server_session
-from app.services.site_settings import register_maintenance
-from app.utils.decorators import permission_required
+from app.database.models import Configuration
+
 from app.services.settings import (
     AjustesError,
     AjustesPermisoError,
     actualizar_ajustes,
     obtener_ajustes,
 )
+
+from app.utils.decorators import permission_required
+from app.utils.paginations import paginate
+
 from app.forms.settings import SettingsForm
 from sqlalchemy.orm import selectinload
 from src.web.handler import errores
 from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
-from src.web.handler.errores import (
-    register_error_handlers,  # Función para registrar manejadores de errores
-)
-from app.extensions import session as server_session
-from app.extensions import csrf, db, migrate
-from app.database.models import User
-# Blueprint de bloqueo de usuarios
-from app.controllers.user.block import block_bp
-from app.controllers.staff import staff_bp
-from flask import (
-    Blueprint,
-    Flask,
-    abort,
-    g,
-    redirect,
-    render_template,
-    request,
-    session,
-    url_for,
-)
-from src.web.handler.errores import register_error_handlers
-from src.web.handler import errores
-from app.extensions import db, migrate, csrf, session as server_session
-from app.controllers.staff_types import staff_types_bp
-from app.controllers.menu_types import menu_types_bp
-from app.controllers.user.block import block_bp
-from app.controllers.auth.login import login_bp  # Blueprint de login
-from app.database.models import Configuration, User
-from app.database.models.sector import Sector
-from app.utils.paginations import paginate
-from app.utils.decorators import permission_required
-from app.services.settings import (
-    AjustesError,
-    AjustesPermisoError,
-    actualizar_ajustes,
-    obtener_ajustes,
-)
-from app.forms.settings import SettingsForm
-from sqlalchemy.orm import selectinload
-from flask import Flask, Blueprint, abort, flash, request, redirect, render_template, session, url_for, g
-import os
-from datetime import timedelta
 
 
 PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"} # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
@@ -240,7 +206,6 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(settings)
     app.register_blueprint(profile)
     app.register_blueprint(staff_bp)
-    register_maintenance(app)
 
     # Registrar manejadores de errores
     register_error_handlers(app)
