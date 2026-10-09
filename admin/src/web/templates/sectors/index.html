@@ -3,35 +3,147 @@
 {% block title %}Sectores y servicios | Gestión Hospitalaria{% endblock %}
 
 {% block content %}
-<div class="mb-6">
-    <h1 class="text-2xl font-bold tracking-tight text-gray-900">Sectores y servicios</h1>
-    <p class="mt-1 text-gray-600">Consulta y administra los sectores del sistema.</p>
-</div>
+<section aria-labelledby="sectors-title">
+    <header class="mb-6 border-b border-gray-200 pb-5">
+        <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-blue-700">Administración</p>
+        <h1 id="sectors-title" class="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">Sectores y servicios</h1>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-600">Consulta los sectores del hospital, sus responsables y su estado.</p>
+    </header>
 
-{% if sectores %}
-<div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
-    <table class="w-full text-left text-sm text-gray-600">
-        <thead class="bg-gray-50 text-xs uppercase text-gray-700">
-            <tr>
-                <th scope="col" class="px-6 py-3">Nombre</th>
-                <th scope="col" class="px-6 py-3">Descripción</th>
-                <th scope="col" class="px-6 py-3">Estado</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for sector in sectores %}
-            <tr class="border-t border-gray-200 odd:bg-white even:bg-gray-100 hover:bg-blue-50">
-                <td class="px-6 py-4 font-medium text-gray-900">{{ sector.nombre }}</td>
-                <td class="px-6 py-4">{{ sector.descripcion or "-" }}</td>
-                <td class="px-6 py-4">
-                    <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ 'bg-green-100 text-green-800' if sector.activo else 'bg-gray-100 text-gray-700' }}">{{ "Activo" if sector.activo else "Inactivo" }}</span>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-{% else %}
-<div class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600 shadow-sm">No hay sectores cargados.</div>
-{% endif %}
+    <section aria-labelledby="filters-title" class="mb-6 rounded-lg border border-gray-200 bg-white shadow-sm">
+        <div class="border-b border-gray-200 px-4 py-4 sm:px-6">
+            <h2 id="filters-title" class="text-base font-semibold text-gray-900">Buscar y ordenar</h2>
+            <p class="mt-1 text-sm text-gray-600">Combina los filtros para acotar los resultados.</p>
+        </div>
+        <form class="p-4 sm:p-6" method="get" action="{{ url_for('sectors.index') }}" role="search" aria-label="Buscar sectores">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                <div>
+                    <label for="filter-name" class="mb-2 block text-sm font-medium text-gray-900">Nombre</label>
+                    <input id="filter-name" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 placeholder:text-gray-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" type="search" name="nombre" value="{{ nombre_filtro }}" maxlength="120" autocomplete="off" placeholder="Buscar por nombre">
+                </div>
+                <div>
+                    <label for="filter-status" class="mb-2 block text-sm font-medium text-gray-900">Estado</label>
+                    <select id="filter-status" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="estado">
+                        <option value="" {{ 'selected' if not estado_filtro }}>Todos los estados</option>
+                        <option value="activo" {{ 'selected' if estado_filtro == 'activo' }}>Activo</option>
+                        <option value="inactivo" {{ 'selected' if estado_filtro == 'inactivo' }}>Inactivo</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="filter-chief" class="mb-2 block text-sm font-medium text-gray-900">Jefe de Servicio</label>
+                    <select id="filter-chief" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="jefe">
+                        <option value="">Todos los jefes</option>
+                        {% for jefe in jefes %}
+                        <option value="{{ jefe.id }}" {{ 'selected' if jefe_filtro == jefe.id|string }}>{{ jefe.apellido }}, {{ jefe.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="sort-by" class="mb-2 block text-sm font-medium text-gray-900">Ordenar por</label>
+                    <select id="sort-by" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="ordenar">
+                        <option value="nombre" {{ 'selected' if ordenar == 'nombre' }}>Nombre</option>
+                        <option value="fecha_creacion" {{ 'selected' if ordenar == 'fecha_creacion' }}>Fecha de creación</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="sort-direction" class="mb-2 block text-sm font-medium text-gray-900">Sentido</label>
+                    <select id="sort-direction" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="sentido">
+                        <option value="asc" {{ 'selected' if sentido == 'asc' }}>Ascendente</option>
+                        <option value="desc" {{ 'selected' if sentido == 'desc' }}>Descendente</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mt-5 flex flex-col gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center">
+                <button class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" type="submit">
+                    <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/></svg>
+                    Aplicar filtros
+                </button>
+                <a class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('sectors.index') }}">Limpiar filtros</a>
+            </div>
+        </form>
+    </section>
+
+    <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <h2 class="text-lg font-semibold text-gray-900">Resultados</h2>
+        <p class="text-sm text-gray-600" role="status" aria-live="polite" aria-atomic="true">
+            {{ sectores|length }} {{ "sector" if sectores|length == 1 else "sectores" }}
+        </p>
+    </div>
+
+    {% if sectores %}
+    <div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-gray-700">
+                <caption class="sr-only">Sectores del hospital y sus responsables, estado y fechas de registro.</caption>
+                <thead class="bg-gray-100 text-xs uppercase tracking-wide text-gray-700">
+                    <tr>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3 sm:px-6">Nombre</th>
+                        <th scope="col" class="min-w-48 px-4 py-3 sm:px-6">Descripción</th>
+                        <th scope="col" class="min-w-48 px-4 py-3 sm:px-6">Jefes de Servicio</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3 sm:px-6">Estado</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3 sm:px-6">Creación</th>
+                        <th scope="col" class="whitespace-nowrap px-4 py-3 sm:px-6">Última modificación</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200">
+                    {% for sector in sectores %}
+                    <tr class="bg-white hover:bg-gray-50">
+                        <th scope="row" class="whitespace-nowrap px-4 py-4 font-semibold text-gray-900 sm:px-6">{{ sector.nombre }}</th>
+                        <td class="max-w-sm px-4 py-4 sm:px-6">{{ sector.descripcion or "Sin descripción" }}</td>
+                        <td class="px-4 py-4 sm:px-6">
+                            {% set jefes_sector = sector.usuarios | selectattr("rol.nombre", "equalto", "Jefe de Servicio") | list %}
+                            {% if jefes_sector %}
+                            <ul class="space-y-1">
+                                {% for jefe in jefes_sector %}
+                                <li>{{ jefe.nombre }} {{ jefe.apellido }}</li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <span class="text-gray-600">Sin jefe asignado</span>
+                            {% endif %}
+                        </td>
+                        <td class="whitespace-nowrap px-4 py-4 sm:px-6">
+                            {% if sector.activo %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-900">
+                                <span class="size-1.5 rounded-full bg-green-700" aria-hidden="true"></span>
+                                Activo
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-200 px-2.5 py-1 text-xs font-medium text-gray-900">
+                                <span class="size-1.5 rounded-full bg-gray-600" aria-hidden="true"></span>
+                                Inactivo
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="whitespace-nowrap px-4 py-4 sm:px-6">
+                            {% if sector.fecha_creacion %}
+                            <time datetime="{{ sector.fecha_creacion.isoformat() }}">{{ sector.fecha_creacion.strftime("%d/%m/%Y %H:%M") }}</time>
+                            {% else %}-{% endif %}
+                        </td>
+                        <td class="whitespace-nowrap px-4 py-4 sm:px-6">
+                            {% if sector.fecha_modificacion %}
+                            <time datetime="{{ sector.fecha_modificacion.isoformat() }}">{{ sector.fecha_modificacion.strftime("%d/%m/%Y %H:%M") }}</time>
+                            {% else %}<span class="text-gray-600">Sin modificaciones</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="rounded-lg border border-gray-200 bg-white px-6 py-10 text-center shadow-sm" role="status">
+        <svg class="mx-auto size-10 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10h18M5 10V7l7-4 7 4v3M5 10v10h14V10M9 20v-6h6v6"/></svg>
+        <h3 class="mt-3 text-base font-semibold text-gray-900">
+            {{ "No hay sectores cargados." if not (nombre_filtro or estado_filtro or jefe_filtro) else "No se encontraron sectores." }}
+        </h3>
+        <p class="mt-1 text-sm text-gray-600">
+            {{ "Cuando haya sectores disponibles, aparecerán en esta lista." if not (nombre_filtro or estado_filtro or jefe_filtro) else "Prueba cambiar o limpiar los filtros de búsqueda." }}
+        </p>
+        {% if nombre_filtro or estado_filtro or jefe_filtro %}
+        <a class="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('sectors.index') }}">Limpiar filtros</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>
 {% endblock %}

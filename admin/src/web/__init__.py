@@ -2,10 +2,11 @@ import os
 from datetime import timedelta
 
 from flask import Flask, Blueprint, abort, request, redirect, render_template, session, url_for, g
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.utils.decorators import permission_required
 from app.database.models.sector import Sector
-from app.database.models import User
+from app.database.models import Role, User
 from app.controllers.auth.login import login_bp # Blueprint de login
 from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
 from app.extensions import db, migrate, csrf, session as server_session
@@ -31,9 +32,66 @@ def index():
 @sectors.get("/")
 @permission_required("sector_index")
 def index():
-    # Consulta los sectores en orden y los entrega a la plantilla.
-    sectores = Sector.query.order_by(Sector.nombre).all()
-    return render_template("sectors/index.html", sectores=sectores)
+    if g.current_user.rol.nombre != "Administrador":
+        abort(403)
+
+    nombre = request.args.get("nombre", "").strip()
+    estado = request.args.get("estado", "")
+    jefe = request.args.get("jefe", "")
+    ordenar = request.args.get("ordenar", "nombre")
+    sentido = request.args.get("sentido", "asc")
+
+    if estado not in ("", "activo", "inactivo"):
+        abort(400, description="El filtro de estado no es válido.")
+    if ordenar not in ("nombre", "fecha_creacion"):
+        abort(400, description="El criterio de orden no es válido.")
+    if sentido not in ("asc", "desc"):
+        abort(400, description="El sentido del orden no es válido.")
+    if jefe and not jefe.isdecimal():
+        abort(400, description="El filtro de Jefe de Servicio no es válido.")
+
+    stmt = db.select(Sector)
+    if nombre:
+        stmt = stmt.where(Sector.nombre.ilike(f"%{nombre}%"))
+    if estado:
+        stmt = stmt.where(Sector.activo.is_(estado == "activo"))
+    if jefe:
+        stmt = stmt.where(
+            Sector.usuarios.any(
+                db.and_(
+                    User.id == int(jefe),
+                    User.rol.has(Role.nombre == "Jefe de Servicio"),
+                )
+            )
+        )
+
+    columna_orden = (
+        Sector.fecha_creacion if ordenar == "fecha_creacion" else Sector.nombre
+    )
+    criterio = columna_orden.asc() if sentido == "asc" else columna_orden.desc()
+    desempate = Sector.id.asc() if sentido == "asc" else Sector.id.desc()
+    stmt = stmt.options(
+        selectinload(Sector.usuarios).joinedload(User.rol)
+    ).order_by(criterio, desempate)
+
+    sectores = db.session.scalars(stmt).all()
+    jefes = db.session.scalars(
+        db.select(User)
+        .join(Role, User.rol_id == Role.id)
+        .where(Role.nombre == "Jefe de Servicio", User.sector_id.is_not(None))
+        .order_by(User.apellido, User.nombre, User.id)
+    ).all()
+
+    return render_template(
+        "sectors/index.html",
+        sectores=sectores,
+        nombre_filtro=nombre,
+        estado_filtro=estado,
+        jefe_filtro=jefe,
+        ordenar=ordenar,
+        sentido=sentido,
+        jefes=jefes,
+    )
 
 
 @staff.get("/")
