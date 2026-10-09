@@ -11,13 +11,63 @@ from app.database.models.sector import Sector
 from app.extensions import db, migrate, csrf, session as server_session
 from app.services.site_settings import register_maintenance
 from app.utils.decorators import permission_required
+from app.services.settings import (
+    AjustesError,
+    AjustesPermisoError,
+    actualizar_ajustes,
+    obtener_ajustes,
+)
+from app.forms.settings import SettingsForm
+from sqlalchemy.orm import selectinload
 from src.web.handler import errores
 from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
+from src.web.handler.errores import (
+    register_error_handlers,  # Función para registrar manejadores de errores
+)
+from app.extensions import session as server_session
+from app.extensions import csrf, db, migrate
+from app.database.models import User
+# Blueprint de bloqueo de usuarios
+from app.controllers.user.block import block_bp
+from app.controllers.staff import staff_bp
+from flask import (
+    Blueprint,
+    Flask,
+    abort,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from src.web.handler.errores import register_error_handlers
+from src.web.handler import errores
+from app.extensions import db, migrate, csrf, session as server_session
+from app.controllers.staff_types import staff_types_bp
+from app.controllers.menu_types import menu_types_bp
+from app.controllers.user.block import block_bp
+from app.controllers.auth.login import login_bp  # Blueprint de login
+from app.database.models import Configuration, User
+from app.database.models.sector import Sector
+from app.utils.paginations import paginate
+from app.utils.decorators import permission_required
+from app.services.settings import (
+    AjustesError,
+    AjustesPermisoError,
+    actualizar_ajustes,
+    obtener_ajustes,
+)
+from app.forms.settings import SettingsForm
+from sqlalchemy.orm import selectinload
+from flask import Flask, Blueprint, abort, flash, request, redirect, render_template, session, url_for, g
+import os
+from datetime import timedelta
+
 
 PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"} # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
 
 sectors = Blueprint("sectors", __name__, url_prefix="/sectores")
-menu_types = Blueprint("menu_types", __name__, url_prefix="/tipos-menu")
 settings = Blueprint("settings", __name__, url_prefix="/configuracion")
 profile = Blueprint("profile", __name__, url_prefix="/perfil")
 
@@ -25,22 +75,31 @@ profile = Blueprint("profile", __name__, url_prefix="/perfil")
 @sectors.get("/")
 @permission_required("sector_index")
 def index():
-    # Consulta los sectores en orden y los entrega a la plantilla.
-    sectores = Sector.query.order_by(Sector.nombre).all()
-    return render_template("sectors/index.html", sectores=sectores)
+    pagina = paginate(db.select(Sector).order_by(Sector.nombre))
+    return render_template("sectors/index.html", sectores=pagina.items, pagina=pagina)
 
 
-
-@menu_types.get("/")
-@permission_required("tipo_menu_index")
-def index():
-    return render_template("menu_types/index.html")
-
-
-@settings.get("/")
+@settings.route("/", methods=["GET", "POST"])
 @permission_required("configuracion_show")
 def index():
-    return render_template("settings/index.html")
+    puede_editar = g.current_user.has_permission("configuracion_update")
+    form = SettingsForm(obj=obtener_ajustes())
+    if form.validate_on_submit():
+        try:
+            actualizar_ajustes(
+                g.current_user,
+                items_por_pagina=form.items_por_pagina.data,
+                sitio_en_mantenimiento=form.sitio_en_mantenimiento.data,
+                mensaje_mantenimiento=form.mensaje_mantenimiento.data,
+            )
+        except AjustesPermisoError:
+            abort(403)
+        except AjustesError as e:
+            flash(str(e), "error")
+        else:
+            flash("Ajustes actualizados correctamente.", "success")
+            return redirect(url_for("settings.index"))
+    return render_template("settings/index.html", form=form, puede_editar=puede_editar)
 
 
 @profile.get("/")
@@ -69,6 +128,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=(env == "production"),
     )
+    app.config.update(test_config or {})
     db.init_app(app)
     migrate.init_app(app, db)
     server_session.init_app(app)
@@ -129,6 +189,22 @@ def create_app(env="development", static_folder="../../static", test_config=None
             else:
                 session.clear()  # usuario borrado o desactivado con sesión abierta
 
+        # --- Modo mantenimiento ---
+        # Pasan las rutas públicas y quien puede editar ajustes (para poder apagarlo).
+        if endpoint not in PUBLIC_ENDPOINTS:
+            config = Configuration.obtener()
+            if (
+                config is not None
+                and config.sitio_en_mantenimiento
+                and not (
+                    g.current_user
+                    and g.current_user.has_permission("configuracion_update")
+                )
+            ):
+                return render_template(
+                    "maintenance.html", mensaje=config.mensaje_mantenimiento
+                ), 503
+
         # Ya autenticado y entra al login: mandarlo al inicio
         if g.current_user is not None:
             if endpoint == "loginController.login":
@@ -159,7 +235,8 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(login_bp)
     app.register_blueprint(user_bp)
     app.register_blueprint(sectors)
-    app.register_blueprint(menu_types)
+    app.register_blueprint(menu_types_bp)
+    app.register_blueprint(staff_types_bp)
     app.register_blueprint(settings)
     app.register_blueprint(profile)
     app.register_blueprint(staff_bp)

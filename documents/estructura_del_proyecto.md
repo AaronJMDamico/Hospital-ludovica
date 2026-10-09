@@ -18,12 +18,23 @@ code/
 │   ├── README.md
 │   ├── pyproject.toml
 │   ├── poetry.lock
+│   ├── package.json
+│   ├── package-lock.json
 │   ├── app/
 │   │   ├── __init__.py
 │   │   ├── config.py
 │   │   ├── extensions.py
 │   │   ├── controllers/
-│   │   │   └── __init__.py
+│   │   │   ├── __init__.py
+│   │   │   ├── auth/
+│   │   │   │   ├── __init__.py
+│   │   │   │   └── login.py
+│   │   │   ├── menu_types.py
+│   │   │   ├── staff_types.py
+│   │   │   └── user/
+│   │   │       ├── __init__.py
+│   │   │       ├── block.py
+│   │   │       └── index.py
 │   │   ├── database/
 │   │   │   ├── __init__.py
 │   │   │   ├── seeds.py
@@ -43,10 +54,22 @@ code/
 │   │   │       ├── staff.py
 │   │   │       └── user.py
 │   │   ├── forms/
-│   │   │   └── __init__.py
-│   │   └── services/
+│   │   │   ├── __init__.py
+│   │   │   ├── catalogs.py
+│   │   │   ├── settings.py
+│   │   │   └── auth/
+│   │   │       ├── __init__.py
+│   │   │       └── login.py
+│   │   ├── services/
+│   │   │   ├── __init__.py
+│   │   │   ├── audit.py
+│   │   │   ├── catalogs.py
+│   │   │   ├── settings.py
+│   │   │   └── user_admin.py
+│   │   └── utils/
 │   │       ├── __init__.py
-│   │       └── audit.py
+│   │       ├── decorators.py
+│   │       └── paginations.py
 │   ├── src/
 │   │   └── web/
 │   │       ├── __init__.py
@@ -55,13 +78,53 @@ code/
 │   │       └── templates/
 │   │           ├── error.html
 │   │           ├── home.html
-│   │           └── layout.html
+│   │           ├── layout.html
+│   │           ├── login.html
+│   │           ├── maintenance.html
+│   │           ├── profile.html
+│   │           ├── components/
+│   │           │   ├── messages.html
+│   │           │   ├── navbar.html
+│   │           │   ├── paginations.html
+│   │           │   └── sidebar.html
+│   │           ├── menu_types/
+│   │           │   ├── edit.html
+│   │           │   ├── index.html
+│   │           │   └── new.html
+│   │           ├── sectors/
+│   │           │   └── index.html
+│   │           ├── settings/
+│   │           │   └── index.html
+│   │           ├── staff/
+│   │           │   └── index.html
+│   │           ├── staff_types/
+│   │           │   ├── edit.html
+│   │           │   ├── index.html
+│   │           │   └── new.html
+│   │           └── users/
+│   │               └── index.html
 │   ├── static/
-│   │   └── style.css
+│   │   ├── style.css
+│   │   ├── src/
+│   │   │   └── input.css
+│   │   └── dist/
+│   │       └── output.css
 │   └── tests/
 │       ├── __init__.py
+│       ├── conftest.py
+│       ├── constantes.py
+│       ├── test_bloqueo.py
+│       ├── test_catalogs.py
 │       ├── test_constraints.py
-│       └── test_models_smoke.py
+│       ├── test_listados_paginacion.py
+│       ├── test_login_form.py
+│       ├── test_maintenance_pagination.py
+│       ├── test_models_smoke.py
+│       ├── test_pedidos_tres_estados.py
+│       ├── test_permisos.py
+│       ├── test_sesion.py
+│       ├── test_settings_screen.py
+│       └── test_settings_service.py
 ```
 
 ## 2. Gestión de dependencias
