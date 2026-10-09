@@ -1,9 +1,4 @@
-"""11.6 · CORS: habilitado solo para /api y solo para los orígenes configurados.
-
-Los orígenes salen de la variable de entorno ``API_CORS_ORIGINS`` (lista
-separada por comas), que se lee al crear la app. Por eso el fixture que la
-define tiene que pedirse **antes** que ``client``.
-"""
+"""CORS de la API: solo para /api y para los orígenes configurados."""
 import pytest
 
 from tests.api_helpers import api_auth  # noqa: F401

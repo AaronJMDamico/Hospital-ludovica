@@ -1,10 +1,4 @@
-"""Helpers y fixtures compartidos por los tests de la API.
-
-Los tests de la API importan desde acá lo que necesitan. Para usar el
-fixture ``api_auth`` hay que importarlo explícitamente en el módulo::
-
-    from tests.api_helpers import api_auth  # noqa: F401
-"""
+"""Funciones y fixtures compartidos por los tests de la API."""
 from datetime import datetime, timedelta, timezone
 
 import pytest

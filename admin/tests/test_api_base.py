@@ -1,4 +1,4 @@
-"""11.1 · Base de la API: blueprint /api, errores JSON y regresión privada."""
+"""Base de la API: blueprint, errores en JSON y regresión de la app privada."""
 import pytest
 from flask import abort
 

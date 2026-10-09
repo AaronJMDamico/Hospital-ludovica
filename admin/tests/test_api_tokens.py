@@ -1,4 +1,4 @@
-"""Tests del servicio de tokens Bearer (11.2), sin pasar por endpoints."""
+"""Tokens de acceso de la API: emisión, validación, revocación y vencimiento."""
 import logging
 from datetime import timedelta
 

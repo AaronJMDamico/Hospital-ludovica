@@ -1,4 +1,4 @@
-"""11.5 · Datos generales: sectores, tipos de menú, tipos de personal y configuración."""
+"""Datos generales de la API: sectores, tipos de menú, tipos de personal y configuración."""
 import pytest
 
 from app.database.models.configuration import Configuration

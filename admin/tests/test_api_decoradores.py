@@ -1,9 +1,4 @@
-"""11.4 · Decoradores de la API: 401 antes que cualquier regla, 403 por permiso.
-
-Registra rutas temporales con los decoradores y prueba su comportamiento.
-Si los nombres o el módulo de los decoradores son otros, ajustar solo
-la línea de import de ``app.utils.api_decorators``.
-"""
+"""Decoradores de la API: autenticación por token, permisos por rol y alcance por sector."""
 import pytest
 from flask import abort, g, jsonify
 
