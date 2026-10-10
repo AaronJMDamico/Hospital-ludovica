@@ -152,8 +152,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
     def require_login():
         """Protege todas las rutas salvo las de ``PUBLIC_ENDPOINTS``."""
         g.current_user = None
-        # Rutas de la API: públicas por ahora. La autenticación con
-        # token Bearer se agrega en 11.2 y 11.4.
+        # Rutas de la API: públicas por ahora. La autenticación con token Bearer
         if es_ruta_api():
             return None
         endpoint = request.endpoint

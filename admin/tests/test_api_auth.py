@@ -521,7 +521,7 @@ def test_los_logs_no_incluyen_secretos(flask_app, client, make_user, caplog):
     client.post("/api/auth/logout", headers=bearer(token))
     login_api(client, EMAIL, "clave-mala-123")
 
-    assert caplog.records, "El 11.3 pide registrar login y logout con current_app.logger"
+    assert caplog.records, "Registrar login y logout con current_app.logger"
     assert token not in caplog.text
     assert PASSWORD not in caplog.text
     assert "clave-mala-123" not in caplog.text

@@ -1,8 +1,6 @@
 """Blueprint base de la API.
-
 Expone rutas públicas de verificación. La autenticación de la API
-(token Bearer) se agrega en los puntos 11.2 y 11.4.
-"""
+(token Bearer)."""
 
 from flask import Blueprint, jsonify
 
