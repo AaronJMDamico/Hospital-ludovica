@@ -1,6 +1,7 @@
 """Controller de usuarios: asignación de rol y bloqueo."""
-from flask import Blueprint, flash, redirect, request, url_for
+from flask import flash, redirect, request, url_for
 
+from app.controllers.user import user_bp
 from app.database.models import User
 from app.extensions import db
 from app.services import user_admin
@@ -8,10 +9,7 @@ from app.services.user_admin import ReglaError
 from app.utils.decorators import permission_required
 
 
-block_bp  = Blueprint("users_block", __name__, url_prefix="/usuarios")
-
-
-@block_bp.post("/<int:user_id>/rol")
+@user_bp.post("/<int:user_id>/rol")
 @permission_required("rol_asignar")
 def cambiar_rol(user_id):
     """Asigna un rol a un usuario. Solo el Administrador tiene el permiso."""
@@ -28,7 +26,7 @@ def cambiar_rol(user_id):
     return redirect(url_for("users.index"))
 
 
-@block_bp.post("/<int:user_id>/bloqueo")
+@user_bp.post("/<int:user_id>/bloqueo")
 @permission_required("usuario_bloquear")
 def bloqueo(user_id):
     """Bloquea o desbloquea a un usuario según el campo ``accion`` del form."""

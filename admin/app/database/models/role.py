@@ -16,6 +16,10 @@ class Role(db.Model):
         "RolePermission", back_populates="rol", cascade="all, delete-orphan"
     )
 
+    @classmethod
+    def all(cls):
+        return db.session.scalars(db.select(cls).order_by(cls.nombre)).all()
+
     def __repr__(self):
         return f"<Rol {self.nombre}>"
 

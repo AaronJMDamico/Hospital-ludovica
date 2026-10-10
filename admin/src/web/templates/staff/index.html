@@ -3,8 +3,135 @@
 {% block title %}Personal | Gestión Hospitalaria{% endblock %}
 
 {% block content %}
+{# Encabezado del módulo que aparece en el área principal del layout. #}
 <div class="module-header">
-	<h1>Gestión de personal</h1>
-	<p>Consulta y administra el personal registrado.</p>
+    <h1>Gestión de personal</h1>
+    <p>Consulta y administra el personal registrado.</p>
+    <p>
+        <a class="btn" href="{{ url_for('staff.new') }}">Nuevo personal</a>
+        <a class="btn" href="{{ url_for('staff.import_csv') }}">Importar CSV</a>
+    </p>
 </div>
+
+{# Los errores de validación de filtros se informan sin romper el listado. #}
+{% if errors %}
+<div class="alert" role="alert">
+    {% for mensaje in errors.values() %}{{ mensaje }} {% endfor %}
+</div>
+{% endif %}
+
+{# Filtros combinables. Es un GET, por lo que no lleva token CSRF. #}
+<form method="get" action="{{ url_for('staff.index') }}" class="filters" aria-label="Filtros de búsqueda">
+    <div>
+        <label for="dni">DNI</label>
+        <input type="text" id="dni" name="dni" value="{{ filters.dni }}"
+               inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="off">
+    </div>
+    <div>
+        <label for="q">Nombre o apellido</label>
+        <input type="search" id="q" name="q" value="{{ filters.q }}" maxlength="80">
+    </div>
+    <div>
+        <label for="sector_id">Sector</label>
+        <select id="sector_id" name="sector_id">
+            <option value="">Todos</option>
+            {% for s in sectores %}
+            <option value="{{ s.id }}" {% if filters.sector_id == s.id %}selected{% endif %}>
+                {{ s.nombre }}{% if not s.activo %} (inactivo){% endif %}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <label for="tipo_personal_id">Tipo de personal</label>
+        <select id="tipo_personal_id" name="tipo_personal_id">
+            <option value="">Todos</option>
+            {% for t in tipos_personal %}
+            <option value="{{ t.id }}" {% if filters.tipo_personal_id == t.id %}selected{% endif %}>{{ t.nombre }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <label for="estado">Estado</label>
+        <select id="estado" name="estado">
+            <option value="activo" {% if filters.estado == 'activo' %}selected{% endif %}>Activo</option>
+            <option value="inactivo" {% if filters.estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
+            <option value="todos" {% if filters.estado == 'todos' %}selected{% endif %}>Todos</option>
+        </select>
+    </div>
+    <div>
+        <label for="sort">Ordenar por</label>
+        <select id="sort" name="sort">
+            <option value="apellido" {% if filters.sort == 'apellido' %}selected{% endif %}>Apellido y nombre</option>
+            <option value="dni" {% if filters.sort == 'dni' %}selected{% endif %}>DNI</option>
+            <option value="fecha" {% if filters.sort == 'fecha' %}selected{% endif %}>Fecha de creación</option>
+        </select>
+    </div>
+    <div>
+        <label for="dir">Sentido</label>
+        <select id="dir" name="dir">
+            <option value="asc" {% if filters.dir == 'asc' %}selected{% endif %}>Ascendente</option>
+            <option value="desc" {% if filters.dir == 'desc' %}selected{% endif %}>Descendente</option>
+        </select>
+    </div>
+    <div>
+        <button type="submit" class="btn">Buscar</button>
+        <a href="{{ url_for('staff.index') }}">Limpiar</a>
+    </div>
+</form>
+
+{# Muestra la tabla cuando hay datos y un mensaje cuando la lista está vacía. #}
+{% if pagination.items %}
+<p>Mostrando {{ pagination.first }}–{{ pagination.last }} de {{ pagination.total }} personas.</p>
+<div class="table-scroll">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>DNI</th>
+                <th>Apellido y nombre</th>
+                <th>Tipo de personal</th>
+                <th>Sector</th>
+                <th>Menú</th>
+                <th>Estado</th>
+                <th>Fecha de creación</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for persona in pagination.items %}
+            <tr>
+                <td>{{ persona.dni }}</td>
+                <td>{{ persona.apellido }}, {{ persona.nombre }}</td>
+                <td>{{ persona.tipo_personal.nombre }}</td>
+                <td>{{ persona.sector.nombre if persona.sector else "No aplica" }}</td>
+                <td>{{ persona.tipo_menu.nombre }}</td>
+                <td>{{ "Activo" if persona.activo else "Inactivo" }}</td>
+                <td>{{ persona.fecha_creacion.strftime("%d/%m/%Y") }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if pagination.pages > 1 %}
+<nav class="pagination" aria-label="Paginación del listado">
+    {% if pagination.has_prev %}
+    <a href="{{ url_for('staff.index', page=pagination.prev_num, **params) }}">Anterior</a>
+    {% endif %}
+    {% for p in pagination.iter_pages() %}
+        {% if p is none %}
+        <span>…</span>
+        {% elif p == pagination.page %}
+        <span aria-current="page">{{ p }}</span>
+        {% else %}
+        <a href="{{ url_for('staff.index', page=p, **params) }}">{{ p }}</a>
+        {% endif %}
+    {% endfor %}
+    {% if pagination.has_next %}
+    <a href="{{ url_for('staff.index', page=pagination.next_num, **params) }}">Siguiente</a>
+    {% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p>No se encontró personal con los filtros indicados.</p>
+{% endif %}
 {% endblock %}

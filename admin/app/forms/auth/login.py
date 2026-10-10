@@ -16,4 +16,5 @@ class LoginForm(FlaskForm):
     password = PasswordField('Contraseña',
                              validators=[DataRequired("Este campo es obligatorio"),
                                          Length(max=128)],
+                             render_kw={"maxlength": 128},
                              description='Contraseña')

@@ -1,0 +1,281 @@
+"""Lógica de negocio para el alta de personal (manual y por CSV)."""
+import csv
+import io
+import logging
+
+from sqlalchemy.exc import IntegrityError
+
+from app.database.models.catalogues import MenuType, StaffType
+from app.database.models.history import OperationHistory
+from app.database.models.sector import Sector
+from app.database.models.staff import Staff
+from app.extensions import db
+from app.forms.staff_form import clean_text, validate_staff_data
+
+logger = logging.getLogger(__name__)
+
+CSV_COLUMNS = ["dni", "nombre", "apellido", "tipo_personal", "tipo_menu", "sector"]
+CSV_REQUIRED_COLUMNS = ["dni", "nombre", "apellido", "tipo_personal"]
+MENU_POR_DEFECTO = "General"
+MAX_FILAS_CSV = 2000
+MAX_CSV_BYTES = 2 * 1024 * 1024
+
+
+def get_form_catalogs():
+    """Devuelve los catálogos necesarios para poblar el formulario de alta."""
+    return {
+        "tipos_personal": StaffType.query.order_by(StaffType.nombre).all(),
+        "tipos_menu": MenuType.query.order_by(MenuType.nombre).all(),
+        "sectores": Sector.query.filter_by(activo=True).order_by(Sector.nombre).all(),
+    }
+
+
+def _registrar_auditoria(actor_id, staff, accion):
+    """Agrega un registro de historial para la persona dada.
+
+    Nota: si ``app/services/audit.py`` ya expone una función para esto,
+    reemplazar el cuerpo de esta por una llamada a ella.
+    """
+    db.session.add(
+        OperationHistory(
+            usuario_id=actor_id,
+            entidad="personal",
+            entidad_id=staff.id,
+            accion=accion,
+            detalle={
+                "dni": staff.dni,
+                "tipo_personal_id": staff.tipo_personal_id,
+                "tipo_menu_id": staff.tipo_menu_id,
+                "sector_id": staff.sector_id,
+            },
+        )
+    )
+
+
+def _build_staff(data):
+    """Aplica todas las reglas de negocio y arma (sin persistir) una persona.
+
+    Returns:
+        tuple[Staff | None, dict]: la instancia lista para agregar a la
+        sesión, o ``None`` junto con el diccionario de errores por campo.
+    """
+    cleaned, errors = validate_staff_data(data)
+    tipo = menu = sector = None
+
+    if "tipo_personal_id" in cleaned:
+        tipo = db.session.get(StaffType, cleaned["tipo_personal_id"])
+        if tipo is None:
+            errors["tipo_personal_id"] = "El tipo de personal seleccionado no existe."
+    if "tipo_menu_id" in cleaned:
+        menu = db.session.get(MenuType, cleaned["tipo_menu_id"])
+        if menu is None:
+            errors["tipo_menu_id"] = "El tipo de menú seleccionado no existe."
+
+    sector_id = cleaned.get("sector_id")
+    if tipo is not None and "sector_id" not in errors:
+        if tipo.requiere_sector:
+            if sector_id is None:
+                errors["sector_id"] = "El personal fijo debe tener un sector asignado."
+            else:
+                sector = db.session.get(Sector, sector_id)
+                if sector is None:
+                    errors["sector_id"] = "El sector seleccionado no existe."
+                elif not sector.activo:
+                    errors["sector_id"] = (
+                        "No se puede asignar personal a un sector inactivo."
+                    )
+        elif sector_id is not None:
+            errors["sector_id"] = "El personal de este tipo no tiene sector asignado."
+
+    if "dni" in cleaned and Staff.query.filter_by(dni=cleaned["dni"]).first():
+        errors["dni"] = "Ya existe una persona registrada con ese DNI."
+
+    if errors:
+        return None, errors
+
+    staff = Staff(
+        dni=cleaned["dni"],
+        nombre=cleaned["nombre"],
+        apellido=cleaned["apellido"],
+        tipo_personal_id=tipo.id,
+        tipo_menu_id=menu.id,
+        sector_id=sector.id if sector else None,
+        activo=True,
+    )
+    return staff, {}
+
+
+def create_staff(data, actor_id):
+    """Da de alta una persona del personal y registra la operación.
+
+    Args:
+        data (Mapping): datos crudos del formulario.
+        actor_id (int): id del usuario que realiza el alta.
+
+    Returns:
+        tuple[Staff | None, dict]: la persona creada (o ``None``) y los
+        errores por campo.
+    """
+    staff, errors = _build_staff(data)
+    if errors:
+        return None, errors
+    try:
+        db.session.add(staff)
+        db.session.flush()
+        _registrar_auditoria(actor_id, staff, "crear")
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        logger.warning("Alta de personal rechazada por integridad: dni=%s", staff.dni)
+        return None, {"dni": "Ya existe una persona registrada con ese DNI."}
+    logger.info("Personal creado: id=%s por usuario_id=%s", staff.id, actor_id)
+    return staff, {}
+
+
+def build_csv_template():
+    """Devuelve el contenido del CSV de ejemplo (con BOM para Excel)."""
+    filas = [
+        ",".join(CSV_COLUMNS),
+        "30123456,Juan,Pérez,Personal Fijo,General,Quirofano",
+        "28987654,María,Gómez,Residente,Vegetariano,",
+    ]
+    return "\ufeff" + "\n".join(filas) + "\n"
+
+
+def import_staff_csv(raw_bytes, actor_id):
+    """Importa personal desde un CSV validando cada fila por separado.
+
+    Las filas válidas se importan y las inválidas se rechazan informando
+    el motivo; un error en una fila no frena a las demás.
+
+    Args:
+        raw_bytes (bytes): contenido del archivo subido.
+        actor_id (int): id del usuario que realiza la importación.
+
+    Returns:
+        dict: ``procesados``, ``importados``, ``rechazados``, ``errores``
+        (lista de ``{"fila", "dni", "motivos"}``) y ``error_archivo``
+        (mensaje si el archivo completo es inutilizable, si no ``None``).
+    """
+    report = {
+        "procesados": 0,
+        "importados": 0,
+        "rechazados": 0,
+        "errores": [],
+        "error_archivo": None,
+    }
+
+    try:
+        text = raw_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        report["error_archivo"] = "El archivo debe estar codificado en UTF-8."
+        return report
+
+    lines = text.splitlines()
+    if not lines or not lines[0].strip():
+        report["error_archivo"] = "El archivo está vacío o no tiene encabezado."
+        return report
+
+    delimiter = ";" if lines[0].count(";") > lines[0].count(",") else ","
+    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+    reader.fieldnames = [(h or "").strip().lower() for h in (reader.fieldnames or [])]
+    faltantes = [c for c in CSV_REQUIRED_COLUMNS if c not in reader.fieldnames]
+    if faltantes:
+        report["error_archivo"] = (
+            "Faltan columnas obligatorias: " + ", ".join(faltantes) + "."
+        )
+        return report
+
+    tipos = {t.nombre.lower(): t.id for t in StaffType.query.all()}
+    menus = {m.nombre.lower(): m.id for m in MenuType.query.all()}
+    sectores = {s.nombre.lower(): s.id for s in Sector.query.all()}
+    vistos = {}  # dni -> fila en la que se importó
+
+    for fila, row in enumerate(reader, start=2):
+        if fila - 1 > MAX_FILAS_CSV:
+            report["error_archivo"] = (
+                f"El archivo supera el máximo de {MAX_FILAS_CSV} filas; "
+                "se procesaron las primeras."
+            )
+            break
+        valores = [v for k, v in row.items() if k is not None]
+        if not any(clean_text(v) for v in valores):
+            continue  # fila en blanco
+
+        report["procesados"] += 1
+        dni = clean_text(row.get("dni")).replace(".", "")
+        name_errors = {}
+
+        tipo_nombre = clean_text(row.get("tipo_personal"))
+        tipo_id = tipos.get(tipo_nombre.lower())
+        if tipo_id is None:
+            name_errors["tipo_personal_id"] = (
+                f"El tipo de personal '{tipo_nombre}' no existe."
+            )
+
+        menu_nombre = clean_text(row.get("tipo_menu")) or MENU_POR_DEFECTO
+        menu_id = menus.get(menu_nombre.lower())
+        if menu_id is None:
+            name_errors["tipo_menu_id"] = f"El tipo de menú '{menu_nombre}' no existe."
+
+        sector_nombre = clean_text(row.get("sector"))
+        sector_id = ""
+        if sector_nombre:
+            sector_id = sectores.get(sector_nombre.lower())
+            if sector_id is None:
+                name_errors["sector_id"] = f"El sector '{sector_nombre}' no existe."
+                sector_id = ""
+
+        staff, errors = _build_staff(
+            {
+                "dni": row.get("dni"),
+                "nombre": row.get("nombre"),
+                "apellido": row.get("apellido"),
+                "tipo_personal_id": tipo_id or "",
+                "tipo_menu_id": menu_id or "",
+                "sector_id": sector_id,
+            }
+        )
+        if name_errors:
+            errors = {**errors, **name_errors}
+            staff = None
+        if dni and dni in vistos:
+            errors["dni"] = f"DNI repetido en el archivo (ya importado en la fila {vistos[dni]})."
+            staff = None
+
+        if staff is not None:
+            try:
+                with db.session.begin_nested():
+                    db.session.add(staff)
+                    db.session.flush()
+                    _registrar_auditoria(actor_id, staff, "importar")
+            except IntegrityError:
+                errors["dni"] = "Ya existe una persona registrada con ese DNI."
+                staff = None
+
+        if staff is None:
+            report["rechazados"] += 1
+            report["errores"].append(
+                {"fila": fila, "dni": dni, "motivos": list(errors.values())}
+            )
+        else:
+            report["importados"] += 1
+            vistos[dni] = fila
+
+    try:
+        db.session.commit()
+    except Exception:  
+        db.session.rollback()
+        logger.exception("Falló la confirmación de la importación de personal")
+        report["error_archivo"] = "No se pudo guardar la importación. No se importó ninguna fila."
+        report["importados"] = 0
+        return report
+
+    logger.info(
+        "Importación de personal por usuario_id=%s: procesados=%s importados=%s rechazados=%s",
+        actor_id,
+        report["procesados"],
+        report["importados"],
+        report["rechazados"],
+    )
+    return report

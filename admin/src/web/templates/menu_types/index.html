@@ -3,8 +3,50 @@
 {% block title %}Tipos de menú | Gestión Hospitalaria{% endblock %}
 
 {% block content %}
-<div class="module-header">
-	<h1>Tipos de menú</h1>
-	<p>Consulta y administra los tipos de menú disponibles.</p>
+<div class="mb-6">
+	<h1 class="text-2xl font-bold tracking-tight text-gray-900">Tipos de menú</h1>
+	<p class="mt-1 text-gray-600">Consulta y administra los tipos de menú disponibles.</p>
 </div>
+
+{% if has_permission("tipo_menu_new") %}
+<p class="mb-4"><a class="font-medium text-blue-600 hover:underline" href="{{ url_for('menu_types.nuevo') }}">Nuevo tipo de menú</a></p>
+{% endif %}
+
+{% if pagina.total > 0 %}
+<div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+	<table class="w-full text-left text-sm text-gray-600">
+		<thead class="bg-gray-50 text-xs uppercase text-gray-700">
+			<tr>
+				<th scope="col" class="px-6 py-3">Nombre</th>
+				<th scope="col" class="px-6 py-3">Acciones</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for tipo in tipos_menu %}
+			<tr class="border-t border-gray-200 odd:bg-white even:bg-gray-100 hover:bg-blue-50">
+				<td class="px-6 py-4 font-medium text-gray-900">{{ tipo.nombre }}</td>
+				<td class="px-6 py-4">
+					{% if has_permission("tipo_menu_update") %}
+					<a class="font-medium text-blue-600 hover:underline" href="{{ url_for('menu_types.editar', tipo_id=tipo.id) }}">Editar</a>
+					{% endif %}
+					{% if has_permission("tipo_menu_destroy") %}
+						{% if tipo.id in no_eliminables %}
+						<button type="button" disabled title="En uso en personal, pedidos o entregas" class="ml-3 cursor-not-allowed font-medium text-gray-400">Eliminar</button>
+						{% else %}
+						<form method="post" action="{{ url_for('menu_types.eliminar', tipo_id=tipo.id) }}" class="ml-3 inline">
+							<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+							<button type="submit" class="font-medium text-red-600 hover:underline">Eliminar</button>
+						</form>
+						{% endif %}
+					{% endif %}
+				</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+	{% include "components/paginations.html" %}
+</div>
+{% else %}
+<div class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600 shadow-sm">No hay tipos de menú cargados.</div>
+{% endif %}
 {% endblock %}
