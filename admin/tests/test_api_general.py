@@ -222,3 +222,82 @@ def test_configuracion_sin_fila_500(flask_app, client, api_auth):
     cuerpo = assert_error(resp, 500)
     assert "Traceback" not in resp.get_data(as_text=True)
     assert cuerpo["error"]["mensaje"]
+
+
+@pytest.mark.parametrize("valor", ["", "inactivo", "1"])
+def test_sectores_estado_fuera_de_activo_o_todos_400(client, api_auth, valor):
+    """Solo se aceptan ``activo`` y ``todos`` (el vacío también es inválido)."""
+    headers = api_auth("Servicio de Alimentacion")
+    assert_error(client.get(f"/api/sectors?estado={valor}", headers=headers), 400)
+
+
+def test_jefe_recibe_403_antes_que_400(flask_app, client, api_auth):
+    """El permiso se evalúa antes que la validación de los parámetros."""
+    sector_id = crear_sector(flask_app)
+    headers = api_auth("Jefe de Servicio", sector_id=sector_id)
+    assert_error(client.get("/api/sectors?estado=cualquiera", headers=headers), 403)
+
+
+@pytest.mark.parametrize(
+    "ruta", ("/api/sectors", "/api/menu-types", "/api/personnel-types")
+)
+def test_listados_informan_el_total(client, api_auth, ruta):
+    """Los listados devuelven ``items`` y un ``total`` coherente."""
+    cuerpo = client.get(ruta, headers=api_auth("Servicio de Alimentacion")).get_json()
+    assert isinstance(cuerpo, dict)
+    assert isinstance(cuerpo["items"], list)
+    assert cuerpo["total"] == len(cuerpo["items"])
+
+
+def test_sector_con_id_no_numerico_404(client, api_auth):
+    """Un id que no es entero responde 404 en JSON."""
+    resp = client.get("/api/sectors/abc", headers=api_auth("Sector Comedor"))
+    assert_error(resp, 404)
+
+
+def test_sector_no_expone_usuarios(flask_app, client, api_auth):
+    """El detalle del sector no incluye a sus Jefes de Servicio."""
+    sector_id = crear_sector(flask_app, "Sector Privado")
+    api_auth("Jefe de Servicio", email="jefe-sector@test.com", sector_id=sector_id)
+    resp = client.get(f"/api/sectors/{sector_id}", headers=api_auth("Sector Comedor"))
+    assert resp.status_code == 200
+    assert "jefe-sector@test.com" not in resp.get_data(as_text=True)
+
+
+def test_tipos_de_menu_son_exactamente_los_tres(client, api_auth):
+    """El catálogo de menús es fijo: General, Vegetariano y Celiaco."""
+    resp = client.get("/api/menu-types", headers=api_auth("Sector Comedor"))
+    tipos = lista_de(resp.get_json())
+    assert {t["nombre"] for t in tipos} == {"General", "Vegetariano", "Celiaco"}
+    assert len(tipos) == 3
+
+
+def test_tipos_de_personal_indican_si_requieren_sector(client, api_auth):
+    """Los Residentes no requieren sector y el Personal Fijo sí."""
+    resp = client.get("/api/personnel-types", headers=api_auth("Sector Comedor"))
+    por_nombre = {t["nombre"]: t for t in lista_de(resp.get_json())}
+    assert por_nombre["Residente"]["requiere_sector"] is False
+    assert por_nombre["Personal Fijo"]["requiere_sector"] is True
+
+
+def test_configuracion_tipos_de_datos(client, api_auth):
+    """La configuración devuelve cada valor con su tipo real."""
+    cuerpo = client.get(
+        "/api/configuration", headers=api_auth("Sector Comedor")
+    ).get_json()
+    assert isinstance(cuerpo["items_por_pagina"], int)
+    assert cuerpo["items_por_pagina"] > 0
+    assert isinstance(cuerpo["sitio_en_mantenimiento"], bool)
+    assert isinstance(cuerpo["mensaje_mantenimiento"], str)
+
+
+def test_configuracion_refleja_el_modo_mantenimiento(flask_app, client, api_auth):
+    """Con el sitio en mantenimiento, la API informa el flag."""
+    headers = api_auth("Sector Comedor")
+    with flask_app.app_context():
+        config = Configuration.obtener()
+        config.sitio_en_mantenimiento = True
+        db.session.commit()
+    resp = client.get("/api/configuration", headers=headers)
+    assert resp.status_code == 200
+    assert resp.get_json()["sitio_en_mantenimiento"] is True
