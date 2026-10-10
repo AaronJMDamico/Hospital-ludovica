@@ -3,19 +3,16 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.database.models import Role, User
 from app.database.models.access_token import AccessToken
 from app.database.models.sector import Sector
-from app.database.models.user import User
 from app.extensions import db
 from tests.constantes import PASSWORD
 
 ROLES_API = ("Jefe de Servicio", "Servicio de Alimentacion", "Sector Comedor")
 
 
-# ---------------------------------------------------------------------------
-# Fechas
-# ---------------------------------------------------------------------------
-
+# --- Fechas ----------------------------------------------------------------
 
 def ahora_utc():
     """Hora actual en UTC, sin zona horaria (como se guarda en la base)."""
@@ -30,10 +27,7 @@ def a_utc_naive(texto):
     return valor
 
 
-# ---------------------------------------------------------------------------
-# HTTP
-# ---------------------------------------------------------------------------
-
+# --- HTTP ------------------------------------------------------------------
 
 def login_api(client, email, password=PASSWORD):
     """Hace ``POST /api/auth/login`` con credenciales JSON."""
@@ -59,43 +53,13 @@ def assert_error(resp, codigo):
     cuerpo = resp.get_json()
     assert set(cuerpo) == {"error"}
     assert cuerpo["error"]["codigo"] == codigo
-    assert isinstance(cuerpo["error"]["mensaje"], str)
-    assert cuerpo["error"]["mensaje"]
+    assert isinstance(cuerpo["error"]["mensaje"], str) and cuerpo["error"]["mensaje"]
     return cuerpo
 
 
-def nombre_de(valor):
-    """Devuelve el nombre de un valor que puede ser texto u objeto con ``nombre``."""
-    return valor["nombre"] if isinstance(valor, dict) else valor
+# --- Base de datos ---------------------------------------------------------
 
-
-def lista_de(cuerpo):
-    """Extrae la lista de resultados, sea una lista o un objeto que la contiene."""
-    if isinstance(cuerpo, list):
-        return cuerpo
-    for clave in ("items", "data", "results", "sectores", "tipos"):
-        if isinstance(cuerpo.get(clave), list):
-            return cuerpo[clave]
-    for valor in cuerpo.values():
-        if isinstance(valor, list):
-            return valor
-    raise AssertionError(f"No se encontró una lista en la respuesta: {cuerpo!r}")
-
-
-def esta_activo(sector):
-    """Indica si un sector serializado está activo (campo ``activo`` o ``estado``)."""
-    if "activo" in sector:
-        return bool(sector["activo"])
-    estado = sector["estado"]
-    return estado is True or str(estado).lower() == "activo"
-
-
-# ---------------------------------------------------------------------------
-# Base de datos
-# ---------------------------------------------------------------------------
-
-
-def crear_sector(app, nombre="Sector de prueba", activo=True, descripcion="Sector creado por un test"):
+def crear_sector(app, nombre="Sector de prueba", activo=True, descripcion="Sector de prueba"):
     """Crea un sector y devuelve su id."""
     with app.app_context():
         sector = Sector(nombre=nombre, descripcion=descripcion, activo=activo)
@@ -104,8 +68,19 @@ def crear_sector(app, nombre="Sector de prueba", activo=True, descripcion="Secto
         return sector.id
 
 
+def modificar_usuario(app, email, activo=None, rol=None):
+    """Bloquea o activa a un usuario, o le cambia el rol, directamente en la base."""
+    with app.app_context():
+        usuario = User.find_by_email(email)
+        if activo is not None:
+            usuario.activo = activo
+        if rol is not None:
+            usuario.rol_id = Role.query.filter_by(nombre=rol).one().id
+        db.session.commit()
+
+
 def tokens_de(app, email):
-    """Devuelve ``(token_hash, revocado, fecha_creacion, fecha_expiracion)`` de un usuario."""
+    """Devuelve ``(token_hash, revocado)`` de los tokens de un usuario, del más viejo al más nuevo."""
     with app.app_context():
         usuario = User.find_by_email(email)
         filas = db.session.scalars(
@@ -113,10 +88,7 @@ def tokens_de(app, email):
             .where(AccessToken.usuario_id == usuario.id)
             .order_by(AccessToken.id)
         ).all()
-        return [
-            (f.token_hash, f.revocado, f.fecha_creacion, f.fecha_expiracion)
-            for f in filas
-        ]
+        return [(fila.token_hash, fila.revocado) for fila in filas]
 
 
 def contar_tokens(app):
@@ -133,16 +105,21 @@ def expirar_tokens(app):
         db.session.commit()
 
 
-def cambiar_activo(app, email, activo):
-    """Activa o bloquea a un usuario directamente en la base."""
-    with app.app_context():
-        User.find_by_email(email).activo = activo
-        db.session.commit()
+# --- App y fixtures --------------------------------------------------------
 
+def crear_app_con_entorno(monkeypatch, tmp_path, **entorno):
+    """Crea una app leyendo las variables de entorno indicadas (``None`` borra la variable)."""
+    from src.web import create_app
 
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
+    monkeypatch.setenv("SECRET_KEY", "clave-solo-para-tests")
+    monkeypatch.setenv("DATABASE_URL", "sqlite://")
+    monkeypatch.chdir(tmp_path)  # evita crear carpetas de sesión en el repo
+    for nombre, valor in entorno.items():
+        if valor is None:
+            monkeypatch.delenv(nombre, raising=False)
+        else:
+            monkeypatch.setenv(nombre, valor)
+    return create_app(env="development")
 
 
 @pytest.fixture
