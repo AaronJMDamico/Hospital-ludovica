@@ -6,6 +6,7 @@ from flask import Flask, Blueprint, abort, flash, request, redirect, render_temp
 
 from app.extensions import db, migrate, csrf, session as server_session
 
+from app.controllers.api import api_bp # Blueprint de la API
 from app.controllers.auth.login import login_bp # Blueprint de login
 from app.controllers.user import user_bp # Blueprint de usuarios
 from app.controllers.staff import staff_bp # Blueprint de personal
@@ -23,16 +24,10 @@ from app.services.settings import (
     obtener_ajustes,
 )
 
-from app.utils.decorators import permission_required
-from app.database.models.sector import Sector
-from app.database.models import User
-from app.controllers.auth.login import login_bp # Blueprint de login
-from app.controllers.api import api_bp # Blueprint de la API
-from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
-from app.extensions import db, migrate, csrf, session as server_session
 from app.utils.api_cors import init_cors
 from app.utils.api_errors import es_ruta_api
 from app.utils.paginations import paginate
+from app.utils.decorators import permission_required
 
 from app.forms.settings import SettingsForm
 from sqlalchemy.orm import selectinload
