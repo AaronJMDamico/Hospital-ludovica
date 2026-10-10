@@ -1,0 +1,275 @@
+# Documentación de la API
+
+> API JSON que usan las interfaces operativas del sistema (Jefe de Servicio, Servicio de Alimentación y Sector Comedor). El Administrador trabaja en la aplicación privada y no usa la API.
+
+
+## 1. Convenciones
+
+- **URL base**: `/api`. En desarrollo: `http://localhost:5000/api`.
+- **Formato**: todas las respuestas son JSON. Los pedidos con body (por ejemplo el login) deben enviarse con `Content-Type: application/json`.
+- **Fechas**: ISO 8601 en UTC, terminadas en `Z` (por ejemplo `2026-10-11T02:15:30.123456Z`).
+- **Autenticación**: token Bearer en el header `Authorization: Bearer <token>`. Todos los endpoints lo exigen, salvo el login y `/api/health`.
+- **Roles con acceso**: `Jefe de Servicio`, `Servicio de Alimentacion` y `Sector Comedor`. Son los nombres exactos que devuelve la API (sin tilde en "Alimentacion"). Un usuario con otro rol no puede usar la API.
+
+### Formato de error
+
+Todos los errores tienen la misma forma. `detalles` es opcional y solo aparece cuando hay errores por campo.
+
+```json
+{
+  "error": {
+    "codigo": 400,
+    "mensaje": "Solicitud inválida",
+    "detalles": {"email": "El email es obligatorio."}
+  }
+}
+```
+
+### Códigos HTTP
+
+| Código | Cuándo se usa |
+|---|---|
+| 200 | La operación se realizó correctamente. |
+| 400 | Datos faltantes o inválidos. |
+| 401 | Falta el token o no es válido (inventado, vencido, revocado o de un usuario bloqueado). El mensaje es siempre el mismo, sin indicar el motivo. |
+| 403 | El usuario está autenticado pero su rol no tiene acceso a la API o no tiene el permiso necesario. |
+| 404 | El recurso no existe. |
+| 405 | El método HTTP no está permitido para esa ruta. |
+| 500 | Error interno del servidor. No incluye detalles internos. |
+
+Las reglas se evalúan siempre en este orden: **401** (token) → **403** (rol y permiso) → reglas propias del endpoint (400, 404, etc.).
+
+
+## 2. Configuración
+
+Se define con variables de entorno (ver `.env.example`).
+
+| Variable | Por defecto | Descripción |
+|---|---|---|
+| `API_TOKEN_TTL_HOURS` | `8` | Horas de vigencia de un token. Tiene que ser un número positivo; si no, la aplicación no arranca. |
+| `API_CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos para CORS, separados por coma. Vacía deshabilita CORS. No admite `*`: si se define, la aplicación no arranca. |
+
+**CORS**: solo se aplica a las rutas `/api`. Se permiten los métodos `GET`, `POST`, `PUT`, `DELETE` y `OPTIONS`, y los headers `Authorization` y `Content-Type`. Un origen que no está en la lista no recibe los headers de CORS.
+
+
+## 3. Autenticación
+
+El cliente inicia sesión con email y contraseña, recibe un token y lo envía en cada pedido. El token:
+
+- Dura lo configurado en `API_TOKEN_TTL_HOURS`.
+- Se guarda en la base solo como hash (SHA-256); el texto plano se entrega una única vez, en el login.
+- Deja de valer si vence, si se cierra la sesión, si se bloquea al usuario o si su rol deja de tener acceso a la API.
+- Un mismo usuario puede tener varias sesiones abiertas a la vez.
+
+### POST /api/auth/login
+
+Inicia sesión. Es público.
+
+**Body**
+
+```json
+{"email": "ana.perez@hospital.gob.ar", "password": "mi-contraseña"}
+```
+
+- `email`: texto obligatorio, hasta 120 caracteres, sin caracteres de control. Se normaliza (espacios y mayúsculas).
+- `password`: texto obligatorio, hasta 128 caracteres.
+
+**Respuesta 200**
+
+```json
+{
+  "token": "u3Gq...",
+  "tipo": "Bearer",
+  "expira": "2026-10-11T02:15:30.123456Z",
+  "usuario": {
+    "id": 3,
+    "nombre": "Ana",
+    "apellido": "Pérez",
+    "email": "ana.perez@hospital.gob.ar",
+    "rol": {"id": 2, "nombre": "Jefe de Servicio"},
+    "sector": {"id": 5, "nombre": "Quirofano"}
+  }
+}
+```
+
+`sector` es `null` para los roles que no tienen sector.
+
+**Errores**
+
+| Código | Motivo |
+|---|---|
+| 400 | El body no es un objeto JSON, o `email` / `password` faltan o son inválidos (`detalles` indica el campo). |
+| 401 | Email o contraseña incorrectos. Es el mismo mensaje si el email no existe. |
+| 403 | La cuenta está bloqueada (solo se informa si la contraseña es correcta) o el rol no tiene acceso a la API (por ejemplo, Administrador). |
+
+### POST /api/auth/logout
+
+Cierra la sesión: revoca el token usado en el pedido. Las demás sesiones del usuario siguen activas.
+
+**Respuesta 200**
+
+```json
+{"mensaje": "Sesión cerrada correctamente."}
+```
+
+**Errores**: 401 (token no válido), 403 (el rol ya no tiene acceso a la API).
+
+### GET /api/auth/me
+
+Devuelve el usuario del token, con la misma estructura que el campo `usuario` del login.
+
+**Errores**: 401 (token no válido), 403 (el rol ya no tiene acceso a la API).
+
+### Ejemplo
+
+```bash
+# Iniciar sesión
+curl -X POST http://localhost:5000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "ana.perez@hospital.gob.ar", "password": "mi-contraseña"}'
+
+# Usar el token
+curl http://localhost:5000/api/auth/me \
+  -H "Authorization: Bearer <token>"
+```
+
+En PowerShell hay que usar `curl.exe` en lugar de `curl`.
+
+
+## 4. Endpoints
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| GET | `/api/health` | Público | Verifica que la API está activa. |
+| POST | `/api/auth/login` | Público | Inicia sesión y devuelve un token. |
+| POST | `/api/auth/logout` | Usuario autenticado | Revoca el token usado. |
+| GET | `/api/auth/me` | Usuario autenticado | Devuelve el usuario del token. |
+| GET | `/api/sectors` | Servicio de Alimentación y Sector Comedor | Lista los sectores. |
+| GET | `/api/sectors/{id}` | Servicio de Alimentación y Sector Comedor | Devuelve un sector. |
+| GET | `/api/menu-types` | Los tres roles | Lista los tipos de menú. |
+| GET | `/api/personnel-types` | Los tres roles | Lista los tipos de personal. |
+| GET | `/api/configuration` | Usuario autenticado | Devuelve los ajustes generales. |
+
+"Usuario autenticado" es cualquier usuario con token válido y rol con acceso a la API. Con un rol sin permiso para el endpoint, la respuesta es 403.
+
+### GET /api/health
+
+```json
+{"estado": "ok"}
+```
+
+### GET /api/sectors
+
+Lista los sectores ordenados por nombre.
+
+**Parámetros de query**
+
+| Parámetro | Valores | Por defecto | Descripción |
+|---|---|---|---|
+| `estado` | `activo`, `todos` | `activo` | `todos` incluye los sectores inactivos. Cualquier otro valor responde 400. |
+
+**Respuesta 200**
+
+```json
+{
+  "items": [
+    {"id": 1, "nombre": "Alimentacion", "descripcion": "Servicio de alimentación", "estado": "activo"}
+  ],
+  "total": 1
+}
+```
+
+### GET /api/sectors/{id}
+
+Devuelve un sector, esté activo o no (para poder consultar datos históricos). Incluye las fechas de creación y de última modificación (esta última puede ser `null`).
+
+```json
+{
+  "id": 1,
+  "nombre": "Alimentacion",
+  "descripcion": "Servicio de alimentación",
+  "estado": "activo",
+  "fecha_creacion": "2026-10-01T12:00:00Z",
+  "fecha_modificacion": null
+}
+```
+
+**Errores**: 404 si el sector no existe.
+
+### GET /api/menu-types
+
+Lista completa de los tipos de menú (General, Vegetariano y Celiaco).
+
+```json
+{"items": [{"id": 1, "nombre": "General"}], "total": 1}
+```
+
+### GET /api/personnel-types
+
+Lista completa de los tipos de personal. `requiere_sector` indica si las personas de ese tipo deben tener un sector asignado.
+
+```json
+{"items": [{"id": 1, "nombre": "Residente", "requiere_sector": false}], "total": 1}
+```
+
+### GET /api/configuration
+
+Ajustes generales del sistema que necesitan las interfaces.
+
+```json
+{
+  "items_por_pagina": 25,
+  "sitio_en_mantenimiento": false,
+  "mensaje_mantenimiento": "El sitio se encuentra en mantenimiento. Intente nuevamente más tarde."
+}
+```
+
+**Errores**: 500 si el sistema no tiene la configuración cargada.
+
+
+## 5. Cómo agregar un endpoint protegido
+
+Las rutas de la API se definen sobre el blueprint `api_bp` (`app/controllers/api/`) y se importan al final de `app/controllers/api/__init__.py`. Los decoradores están en `app/utils/api_decorators.py`.
+
+```python
+from flask import jsonify
+
+from app.controllers.api import api_bp
+from app.utils.api_decorators import (
+    api_permission_required,
+    sector_del_jefe,
+    token_required,
+)
+
+
+@api_bp.get("/requests")
+@token_required
+@api_permission_required("pedido_index")
+def listar_pedidos():
+    sector_id = sector_del_jefe()  # None si no es Jefe de Servicio
+    ...
+    return jsonify({"items": []}), 200
+```
+
+- **Orden de los decoradores**: primero la ruta, después `@token_required` y después `@api_permission_required("modulo_accion")`. Los permisos se asignan a cada rol en `app/database/seeds.py`.
+- **Usuario autenticado**: dentro de la vista está en `g.current_user`.
+- **Alcance por sector**: el sector de un Jefe de Servicio se obtiene siempre con `sector_del_jefe()`, nunca de un parámetro que mande el cliente. Devuelve `None` para los demás roles y responde 403 si el Jefe no tiene sector asignado.
+- **Errores**: se devuelven con `api_error(codigo, mensaje, detalles=None)` de `app/utils/api_errors.py`, para mantener el formato común.
+
+
+## 6. Pruebas
+
+Los tests de la API están en `admin/tests/`, en dos archivos. Para ejecutarlos, desde la carpeta `admin`:
+
+```bash
+poetry run pytest tests/test_api_acceso.py tests/test_api_endpoints.py
+```
+
+| Archivo | Qué cubre |
+|---|---|
+| `test_api_acceso.py` | Tokens (emisión, vencimiento, revocación), login, logout, consulta del usuario autenticado, permisos por rol y alcance por sector. |
+| `test_api_endpoints.py` | Errores en JSON, que la aplicación privada no cambia, datos generales (sectores, tipos de menú, tipos de personal y configuración) y CORS. |
+
+Las funciones y fixtures compartidos están en `tests/api_helpers.py`, por ejemplo `api_auth("Sector Comedor")`, que crea un usuario, inicia sesión en la API y devuelve el header `Authorization` listo para usar.
+
+Al agregar un endpoint nuevo conviene sumar sus tests en alguno de estos dos archivos, según corresponda: si trata de quién puede acceder, en `test_api_acceso.py`; si trata de lo que devuelve, en `test_api_endpoints.py`.

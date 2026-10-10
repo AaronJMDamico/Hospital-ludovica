@@ -1,3 +1,4 @@
+import math
 import os
 from datetime import timedelta
 
@@ -23,6 +24,14 @@ from app.services.settings import (
 )
 
 from app.utils.decorators import permission_required
+from app.database.models.sector import Sector
+from app.database.models import User
+from app.controllers.auth.login import login_bp # Blueprint de login
+from app.controllers.api import api_bp # Blueprint de la API
+from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
+from app.extensions import db, migrate, csrf, session as server_session
+from app.utils.api_cors import init_cors
+from app.utils.api_errors import es_ruta_api
 from app.utils.paginations import paginate
 
 from app.forms.settings import SettingsForm
@@ -73,6 +82,24 @@ def index():
     return render_template("profile.html")
 
 
+def _ttl_token_horas():
+    """Lee el TTL de los tokens de la API desde el entorno, en horas."""
+    crudo = os.environ.get("API_TOKEN_TTL_HOURS", "8")
+    try:
+        ttl = float(crudo.strip())
+    except (AttributeError, ValueError):
+        raise ValueError(
+            "API_TOKEN_TTL_HOURS debe ser un número positivo de horas "
+            f"(recibido: {crudo!r})."
+        )
+    if not math.isfinite(ttl) or ttl <= 0:
+        raise ValueError(
+            "API_TOKEN_TTL_HOURS debe ser un número positivo de horas "
+            f"(recibido: {crudo!r})."
+        )
+    return ttl
+
+
 def create_app(env="development", static_folder="../../static", test_config=None):
     app = Flask(__name__, static_folder=static_folder)
     secret_key = os.environ.get("SECRET_KEY")
@@ -83,10 +110,13 @@ def create_app(env="development", static_folder="../../static", test_config=None
     if not database_url:
         raise RuntimeError("Falta definir DATABASE_URL en esta terminal.")
 
+    ttl_horas = _ttl_token_horas()
+
     app.config.update(
         SECRET_KEY=secret_key,
         SQLALCHEMY_DATABASE_URI=database_url,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
+        API_TOKEN_TTL_HOURS=ttl_horas,
         SESSION_TYPE="filesystem",
         SESSION_PERMANENT=True,
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
@@ -98,6 +128,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
     db.init_app(app)
     migrate.init_app(app, db)
     server_session.init_app(app)
+    init_cors(app)
     csrf.init_app(app)
 
     @app.cli.command("init-db")
@@ -141,6 +172,9 @@ def create_app(env="development", static_folder="../../static", test_config=None
     def require_login():
         """Protege todas las rutas salvo las de ``PUBLIC_ENDPOINTS``."""
         g.current_user = None
+        # Rutas de la API: públicas por ahora. La autenticación con token Bearer
+        if es_ruta_api():
+            return None
         endpoint = request.endpoint
 
         # Ruta inexistente: que responda el 404
@@ -205,6 +239,8 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(staff_types_bp)
     app.register_blueprint(settings)
     app.register_blueprint(profile)
+    csrf.exempt(api_bp)
+    app.register_blueprint(api_bp)
     app.register_blueprint(staff_bp)
 
     # Registrar manejadores de errores
