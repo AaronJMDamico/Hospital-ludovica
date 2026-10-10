@@ -259,19 +259,17 @@ def listar_pedidos():
 
 ## 6. Pruebas
 
-Los tests de la API están en `admin/tests/`. Para ejecutarlos, desde la carpeta `admin`:
+Los tests de la API están en `admin/tests/`, en dos archivos. Para ejecutarlos, desde la carpeta `admin`:
 
 ```bash
-poetry run pytest tests/test_api_base.py tests/test_api_tokens.py tests/test_api_auth.py tests/test_api_decoradores.py tests/test_api_general.py tests/test_api_cors.py
+poetry run pytest tests/test_api_acceso.py tests/test_api_endpoints.py
 ```
 
 | Archivo | Qué cubre |
 |---|---|
-| `test_api_base.py` | Blueprint, errores en JSON y que la aplicación privada no cambia. |
-| `test_api_tokens.py` | Emisión, validación, revocación y vencimiento de los tokens. |
-| `test_api_auth.py` | Login, logout y consulta del usuario autenticado. |
-| `test_api_decoradores.py` | Autenticación, permisos por rol y alcance por sector. |
-| `test_api_general.py` | Sectores, tipos de menú, tipos de personal y configuración. |
-| `test_api_cors.py` | CORS: orígenes permitidos y alcance solo en `/api`. |
+| `test_api_acceso.py` | Tokens (emisión, vencimiento, revocación), login, logout, consulta del usuario autenticado, permisos por rol y alcance por sector. |
+| `test_api_endpoints.py` | Errores en JSON, que la aplicación privada no cambia, datos generales (sectores, tipos de menú, tipos de personal y configuración) y CORS. |
 
-Los helpers y fixtures compartidos están en `tests/api_helpers.py`.
+Las funciones y fixtures compartidos están en `tests/api_helpers.py`, por ejemplo `api_auth("Sector Comedor")`, que crea un usuario, inicia sesión en la API y devuelve el header `Authorization` listo para usar.
+
+Al agregar un endpoint nuevo conviene sumar sus tests en alguno de estos dos archivos, según corresponda: si trata de quién puede acceder, en `test_api_acceso.py`; si trata de lo que devuelve, en `test_api_endpoints.py`.
