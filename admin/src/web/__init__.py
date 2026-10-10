@@ -11,6 +11,7 @@ from app.controllers.auth.login import login_bp # Blueprint de login
 from app.controllers.api import api_bp # Blueprint de la API
 from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
 from app.extensions import db, migrate, csrf, session as server_session
+from app.utils.api_cors import init_cors
 from app.utils.api_errors import es_ruta_api
 from src.web.handler import errores
 from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
@@ -107,6 +108,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
     db.init_app(app)
     migrate.init_app(app, db)
     server_session.init_app(app)
+    init_cors(app)
     csrf.init_app(app)
 
     @app.cli.command("init-db")

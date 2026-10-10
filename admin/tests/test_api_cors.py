@@ -115,3 +115,116 @@ def flask_app_sin_env(monkeypatch):
     with app.app_context():
         db.session.remove()
         db.drop_all()
+
+
+@pytest.fixture
+def cors_env_sucio(monkeypatch):
+    """Orígenes con espacios, barra final y entradas vacías."""
+    monkeypatch.setenv("API_CORS_ORIGINS", f" {ORIGEN}/ , ,{OTRO_ORIGEN}")
+
+
+@pytest.fixture
+def cors_env_vacio(monkeypatch):
+    """Variable definida pero vacía: CORS deshabilitado."""
+    monkeypatch.setenv("API_CORS_ORIGINS", "")
+
+
+@pytest.mark.parametrize("origen", [ORIGEN, ORIGEN_AJENO])
+def test_respuestas_api_incluyen_vary_origin(cors_env, client, origen):
+    """Toda respuesta de /api avisa a las cachés que varía según el Origin."""
+    resp = client.get("/api/health", headers={"Origin": origen})
+    assert "Origin" in resp.headers.get("Vary", "")
+
+
+def test_no_se_envian_credenciales(cors_env, client):
+    """La API usa Bearer: no se habilita Allow-Credentials."""
+    resp = client.get("/api/health", headers={"Origin": ORIGEN})
+    assert "Access-Control-Allow-Credentials" not in resp.headers
+
+
+def test_sin_origin_no_hay_headers_cors(cors_env, client):
+    """Un request sin Origin (no es un navegador cross-origin) no recibe CORS."""
+    resp = client.get("/api/health")
+    assert "Access-Control-Allow-Origin" not in resp.headers
+
+
+@pytest.mark.parametrize(
+    "origen",
+    [
+        "http://localhost:5174",
+        "https://localhost:5173",
+        "http://localhost",
+        "http://localhost:5173.sitio-ajeno.example.com",
+        "http://sub.localhost:5173",
+        "null",
+    ],
+)
+def test_origenes_casi_iguales_no_se_permiten(cors_env, client, origen):
+    """La coincidencia es exacta: puerto, esquema o sufijos distintos se rechazan."""
+    resp = client.get("/api/health", headers={"Origin": origen})
+    assert "Access-Control-Allow-Origin" not in resp.headers
+
+
+def test_preflight_a_ruta_protegida_no_exige_token(cors_env, client):
+    """El preflight no lleva Authorization y no puede recibir 401."""
+    resp = _preflight(client, ORIGEN, ruta="/api/sectors", metodo="GET")
+    assert resp.status_code in (200, 204)
+    assert resp.headers["Access-Control-Allow-Origin"] == ORIGEN
+
+
+def test_preflight_autoriza_los_metodos_de_la_api(cors_env, client):
+    """El preflight lista los métodos que usa la API y define un Max-Age."""
+    resp = _preflight(client, ORIGEN)
+    metodos = resp.headers["Access-Control-Allow-Methods"].upper()
+    for metodo in ("GET", "POST", "PUT", "DELETE"):
+        assert metodo in metodos
+    assert resp.headers["Access-Control-Max-Age"].isdigit()
+
+
+def test_peticion_autenticada_desde_origen_permitido(cors_env, client, api_auth):
+    """Una llamada real con Bearer desde el front lleva el header CORS."""
+    headers = {**api_auth("Sector Comedor"), "Origin": ORIGEN}
+    resp = client.get("/api/auth/me", headers=headers)
+    assert resp.status_code == 200
+    assert resp.headers["Access-Control-Allow-Origin"] == ORIGEN
+
+
+def test_ruta_inexistente_de_api_incluye_cors(cors_env, client):
+    """El 404 de una ruta /api inexistente también es legible por el front."""
+    resp = client.get("/api/no-existe", headers={"Origin": ORIGEN})
+    assert resp.status_code == 404
+    assert resp.headers["Access-Control-Allow-Origin"] == ORIGEN
+
+
+def test_405_incluye_cors(cors_env, client):
+    """Un método no permitido también lleva CORS."""
+    resp = client.get("/api/auth/login", headers={"Origin": ORIGEN})
+    assert resp.status_code == 405
+    assert resp.headers["Access-Control-Allow-Origin"] == ORIGEN
+
+
+def test_origenes_con_espacios_y_barra_final(cors_env_sucio, client):
+    """La lista tolera espacios, entradas vacías y una barra final."""
+    for origen in (ORIGEN, OTRO_ORIGEN):
+        resp = client.get("/api/health", headers={"Origin": origen})
+        assert resp.headers["Access-Control-Allow-Origin"] == origen
+
+
+def test_variable_vacia_deshabilita_cors(cors_env_vacio, client):
+    """Con API_CORS_ORIGINS vacía, ningún origen queda permitido."""
+    resp = client.get("/api/health", headers={"Origin": ORIGEN})
+    assert resp.status_code == 200
+    assert "Access-Control-Allow-Origin" not in resp.headers
+
+
+@pytest.mark.parametrize("valor", ["*", f"{ORIGEN},*", " * "])
+def test_comodin_hace_fallar_el_arranque(monkeypatch, tmp_path, valor):
+    """Un comodín en la configuración se rechaza al crear la app."""
+    from src.web import create_app
+
+    monkeypatch.setenv("SECRET_KEY", "clave-solo-para-tests")
+    monkeypatch.setenv("DATABASE_URL", "sqlite://")
+    monkeypatch.setenv("API_CORS_ORIGINS", valor)
+    monkeypatch.chdir(tmp_path)  # evita crear carpetas de sesión en el repo
+    with pytest.raises(ValueError, match="API_CORS_ORIGINS"):
+        create_app(env="development")
