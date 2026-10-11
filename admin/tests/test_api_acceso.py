@@ -16,7 +16,7 @@ from app.services.api_token import (
     obtener_token_valido,
     revocar_token,
 )
-from app.utils.api_decorators import (
+from app.utils.api.decorators import (
     api_permission_required,
     sector_del_jefe,
     token_required,
