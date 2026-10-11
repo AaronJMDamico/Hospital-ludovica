@@ -243,11 +243,13 @@ def test_alcance_por_sector_del_jefe_de_servicio(flask_app, client, api_auth):
         assert len(_claves(_listar(client, api_auth(rol)))) == 2
 
 
-def test_jefe_sin_sector_no_accede_a_los_cupos(client, api_auth):
+def test_jefe_sin_sector_no_accede_a_los_cupos(flask_app, client, api_auth):
     """Verifica que un Jefe de Servicio sin sector recibe 403 y no acceso a todos los cupos."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 5)
     headers = api_auth(JEFE, sector_id=None)
     assert_error(_listar(client, headers), 403)
-    assert_error(client.get("/api/quotas/1", headers=headers), 403)
+    assert_error(client.get(f"/api/quotas/{cupo_id}", headers=headers), 403)
 
 
 # --- Alta, consulta y modificación ------------------------------------------
