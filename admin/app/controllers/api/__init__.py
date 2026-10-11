@@ -2,7 +2,7 @@
 Expone rutas públicas de verificación. La autenticación de la API
 (token Bearer)."""
 
-from app.controllers.api import quotas
+
 from flask import Blueprint, jsonify
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
