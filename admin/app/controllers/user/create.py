@@ -5,7 +5,7 @@ from app.extensions import db
 from app.database.models.user import User
 from app.database.models.role import Role
 from app.forms.user.create import UserCreateForm
-from app.services.helpers import load_choices
+from app.forms.user.choices import load_choices
 from app.services import user_admin
 from app.services.user_admin import ReglaError
 from app.utils.decorators import permission_required
