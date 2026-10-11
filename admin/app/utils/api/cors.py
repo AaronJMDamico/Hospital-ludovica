@@ -3,7 +3,7 @@ import os
 
 from flask import request
 
-from app.utils.api_errors import es_ruta_api
+from app.utils.api.errors import es_ruta_api
 
 ORIGEN_VITE = "http://localhost:5173"
 METODOS_PERMITIDOS = "GET, POST, PUT, DELETE, OPTIONS"

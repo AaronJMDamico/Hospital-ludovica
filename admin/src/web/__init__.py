@@ -24,13 +24,12 @@ from app.services.settings import (
     obtener_ajustes,
 )
 
-from app.utils.api_cors import init_cors
-from app.utils.api_errors import es_ruta_api
+from app.utils.api.cors import init_cors
+from app.utils.api.errors import es_ruta_api
 from app.utils.paginations import paginate
 from app.utils.decorators import permission_required
 
 from app.forms.settings import SettingsForm
-from sqlalchemy.orm import selectinload
 from src.web.handler import errores
 from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
 
