@@ -30,11 +30,13 @@ Todos los errores tienen la misma forma. `detalles` es opcional y solo aparece c
 | Código | Cuándo se usa |
 |---|---|
 | 200 | La operación se realizó correctamente. |
+| 201 | El recurso se creó correctamente. |
 | 400 | Datos faltantes o inválidos. |
 | 401 | Falta el token o no es válido (inventado, vencido, revocado o de un usuario bloqueado). El mensaje es siempre el mismo, sin indicar el motivo. |
 | 403 | El usuario está autenticado pero su rol no tiene acceso a la API o no tiene el permiso necesario. |
 | 404 | El recurso no existe. |
 | 405 | El método HTTP no está permitido para esa ruta. |
+| 409 | La operación entra en conflicto con el estado actual (por ejemplo, un cupo repetido). |
 | 500 | Error interno del servidor. No incluye detalles internos. |
 
 Las reglas se evalúan siempre en este orden: **401** (token) → **403** (rol y permiso) → reglas propias del endpoint (400, 404, etc.).
@@ -149,6 +151,10 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/menu-types` | Los tres roles | Lista los tipos de menú. |
 | GET | `/api/personnel-types` | Los tres roles | Lista los tipos de personal. |
 | GET | `/api/configuration` | Usuario autenticado | Devuelve los ajustes generales. |
+| GET | `/api/quotas` | Los tres roles | Lista los cupos (el Jefe de Servicio solo ve los de su sector). |
+| POST | `/api/quotas` | Servicio de Alimentación | Crea un cupo. |
+| GET | `/api/quotas/{id}` | Los tres roles | Devuelve un cupo (el Jefe de Servicio, solo de su sector). |
+| PUT | `/api/quotas/{id}` | Servicio de Alimentación | Modifica un cupo. |
 
 "Usuario autenticado" es cualquier usuario con token válido y rol con acceso a la API. Con un rol sin permiso para el endpoint, la respuesta es 403.
 
@@ -227,6 +233,146 @@ Ajustes generales del sistema que necesitan las interfaces.
 **Errores**: 500 si el sistema no tiene la configuración cargada.
 
 
+### Cupos
+
+Un cupo define cuántas personas de un sector pueden pedirse como solicitudes **Regulares** para un tipo de comida. Las personas que excedan ese número quedan como **Excepción**. El módulo de pedidos usa el cupo para marcar cada solicitud; los endpoints de `/api/quotas` solo administran y consultan los cupos.
+
+Reglas generales:
+
+- Hay como máximo **un cupo por sector y tipo de comida**.
+- El cupo es independiente del tipo de menú: cada persona ocupa una unidad aunque el menú sea General, Vegetariano o Celiaco.
+- Un sector sin cupo definido equivale a cupo 0 (todas sus solicitudes serían Excepción).
+- Modificar un cupo **no cambia** la condición Regular o Excepción de las solicitudes ya registradas: solo rige para los pedidos que se carguen después.
+- No hay endpoint para borrar cupos: `DELETE /api/quotas/{id}` responde 405.
+
+**Formato de un cupo**
+
+```json
+{
+  "id": 1,
+  "sector": {"id": 5, "nombre": "Quirofano"},
+  "comida": "Almuerzo",
+  "cantidad": 10,
+  "fecha_creacion": "2026-10-11T12:00:00Z",
+  "fecha_modificacion": null
+}
+```
+
+- `comida` es el nombre del tipo de comida: `Desayuno`, `Almuerzo`, `Merienda` o `Cena`. Al enviarlo se ignoran espacios y mayúsculas, y la respuesta devuelve siempre el nombre canónico.
+- `fecha_modificacion` es `null` hasta la primera modificación.
+
+**Permisos**
+
+| Rol | Listar y consultar | Crear y modificar |
+|---|---|---|
+| Servicio de Alimentación | Cupos de todos los sectores | Sí |
+| Jefe de Servicio | Solo los de su propio sector | No (403) |
+| Sector Comedor | Cupos de todos los sectores | No (403) |
+
+El sector del Jefe de Servicio se toma siempre del usuario autenticado. Un Jefe sin sector asignado recibe 403 al listar y al consultar un cupo existente.
+
+### GET /api/quotas
+
+Lista los cupos paginados, ordenados por nombre de sector y, dentro de cada sector, por tipo de comida (Desayuno, Almuerzo, Merienda, Cena).
+
+**Parámetros de query** (todos opcionales)
+
+| Parámetro | Valores | Descripción |
+|---|---|---|
+| `sector` | id de sector (entero) | Filtra por sector. |
+| `comida` | `Desayuno`, `Almuerzo`, `Merienda`, `Cena` | Filtra por tipo de comida. |
+| `page` | entero | Número de página (por defecto 1). |
+
+La cantidad de elementos por página sale de `items_por_pagina` en los ajustes del sistema (ver `GET /api/configuration`).
+
+**Alcance del Jefe de Servicio**: sin `sector` se listan los cupos de su sector; con `sector` igual al propio funciona igual; con el de otro sector responde 403.
+
+**Respuesta 200**
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "sector": {"id": 5, "nombre": "Quirofano"},
+      "comida": "Almuerzo",
+      "cantidad": 10,
+      "fecha_creacion": "2026-10-11T12:00:00Z",
+      "fecha_modificacion": null
+    }
+  ],
+  "total": 1,
+  "pagina": 1,
+  "paginas": 1,
+  "por_pagina": 25
+}
+```
+
+`total` es la cantidad de cupos que cumplen los filtros (no solo los de la página).
+
+**Errores**: 400 (`sector` no es un entero o `comida` no es una comida válida), 401, 403 (rol sin acceso, Jefe sin sector o Jefe que pide el sector de otro).
+
+### POST /api/quotas
+
+Crea un cupo. Solo Servicio de Alimentación.
+
+**Body**
+
+```json
+{"sector_id": 5, "comida": "Almuerzo", "cantidad": 10}
+```
+
+- `sector_id`: entero, sector existente y **activo**.
+- `comida`: una de las cuatro comidas.
+- `cantidad`: entero mayor que 0 (no se aceptan textos, decimales ni booleanos).
+
+**Respuesta 201**: el cupo creado, con el formato de arriba. La operación queda registrada en el historial con el usuario que la realizó.
+
+**Errores**
+
+| Código | Motivo |
+|---|---|
+| 400 | Body que no es un objeto JSON, campos faltantes o inválidos, cantidad menor o igual a 0, sector inexistente o inactivo. `detalles` indica el campo. |
+| 401 | Token ausente o no válido. |
+| 403 | El rol no puede crear cupos. |
+| 409 | Ya existe un cupo para ese sector y esa comida. |
+
+### GET /api/quotas/{id}
+
+Devuelve un cupo, con el formato de arriba.
+
+**Errores**: 401, 403 (rol sin acceso, Jefe sin sector o Jefe que consulta un cupo de otro sector), 404 (el cupo no existe; también para el Jefe).
+
+### PUT /api/quotas/{id}
+
+Modifica un cupo. Solo Servicio de Alimentación. Reemplaza los tres valores, por lo que el body es el mismo que el del alta:
+
+```json
+{"sector_id": 5, "comida": "Almuerzo", "cantidad": 12}
+```
+
+**Respuesta 200**: el cupo actualizado, con `fecha_modificacion` completa. La operación queda registrada en el historial.
+
+Reglas propias de la modificación:
+
+- Se aplican las mismas validaciones que en el alta (cantidad mayor que 0, sector existente y activo).
+- Si el cupo cambia de sector o de comida, la combinación resultante no puede pertenecer a otro cupo (409). Modificar un cupo sin cambiar su combinación no es conflicto.
+- **La nueva cantidad no puede ser menor a las comidas Regulares ya entregadas hoy** para el sector y la comida resultantes. Las Excepciones no cuentan, ni tampoco las entregas de otras fechas, sectores o comidas. Si la cantidad es igual o mayor, se acepta. "Hoy" es la fecha de Argentina (UTC-3).
+- Esta última regla aplica solo al modificar, no al crear.
+
+**Errores**
+
+| Código | Motivo |
+|---|---|
+| 400 | Datos faltantes o inválidos, sector inexistente o inactivo, o cantidad menor a lo ya entregado hoy (`detalles.cantidad` indica cuántas comidas se entregaron). |
+| 401 | Token ausente o no válido. |
+| 403 | El rol no puede modificar cupos. |
+| 404 | El cupo no existe. |
+| 409 | La combinación de sector y comida ya pertenece a otro cupo. |
+
+El orden de evaluación es el de siempre: 401, 403, 404 y recién después 400 y 409.
+
+
 ## 5. Cómo agregar un endpoint protegido
 
 Las rutas de la API se definen sobre el blueprint `api_bp` (`app/controllers/api/`) y se importan al final de `app/controllers/api/__init__.py`. Los decoradores están en `app/utils/api_decorators.py`.
@@ -259,16 +405,17 @@ def listar_pedidos():
 
 ## 6. Pruebas
 
-Los tests de la API están en `admin/tests/`, en dos archivos. Para ejecutarlos, desde la carpeta `admin`:
+Los tests de la API están en `admin/tests/`, en los archivos que siguen. Para ejecutarlos, desde la carpeta `admin`:
 
 ```bash
-poetry run pytest tests/test_api_acceso.py tests/test_api_endpoints.py
+poetry run pytest tests/test_api_acceso.py tests/test_api_endpoints.py tests/test_api_cupos.py
 ```
 
 | Archivo | Qué cubre |
 |---|---|
 | `test_api_acceso.py` | Tokens (emisión, vencimiento, revocación), login, logout, consulta del usuario autenticado, permisos por rol y alcance por sector. |
 | `test_api_endpoints.py` | Errores en JSON, que la aplicación privada no cambia, datos generales (sectores, tipos de menú, tipos de personal y configuración) y CORS. |
+| `test_api_cupos.py` | Servicio de consulta de cupos y endpoints de cupos: permisos por rol, alcance por sector del Jefe de Servicio, alta, consulta, modificación, listado (orden, filtros y paginación) y reglas de negocio (cantidad, sector activo, cupo único, no retroactividad y validación contra lo entregado). Usa `tests/cupos_helpers.py`. |
 
 Las funciones y fixtures compartidos están en `tests/api_helpers.py`, por ejemplo `api_auth("Sector Comedor")`, que crea un usuario, inicia sesión en la API y devuelve el header `Authorization` listo para usar.
 
