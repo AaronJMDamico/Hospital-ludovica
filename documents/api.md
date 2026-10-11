@@ -30,11 +30,13 @@ Todos los errores tienen la misma forma. `detalles` es opcional y solo aparece c
 | Código | Cuándo se usa |
 |---|---|
 | 200 | La operación se realizó correctamente. |
+| 201 | El recurso se creó correctamente. |
 | 400 | Datos faltantes o inválidos. |
 | 401 | Falta el token o no es válido (inventado, vencido, revocado o de un usuario bloqueado). El mensaje es siempre el mismo, sin indicar el motivo. |
 | 403 | El usuario está autenticado pero su rol no tiene acceso a la API o no tiene el permiso necesario. |
 | 404 | El recurso no existe. |
 | 405 | El método HTTP no está permitido para esa ruta. |
+| 409 | La operación entra en conflicto con el estado actual (por ejemplo, una comida ya entregada). |
 | 500 | Error interno del servidor. No incluye detalles internos. |
 
 Las reglas se evalúan siempre en este orden: **401** (token) → **403** (rol y permiso) → reglas propias del endpoint (400, 404, etc.).
@@ -149,6 +151,11 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/menu-types` | Los tres roles | Lista los tipos de menú. |
 | GET | `/api/personnel-types` | Los tres roles | Lista los tipos de personal. |
 | GET | `/api/configuration` | Usuario autenticado | Devuelve los ajustes generales. |
+| GET | `/api/authorized-meals` | Servicio de Alimentación y Sector Comedor | Lista las comidas autorizadas y si ya fueron entregadas. |
+| GET | `/api/authorized-meals/{person_id}` | Servicio de Alimentación y Sector Comedor | Devuelve las comidas autorizadas de una persona en una fecha. |
+| POST | `/api/deliveries` | Sector Comedor | Registra la entrega de una comida a una o varias personas. |
+| GET | `/api/deliveries` | Servicio de Alimentación y Sector Comedor | Lista las entregas registradas. |
+| GET | `/api/deliveries/{id}` | Servicio de Alimentación y Sector Comedor | Devuelve el detalle de una entrega. |
 
 "Usuario autenticado" es cualquier usuario con token válido y rol con acceso a la API. Con un rol sin permiso para el endpoint, la respuesta es 403.
 
@@ -226,6 +233,170 @@ Ajustes generales del sistema que necesitan las interfaces.
 
 **Errores**: 500 si el sistema no tiene la configuración cargada.
 
+### GET /api/authorized-meals
+
+Lista las comidas autorizadas: solo las solicitudes autorizadas de pedidos en estado Autorizado. Indica si cada una ya fue entregada. Está paginado según `items_por_pagina` (ver `/api/configuration`).
+
+**Parámetros de query**: hay que enviar al menos uno.
+
+| Parámetro | Valores | Descripción |
+|---|---|---|
+| `fecha` | `AAAA-MM-DD` | Fecha del pedido. |
+| `dni` | Solo números, hasta 10 | DNI exacto de la persona. |
+| `nombre` | Texto, hasta 80 | Búsqueda parcial en nombre o apellido. |
+| `sector_id` | Entero | Sector del pedido. |
+| `tipo_comida_id` | Entero | Tipo de comida. |
+| `page` | Entero | Número de página. |
+
+**Respuesta 200**
+
+```json
+{
+  "items": [
+    {
+      "autorizacion_detalle_id": 12,
+      "fecha": "2026-10-12",
+      "sector": {"id": 3, "nombre": "Quirofano"},
+      "persona": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
+      "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
+      "tipo_menu": {"id": 1, "nombre": "General"},
+      "entregada": false,
+      "entrega_id": null
+    }
+  ],
+  "total": 1,
+  "pagina": 1,
+  "paginas": 1,
+  "entregadas": 0
+}
+```
+
+`entregada` es `true` si la comida ya tiene una entrega registrada, y en ese caso `entrega_id` trae el id de la entrega. `entregadas` cuenta solo las de la página actual.
+
+**Errores**: 400 si no se envía ningún filtro o alguno es inválido (`detalles` indica el campo).
+
+### GET /api/authorized-meals/{person_id}
+
+Devuelve las comidas autorizadas de una persona en una fecha. `person_id` es el id del personal, no de un usuario.
+
+**Parámetros de query**
+
+| Parámetro | Valores | Por defecto | Descripción |
+|---|---|---|---|
+| `fecha` | `AAAA-MM-DD` | Fecha actual | Fecha de las comidas. |
+
+**Respuesta 200**
+
+```json
+{
+  "persona": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
+  "fecha": "2026-10-12",
+  "items": [
+    {
+      "autorizacion_detalle_id": 12,
+      "fecha": "2026-10-12",
+      "sector": {"id": 3, "nombre": "Quirofano"},
+      "persona": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
+      "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
+      "tipo_menu": {"id": 1, "nombre": "General"},
+      "entregada": true,
+      "entrega_id": 5
+    }
+  ],
+  "total": 1
+}
+```
+
+**Errores**: 400 si `fecha` tiene formato inválido; 404 si la persona no existe.
+
+### POST /api/deliveries
+
+Registra en una sola operación la entrega de una comida a una o varias personas. La fecha y hora de la entrega y el usuario del Sector Comedor los completa el servidor; si el cliente los envía, se ignoran. La fecha de la comida es la del día. Es todo o nada: si una persona no puede retirar, no se registra ninguna.
+
+**Body**
+
+```json
+{
+  "persona_ids": [7, 8],
+  "tipo_comida_id": 2,
+  "tipo_menu_id": 1,
+  "responsable_id": 7
+}
+```
+
+- `persona_ids`: lista de ids de personal (entre 1 y 100, sin repetidos).
+- `tipo_comida_id` y `tipo_menu_id`: ids de los catálogos. El menú debe coincidir con el autorizado de cada persona.
+- `responsable_id`: id del personal que retira. Puede ser una de las personas incluidas u otra persona registrada.
+
+**Respuesta 201**
+
+```json
+{
+  "id": 5,
+  "fecha_hora": "2026-10-12T15:30:00.123456Z",
+  "usuario": {"id": 4, "nombre": "Luis", "apellido": "Gómez"},
+  "responsable": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
+  "items": [
+    {
+      "autorizacion_detalle_id": 12,
+      "persona": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
+      "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
+      "tipo_menu": {"id": 1, "nombre": "General"}
+    }
+  ],
+  "total": 1
+}
+```
+
+**Errores**: 400 si faltan datos, el responsable o un catálogo no existe, el menú no coincide, o una persona no tiene autorización vigente para esa comida y fecha (`detalles.persona_ids` indica cuáles); 409 si alguna persona ya tiene esa comida entregada (`detalles.persona_ids` indica cuáles).
+
+### GET /api/deliveries
+
+Lista las entregas registradas, las más recientes primero. Está paginado según `items_por_pagina` (ver `/api/configuration`). Todos los filtros son opcionales.
+
+**Parámetros de query**
+
+| Parámetro | Valores | Descripción |
+|---|---|---|
+| `fecha` | `AAAA-MM-DD` | Día de la entrega (en UTC). |
+| `sector_id` | Entero | Entregas que incluyen alguna comida de pedidos de ese sector. |
+| `tipo_comida_id` | Entero | Entregas que incluyen alguna comida de ese tipo. |
+| `page` | Entero | Número de página. |
+
+**Respuesta 200**
+
+```json
+{
+  "items": [
+    {
+      "id": 5,
+      "fecha_hora": "2026-10-12T15:30:00.123456Z",
+      "usuario": {"id": 4, "nombre": "Luis", "apellido": "Gómez"},
+      "responsable": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
+      "items": [
+        {
+          "autorizacion_detalle_id": 12,
+          "persona": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
+          "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
+          "tipo_menu": {"id": 1, "nombre": "General"}
+        }
+      ],
+      "total": 1
+    }
+  ],
+  "total": 1,
+  "pagina": 1,
+  "paginas": 1
+}
+```
+
+**Errores**: 400 si `fecha` o algún id tiene formato inválido (`detalles` indica el campo).
+
+### GET /api/deliveries/{id}
+
+Devuelve el detalle completo de una entrega, con la misma estructura que cada elemento de `items` del listado.
+
+**Errores**: 404 si la entrega no existe.
 
 ## 5. Cómo agregar un endpoint protegido
 
@@ -235,7 +406,7 @@ Las rutas de la API se definen sobre el blueprint `api_bp` (`app/controllers/api
 from flask import jsonify
 
 from app.controllers.api import api_bp
-from app.utils.api_decorators import (
+from app.utils.api.decorators import (
     api_permission_required,
     sector_del_jefe,
     token_required,
@@ -269,6 +440,8 @@ poetry run pytest tests/test_api_acceso.py tests/test_api_endpoints.py
 |---|---|
 | `test_api_acceso.py` | Tokens (emisión, vencimiento, revocación), login, logout, consulta del usuario autenticado, permisos por rol y alcance por sector. |
 | `test_api_endpoints.py` | Errores en JSON, que la aplicación privada no cambia, datos generales (sectores, tipos de menú, tipos de personal y configuración) y CORS. |
+| `test_api_comidas_autorizadas.py` | Consulta de comidas autorizadas: filtros, estado de entrega, pedidos no autorizados y permisos por rol. |
+| `test_api_entregas.py` | Registro y consulta de entregas: acceso por rol, validación, autorización vigente, duplicados, auditoría y concurrencia (la prueba con PostgreSQL requiere `TEST_DATABASE_URL`). |
 
 Las funciones y fixtures compartidos están en `tests/api_helpers.py`, por ejemplo `api_auth("Sector Comedor")`, que crea un usuario, inicia sesión en la API y devuelve el header `Authorization` listo para usar.
 
