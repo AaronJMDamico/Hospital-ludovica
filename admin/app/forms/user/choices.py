@@ -1,6 +1,5 @@
-from app.database.models.role import Role
-from app.database.models.sector import Sector
-
+from app.database.models import Role
+from app.database.models import Sector
 
 def load_choices(form):
     """Funciones auxiliares compartidas por los controladores de usuarios.
