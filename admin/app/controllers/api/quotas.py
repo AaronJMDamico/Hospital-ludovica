@@ -2,9 +2,11 @@
 from flask import g, jsonify, request
 
 from app.controllers.api import api_bp
-from app.database.models import Quota, Sector
+from app.database.models import Quota
 from app.extensions import db
 from app.services.quotas import (
+    CupoDuplicadoError,
+    CuposError,
     consulta_cupos,
     crear_cupo,
     modificar_cupo,
@@ -41,19 +43,21 @@ def _serializar_cupo(cupo):
     }
 
 
-def _resolver_referencias(datos):
-    """Devuelve ``(sector, tipo_comida, error)`` para un body ya validado."""
-    sector = db.session.get(Sector, datos["sector_id"])
-    if sector is None:
-        return None, None, api_error(
-            400, "Solicitud inválida", detalles={"sector_id": "El sector indicado no existe."}
-        )
+def _resolver_tipo_comida(datos):
+    """Devuelve ``(tipo_comida, error)`` para un body ya validado."""
     tipo_comida = resolver_tipo_comida(datos["comida"])
     if tipo_comida is None:
-        return None, None, api_error(
+        return None, api_error(
             400, "Solicitud inválida", detalles={"comida": "El tipo de comida indicado no existe."}
         )
-    return sector, tipo_comida, None
+    return tipo_comida, None
+
+
+def _traducir_error_cupo(error):
+    """Traduce las excepciones del servicio a respuestas de la API."""
+    if isinstance(error, CupoDuplicadoError):
+        return api_error(409, str(error))
+    return api_error(400, "Solicitud inválida", detalles=error.detalles)
 
 
 @api_bp.get("/quotas")
@@ -97,10 +101,13 @@ def nuevo_cupo():
     datos, errores = validar_cupo(request.get_json(silent=True))
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
-    sector, tipo_comida, error = _resolver_referencias(datos)
+    tipo_comida, error = _resolver_tipo_comida(datos)
     if error is not None:
         return error
-    cupo = crear_cupo(g.current_user, sector.id, tipo_comida.id, datos["cantidad"])
+    try:
+        cupo = crear_cupo(g.current_user, datos["sector_id"], tipo_comida.id, datos["cantidad"])
+    except (CuposError, CupoDuplicadoError) as error:
+        return _traducir_error_cupo(error)
     return jsonify(_serializar_cupo(cupo)), 201
 
 
@@ -129,8 +136,11 @@ def editar_cupo(quota_id):
     datos, errores = validar_cupo(request.get_json(silent=True))
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
-    sector, tipo_comida, error = _resolver_referencias(datos)
+    tipo_comida, error = _resolver_tipo_comida(datos)
     if error is not None:
         return error
-    modificar_cupo(g.current_user, cupo, sector.id, tipo_comida.id, datos["cantidad"])
+    try:
+        modificar_cupo(g.current_user, cupo, datos["sector_id"], tipo_comida.id, datos["cantidad"])
+    except (CuposError, CupoDuplicadoError) as error:
+        return _traducir_error_cupo(error)
     return jsonify(_serializar_cupo(cupo)), 200

@@ -19,8 +19,8 @@ def validar_cupo(cuerpo):
 
     Devuelve siempre una tupla ``(datos, errores)``: ``datos`` trae el
     sector_id, el nombre canónico de la comida y la cantidad, y
-    ``errores`` un dict por campo (vacío si todo está bien). Solo
-    valida presencia y tipo de dato.
+    ``errores`` un dict por campo (vacío si todo está bien). La cantidad
+    además debe ser mayor que cero.
     """
     if not isinstance(cuerpo, dict):
         return {}, {"cuerpo": "El cuerpo debe ser un objeto JSON."}
@@ -33,6 +33,8 @@ def validar_cupo(cuerpo):
     if isinstance(cantidad, bool) or not isinstance(cantidad, int):
         errores["cantidad"] = "La cantidad es obligatoria y debe ser un entero."
         cantidad = None
+    elif cantidad <= 0:
+        errores["cantidad"] = "La cantidad debe ser mayor que cero."
     comida = _canonizar_comida(cuerpo.get("comida"))
     if comida is None:
         errores["comida"] = "La comida debe ser Desayuno, Almuerzo, Merienda o Cena."

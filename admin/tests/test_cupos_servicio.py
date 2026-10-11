@@ -1,11 +1,23 @@
 """Cupos: servicio de consulta y endpoints de la API."""
+from datetime import timedelta
+
 import pytest
 
-from app.database.models import Configuration, OperationHistory, Quota
+from app.database.models import Configuration, OperationHistory, Quota, RequestDetail
 from app.extensions import db
-from app.services.quotas import cantidad_de_cupo, cupos_de_sector, obtener_cupo
+from app.services.quotas import (
+    cantidad_de_cupo,
+    cupos_de_sector,
+    fecha_actual,
+    obtener_cupo,
+)
 from tests.api_helpers import api_auth, assert_error, crear_sector  # noqa: F401
-from tests.cupos_helpers import cambiar_cantidad_cupo, comida_id, crear_cupo
+from tests.cupos_helpers import (
+    cambiar_cantidad_cupo,
+    comida_id,
+    crear_cupo,
+    registrar_entregas,
+)
 
 ID_INEXISTENTE = 999999
 ALIMENTACION = "Servicio de Alimentacion"
@@ -503,3 +515,195 @@ def test_modificar_un_cupo_con_datos_invalidos_responde_400_y_no_cambia_nada(fla
     resp = client.put(f"/api/quotas/{cupo_id}", json=cuerpo, headers=api_auth(ALIMENTACION))
     assert_error(resp, 400)
     assert _datos_cupo(flask_app, cupo_id) == antes
+
+
+# --- API: reglas de negocio -----------------------------------------------
+
+def _auditorias_de_cupos(app):
+    """Cantidad de registros de auditoría de cupos."""
+    with app.app_context():
+        return db.session.scalar(
+            db.select(db.func.count(OperationHistory.id)).where(
+                OperationHistory.entidad == "cupo"
+            )
+        )
+
+
+def _condiciones_de_solicitudes(app):
+    """Condiciones (Regular o Excepción) de todas las solicitudes, ordenadas."""
+    with app.app_context():
+        detalles = db.session.scalars(db.select(RequestDetail)).all()
+        return sorted(detalle.condicion.nombre for detalle in detalles)
+
+
+@pytest.mark.parametrize("cantidad", [0, -1, -50])
+def test_crear_cupo_con_cantidad_no_positiva_responde_400(flask_app, client, api_auth, cantidad):
+    """Verifica que una cantidad menor o igual a cero responde 400 en el campo cantidad y no guarda nada."""
+    sector = crear_sector(flask_app, "Sector A")
+    resp = client.post("/api/quotas", json=_cuerpo(sector, cantidad=cantidad), headers=api_auth(ALIMENTACION))
+    cuerpo = assert_error(resp, 400)
+    assert "cantidad" in cuerpo["error"]["detalles"]
+    assert _contar_cupos(flask_app) == 0
+    assert _auditorias_de_cupos(flask_app) == 0
+
+
+@pytest.mark.parametrize("cantidad", [0, -1])
+def test_modificar_un_cupo_con_cantidad_no_positiva_responde_400(flask_app, client, api_auth, cantidad):
+    """Verifica que PUT rechaza una cantidad menor o igual a cero y deja el cupo como estaba."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 5)
+    resp = client.put(
+        f"/api/quotas/{cupo_id}", json=_cuerpo(sector, cantidad=cantidad), headers=api_auth(ALIMENTACION)
+    )
+    cuerpo = assert_error(resp, 400)
+    assert "cantidad" in cuerpo["error"]["detalles"]
+    assert _datos_cupo(flask_app, cupo_id)[2] == 5
+
+
+def test_crear_cupo_para_un_sector_inactivo_responde_400(flask_app, client, api_auth):
+    """Verifica que no se puede crear un cupo para un sector inactivo."""
+    inactivo = crear_sector(flask_app, "Sector inactivo", activo=False)
+    resp = client.post("/api/quotas", json=_cuerpo(inactivo), headers=api_auth(ALIMENTACION))
+    cuerpo = assert_error(resp, 400)
+    assert "sector_id" in cuerpo["error"]["detalles"]
+    assert _contar_cupos(flask_app) == 0
+    assert _auditorias_de_cupos(flask_app) == 0
+
+
+def test_modificar_un_cupo_hacia_un_sector_inactivo_responde_400(flask_app, client, api_auth):
+    """Verifica que PUT no permite pasar un cupo a un sector inactivo."""
+    activo = crear_sector(flask_app, "Sector activo")
+    inactivo = crear_sector(flask_app, "Sector inactivo", activo=False)
+    cupo_id = crear_cupo(flask_app, activo, "Almuerzo", 5)
+    antes = _datos_cupo(flask_app, cupo_id)
+    resp = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(inactivo, cantidad=5), headers=api_auth(ALIMENTACION))
+    cuerpo = assert_error(resp, 400)
+    assert "sector_id" in cuerpo["error"]["detalles"]
+    assert _datos_cupo(flask_app, cupo_id) == antes
+
+
+def test_crear_un_cupo_duplicado_responde_409(flask_app, client, api_auth):
+    """Verifica que no pueden coexistir dos cupos para el mismo sector y comida, y que el original no cambia."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 5)
+    resp = client.post("/api/quotas", json=_cuerpo(sector, "almuerzo", 20), headers=api_auth(ALIMENTACION))
+    assert_error(resp, 409)
+    assert _contar_cupos(flask_app) == 1
+    assert _datos_cupo(flask_app, cupo_id)[2] == 5
+    assert _auditorias_de_cupos(flask_app) == 0
+
+
+def test_se_puede_crear_cupo_si_cambia_la_comida_o_el_sector(flask_app, client, api_auth):
+    """Verifica que el conflicto es solo por la combinación exacta de sector y comida."""
+    uno = crear_sector(flask_app, "Sector 1")
+    dos = crear_sector(flask_app, "Sector 2")
+    crear_cupo(flask_app, uno, "Almuerzo", 5)
+    headers = api_auth(ALIMENTACION)
+    assert client.post("/api/quotas", json=_cuerpo(uno, "Cena"), headers=headers).status_code == 201
+    assert client.post("/api/quotas", json=_cuerpo(dos, "Almuerzo"), headers=headers).status_code == 201
+    assert _contar_cupos(flask_app) == 3
+
+
+def test_modificar_un_cupo_hacia_la_combinacion_de_otro_responde_409(flask_app, client, api_auth):
+    """Verifica que PUT no puede dejar dos cupos con el mismo sector y comida."""
+    sector = crear_sector(flask_app, "Sector A")
+    crear_cupo(flask_app, sector, "Almuerzo", 5)
+    otro = crear_cupo(flask_app, sector, "Cena", 7)
+    antes = _datos_cupo(flask_app, otro)
+    resp = client.put(f"/api/quotas/{otro}", json=_cuerpo(sector, "Almuerzo", 9), headers=api_auth(ALIMENTACION))
+    assert_error(resp, 409)
+    assert _datos_cupo(flask_app, otro) == antes
+    assert _auditorias_de_cupos(flask_app) == 0
+
+
+def test_modificar_un_cupo_sin_cambiar_su_combinacion_no_es_conflicto(flask_app, client, api_auth):
+    """Verifica que un cupo no entra en conflicto consigo mismo al modificarlo."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 5)
+    resp = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(sector, "Almuerzo", 6), headers=api_auth(ALIMENTACION))
+    assert resp.status_code == 200
+
+
+def test_modificar_un_cupo_no_altera_las_solicitudes_ya_registradas(flask_app, client, api_auth):
+    """Verifica que cambiar un cupo no modifica la condición Regular o Excepción de pedidos existentes."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 2)
+    registrar_entregas(flask_app, sector, "Almuerzo", regulares=2, excepciones=1)
+    antes = _condiciones_de_solicitudes(flask_app)
+    assert antes == ["Excepcion", "Regular", "Regular"]
+    resp = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(sector, "Almuerzo", 50), headers=api_auth(ALIMENTACION))
+    assert resp.status_code == 200
+    assert _condiciones_de_solicitudes(flask_app) == antes
+
+
+def test_modificar_un_cupo_por_debajo_de_lo_entregado_responde_400(flask_app, client, api_auth):
+    """Verifica que la cantidad no puede ser menor a las comidas regulares ya entregadas hoy."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 10)
+    registrar_entregas(flask_app, sector, "Almuerzo", regulares=3)
+    resp = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(sector, "Almuerzo", 2), headers=api_auth(ALIMENTACION))
+    cuerpo = assert_error(resp, 400)
+    assert "3" in cuerpo["error"]["detalles"]["cantidad"]
+    assert _datos_cupo(flask_app, cupo_id)[2] == 10
+    assert _auditorias_de_cupos(flask_app) == 0
+
+
+@pytest.mark.parametrize("cantidad", [3, 4])
+def test_modificar_un_cupo_igual_o_por_encima_de_lo_entregado_se_permite(flask_app, client, api_auth, cantidad):
+    """Verifica que una cantidad igual o mayor a lo entregado es válida."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 10)
+    registrar_entregas(flask_app, sector, "Almuerzo", regulares=3)
+    resp = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(sector, "Almuerzo", cantidad), headers=api_auth(ALIMENTACION))
+    assert resp.status_code == 200
+    assert _datos_cupo(flask_app, cupo_id)[2] == cantidad
+
+
+def test_las_excepciones_entregadas_no_cuentan_contra_el_cupo(flask_app, client, api_auth):
+    """Verifica que solo las comidas regulares entregadas limitan la baja del cupo."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 10)
+    registrar_entregas(flask_app, sector, "Almuerzo", regulares=2, excepciones=5)
+    resp = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(sector, "Almuerzo", 2), headers=api_auth(ALIMENTACION))
+    assert resp.status_code == 200
+
+
+def test_las_entregas_de_otras_fechas_no_cuentan(flask_app, client, api_auth):
+    """Verifica que solo se consideran las entregas de pedidos de la fecha de hoy."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 10)
+    registrar_entregas(flask_app, sector, "Almuerzo", regulares=4, fecha=fecha_actual() - timedelta(days=1))
+    resp = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(sector, "Almuerzo", 1), headers=api_auth(ALIMENTACION))
+    assert resp.status_code == 200
+
+
+def test_las_entregas_de_otro_sector_o_de_otra_comida_no_cuentan(flask_app, client, api_auth):
+    """Verifica que lo entregado se calcula solo para el sector y la comida del cupo."""
+    sector = crear_sector(flask_app, "Sector A")
+    otro = crear_sector(flask_app, "Sector B")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 10)
+    registrar_entregas(flask_app, otro, "Almuerzo", regulares=4)
+    registrar_entregas(flask_app, sector, "Cena", regulares=4)
+    resp = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(sector, "Almuerzo", 1), headers=api_auth(ALIMENTACION))
+    assert resp.status_code == 200
+
+
+def test_lo_entregado_se_calcula_sobre_la_combinacion_resultante(flask_app, client, api_auth):
+    """Verifica que al cambiar la comida de un cupo se valida contra lo entregado de la comida nueva."""
+    sector = crear_sector(flask_app, "Sector A")
+    cupo_id = crear_cupo(flask_app, sector, "Almuerzo", 10)
+    registrar_entregas(flask_app, sector, "Almuerzo", regulares=4)
+    registrar_entregas(flask_app, sector, "Cena", regulares=3)
+    headers = api_auth(ALIMENTACION)
+    rechazado = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(sector, "Cena", 2), headers=headers)
+    assert_error(rechazado, 400)
+    aceptado = client.put(f"/api/quotas/{cupo_id}", json=_cuerpo(sector, "Cena", 3), headers=headers)
+    assert aceptado.status_code == 200
+
+
+def test_crear_un_cupo_no_se_valida_contra_lo_entregado(flask_app, client, api_auth):
+    """Verifica que la regla de lo entregado aplica solo al modificar, no al crear."""
+    sector = crear_sector(flask_app, "Sector A")
+    registrar_entregas(flask_app, sector, "Almuerzo", regulares=5)
+    resp = client.post("/api/quotas", json=_cuerpo(sector, "Almuerzo", 1), headers=api_auth(ALIMENTACION))
+    assert resp.status_code == 201
