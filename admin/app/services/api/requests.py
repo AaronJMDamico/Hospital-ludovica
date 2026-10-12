@@ -14,6 +14,7 @@ from app.database.models import (
     RequestState,
     Sector,
     Staff,
+    StaffType,
 )
 from app.extensions import db
 from app.services.audit import registrar_operacion
@@ -286,6 +287,33 @@ def resumen_pedidos(sector_id, filtros):
             for nombre, cantidad in sorted(por_comida)
         ],
     }
+
+
+def personal_disponible(sector_id):
+    """Lista personal activo fijo del sector más residentes activos."""
+    stmt = (
+        db.select(Staff)
+        .join(StaffType, Staff.tipo_personal_id == StaffType.id)
+        .where(
+            Staff.activo.is_(True),
+            db.or_(
+                db.and_(
+                    StaffType.requiere_sector.is_(True),
+                    Staff.sector_id == sector_id,
+                ),
+                db.and_(
+                    StaffType.nombre == "Residente",
+                    Staff.sector_id.is_(None),
+                ),
+            ),
+        )
+        .options(
+            selectinload(Staff.tipo_personal),
+            selectinload(Staff.tipo_menu),
+        )
+        .order_by(Staff.apellido, Staff.nombre, Staff.id)
+    )
+    return db.session.scalars(stmt).all()
 
 
 def obtener_pedido(sector_id, pedido_id):

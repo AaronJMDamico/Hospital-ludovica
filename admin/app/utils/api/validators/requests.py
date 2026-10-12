@@ -147,7 +147,7 @@ def validar_filtros_pedidos(args):
     errores = {}
     for campo in ("fecha_inicio", "fecha_fin"):
         valor = args.get(campo)
-        if valor is not None:
+        if valor is not None and valor.strip():
             fecha = _fecha_iso(valor)
             if fecha is None:
                 errores[campo] = (
@@ -160,8 +160,9 @@ def validar_filtros_pedidos(args):
     if inicio is not None and fin is not None and fin < inicio:
         errores["fecha_fin"] = "No puede ser anterior a fecha_inicio."
 
-    if args.get("tipo_comida") is not None:
-        comida = _canonizar_opcion(args.get("tipo_comida"), COMIDAS)
+    tipo_comida = args.get("tipo_comida")
+    if tipo_comida is not None and tipo_comida.strip():
+        comida = _canonizar_opcion(tipo_comida, COMIDAS)
         if comida is None:
             errores["tipo_comida"] = (
                 "La comida debe ser Desayuno, Almuerzo, Merienda o Cena."
@@ -169,8 +170,9 @@ def validar_filtros_pedidos(args):
         else:
             filtros["tipo_comida"] = comida
 
-    if args.get("estado") is not None:
-        estado = _canonizar_opcion(args.get("estado"), ESTADOS)
+    estado_parametro = args.get("estado")
+    if estado_parametro is not None and estado_parametro.strip():
+        estado = _canonizar_opcion(estado_parametro, ESTADOS)
         if estado is None:
             errores["estado"] = (
                 "El estado debe ser Confirmado, Autorizado o Rechazado."

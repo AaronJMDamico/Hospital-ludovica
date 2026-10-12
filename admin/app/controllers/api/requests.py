@@ -1,9 +1,7 @@
 """Consulta y gestión de pedidos nominados por el Jefe de Servicio."""
 from flask import g, jsonify, request
-from sqlalchemy.orm import selectinload
 
 from app.controllers.api import api_bp
-from app.database.models import Staff, StaffType
 from app.extensions import db
 from app.services.api import requests as servicio
 from app.services.api.requests import ErrorPedido
@@ -250,29 +248,7 @@ def personal_disponible():
     sector_id, error = _sector_jefe()
     if error is not None:
         return error
-    stmt = (
-        db.select(Staff)
-        .join(StaffType, Staff.tipo_personal_id == StaffType.id)
-        .where(
-            Staff.activo.is_(True),
-            db.or_(
-                db.and_(
-                    StaffType.requiere_sector.is_(True),
-                    Staff.sector_id == sector_id,
-                ),
-                db.and_(
-                    StaffType.nombre == "Residente",
-                    Staff.sector_id.is_(None),
-                ),
-            ),
-        )
-        .options(
-            selectinload(Staff.tipo_personal),
-            selectinload(Staff.tipo_menu),
-        )
-        .order_by(Staff.apellido, Staff.nombre, Staff.id)
-    )
-    personas = db.session.scalars(stmt).all()
+    personas = servicio.personal_disponible(sector_id)
     items = [
         {
             "id": persona.id,

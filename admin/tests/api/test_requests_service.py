@@ -93,6 +93,20 @@ def test_validar_filtros_pedidos_y_rango_invalido():
     assert filtros["estado"] == "Confirmado"
     assert "fecha_fin" in errores
 
+    filtros, errores = validar_filtros_pedidos(
+        {
+            "fecha_inicio": "2026-10-13",
+            "fecha_fin": "",
+            "tipo_comida": "",
+            "estado": "",
+        }
+    )
+    assert errores == {}
+    assert filtros["fecha_inicio"] == date(2026, 10, 13)
+    assert filtros["fecha_fin"] is None
+    assert filtros["tipo_comida"] is None
+    assert filtros["estado"] is None
+
     datos, errores = validar_creacion_pedidos(
         {
             "fecha_inicio": "2026-10-01",

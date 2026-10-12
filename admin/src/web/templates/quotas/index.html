@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+
+{% block title %}Cupos | Gestión Hospitalaria{% endblock %}
+
+{% block content %}
+<section aria-labelledby="quotas-title">
+	<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+		<div>
+			<h1 id="quotas-title" class="text-2xl font-bold tracking-tight text-gray-900">Cupos por sector</h1>
+			<p class="mt-1 text-gray-600">Administra la cantidad máxima regular permitida por comida para cada sector.</p>
+		</div>
+		<a class="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800" href="{{ url_for('quotas.nuevo') }}">Configurar cupo</a>
+	</div>
+
+	{% if pagina.items %}
+	<div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+		<table class="w-full text-left text-sm text-gray-700">
+			<thead class="bg-gray-50 text-xs uppercase text-gray-700">
+				<tr>
+					<th class="px-5 py-3" scope="col">Sector</th>
+					<th class="px-5 py-3" scope="col">Comida</th>
+					<th class="px-5 py-3" scope="col">Cupo máximo</th>
+					<th class="px-5 py-3" scope="col">Estado del sector</th>
+					<th class="px-5 py-3" scope="col">Acciones</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-gray-100">
+				{% for cupo in pagina.items %}
+				<tr>
+					<td class="px-5 py-4 font-medium text-gray-900">{{ cupo.sector.nombre }}</td>
+					<td class="px-5 py-4">{{ cupo.tipo_comida.nombre }}</td>
+					<td class="px-5 py-4">{{ cupo.cantidad }}</td>
+					<td class="px-5 py-4">{{ "Activo" if cupo.sector.activo else "Inactivo" }}</td>
+					<td class="px-5 py-4">
+						{% if cupo.sector.activo %}
+						<a class="font-medium text-blue-700 hover:underline" href="{{ url_for('quotas.editar', cupo_id=cupo.id) }}">Editar</a>
+						{% else %}
+						<span class="text-gray-500" title="No se pueden modificar cupos de sectores inactivos">No editable</span>
+						{% endif %}
+					</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+		{% include "components/paginations.html" %}
+	</div>
+	{% else %}
+	<div class="rounded-lg border border-dashed border-gray-300 bg-white px-6 py-12 text-center">
+		<h2 class="text-base font-semibold text-gray-900">Todavía no hay cupos configurados</h2>
+		<p class="mt-1 text-sm text-gray-600">Configura cupos para clasificar las solicitudes como regulares o excepciones.</p>
+	</div>
+	{% endif %}
+</section>
+{% endblock %}
