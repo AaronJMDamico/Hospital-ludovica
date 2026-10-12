@@ -6,10 +6,11 @@ from flask import Flask, Blueprint, abort, flash, request, redirect, render_temp
 
 from app.extensions import db, migrate, csrf, session as server_session
 
-from app.controllers.api import api_bp  # Blueprint de la API
-from app.controllers.auth.login import login_bp  # Blueprint de login
-from app.controllers.user import user_bp  # Blueprint de usuarios
-from app.controllers.staff import staff_bp  # Blueprint de personal
+from app.controllers.deliveries_page import bp as deliveries_page_bp
+from app.controllers.api import api_bp # Blueprint de la API
+from app.controllers.auth.login import login_bp # Blueprint de login
+from app.controllers.user import user_bp # Blueprint de usuarios
+from app.controllers.staff import staff_bp # Blueprint de personal
 from app.controllers.staff_types import staff_types_bp
 from app.controllers.menu_types import menu_types_bp
 
@@ -31,8 +32,7 @@ from app.utils.decorators import permission_required
 
 from app.forms.settings import SettingsForm
 from src.web.handler import errores
-# Función para registrar manejadores de errores
-from src.web.handler.errores import register_error_handlers
+from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
 
 
 # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
@@ -240,6 +240,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
     csrf.exempt(api_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(staff_bp)
+    app.register_blueprint(deliveries_page_bp)
 
     # Registrar manejadores de errores
     register_error_handlers(app)

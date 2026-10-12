@@ -9,10 +9,17 @@ from app.services.api.deliveries import (
     buscar_entregas,
     registrar_entrega,
 )
+
+"""Endpoints de resumen de entregas de la API."""
+
+from app.services.summaries import (
+    ResumenError,
+    ResumenPermisoError,
+    obtener_resumen_entregas_diarias,
+)
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 from app.utils.api.validators.deliveries import validar_entrega, validar_filtros_entregas
-
 
 def _serializar_persona(persona):
     """Serializa a una persona (personal)."""
@@ -61,6 +68,7 @@ def crear_entrega():
         return api_error(error.codigo, error.mensaje, detalles=error.detalles)
     return jsonify(_serializar_entrega(entrega)), 201
 
+
 @api_bp.get("/deliveries")
 @token_required
 @api_permission_required("entrega_index")
@@ -87,3 +95,20 @@ def detalle_entrega(delivery_id):
     if entrega is None:
         return api_error(404, "El recurso no existe")
     return jsonify(_serializar_entrega(entrega)), 200
+
+
+@api_bp.get("/summary")
+@token_required
+@api_permission_required("resumen_index")
+def daily_deliveries_summary():
+    """Devuelve autorizaciones y entregas agrupadas por comida y menú."""
+    try:
+        resumen = obtener_resumen_entregas_diarias(
+            g.current_user,
+            request.args,
+        )
+        return resumen, 200
+    except ResumenPermisoError as error:
+        return api_error(403, str(error))
+    except ResumenError as error:
+        return api_error(400, str(error))
