@@ -6,8 +6,8 @@ from app.database.models import Sector
 from app.database.models.catalogues import MenuType, StaffType
 from app.database.models.configuration import Configuration
 from app.extensions import db
-from app.utils.api_decorators import api_permission_required, token_required
-from app.utils.api_errors import api_error
+from app.utils.api.decorators import api_permission_required, token_required
+from app.utils.api.errors import api_error
 
 ESTADOS_SECTORES = ("activo", "todos")
 

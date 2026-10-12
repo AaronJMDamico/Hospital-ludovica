@@ -18,7 +18,7 @@ from app.database.models import (
 from app.extensions import db
 from app.services.audit import registrar_operacion
 from app.services.user_admin import ReglaError
-from app.utils.authorization_validators import validar_decisiones, validar_motivo
+from app.utils.api.validators.authorization_validators import validar_decisiones, validar_motivo
 
 ESTADO_CONFIRMADO = "Confirmado"
 ESTADO_AUTORIZADO = "Autorizado"

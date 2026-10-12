@@ -16,7 +16,7 @@ from app.database.models import (
     User,
 )
 from app.extensions import db
-from app.services.quotas import fecha_actual
+from app.services.api.quotas import fecha_actual
 from tests.constantes import ADMIN_EMAIL
 
 

@@ -6,10 +6,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.controllers.api import api_bp
 from app.database.models.user import User
-from app.services.api_token import emitir_token, revocar_token
-from app.utils.api_decorators import MENSAJE_ROL, ROLES_API, token_required
-from app.utils.api_errors import api_error
-from app.utils.api_validators import validar_login
+from app.services.api.api_token import emitir_token, revocar_token
+from app.utils.api.decorators import MENSAJE_ROL, ROLES_API, token_required
+from app.utils.api.errors import api_error
+from app.utils.api.validators.auth import validar_login
 
 _MENSAJE_CREDENCIALES = "Correo electrónico o contraseña incorrectos"
 _MENSAJE_BLOQUEADO = "Tu cuenta está desactivada. Contactá al administrador."

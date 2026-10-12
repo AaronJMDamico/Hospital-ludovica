@@ -4,7 +4,7 @@ from flask import g, jsonify, request
 from app.controllers.api import api_bp
 from app.database.models import Quota
 from app.extensions import db
-from app.services.quotas import (
+from app.services.api.quotas import (
     CupoDuplicadoError,
     CuposError,
     consulta_cupos,
@@ -13,15 +13,15 @@ from app.services.quotas import (
     obtener_cupo_por_id,
     resolver_tipo_comida,
 )
-from app.utils.api_decorators import (
+from app.utils.api.decorators import (
     MENSAJE_PERMISO,
     api_permission_required,
     sector_del_jefe,
     token_required,
 )
-from app.utils.api_errors import api_error
+from app.utils.api.errors import api_error
 from app.utils.paginations import paginate
-from app.utils.quota_validators import validar_cupo, validar_filtros_cupos
+from app.utils.api.validators.quota_validators import validar_cupo, validar_filtros_cupos
 
 
 def _iso_z(fecha):

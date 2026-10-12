@@ -3,11 +3,11 @@ from flask import g, jsonify, request
 
 from app.controllers.api import api_bp
 from app.database.models.configuration import Configuration
-from app.services import authorizations as servicio
-from app.services.authorizations import AutorizacionError
-from app.utils.api_decorators import api_permission_required, token_required
-from app.utils.api_errors import api_error
-from app.utils.authorization_validators import (
+from app.services.api import authorizations as servicio
+from app.services.api.authorizations import AutorizacionError
+from app.utils.api.decorators import api_permission_required, token_required
+from app.utils.api.errors import api_error
+from app.utils.api.validators.authorization_validators import (
     POR_PAGINA_MAXIMO,
     validar_filtros,
 )

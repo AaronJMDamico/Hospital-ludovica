@@ -4,7 +4,7 @@ from app.controllers.user import user_bp
 from app.extensions import db
 from app.database.models.user import User
 from app.forms.user.update import UserUpdateForm
-from app.services.helpers import load_choices
+from app.forms.user.choices import load_choices
 from app.services import user_admin
 from app.services.user_admin import ReglaError
 from app.utils.decorators import permission_required
