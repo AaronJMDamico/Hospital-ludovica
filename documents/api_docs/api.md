@@ -155,6 +155,12 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | POST | `/api/quotas` | Servicio de Alimentación | Crea un cupo. |
 | GET | `/api/quotas/{id}` | Los tres roles | Devuelve un cupo (el Jefe de Servicio, solo de su sector). |
 | PUT | `/api/quotas/{id}` | Servicio de Alimentación | Modifica un cupo. |
+| GET | `/api/personnel` | Jefe de Servicio | Lista personal activo fijo del sector y residentes activos. |
+| GET | `/api/requests` | Jefe de Servicio | Lista pedidos del sector, con filtros, paginación y resumen. |
+| POST | `/api/requests` | Jefe de Servicio | Crea pedidos diarios nominados para un rango de fechas. |
+| GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
+| PUT | `/api/requests/{id}` | Jefe de Servicio | Reemplaza las nominaciones de un pedido confirmado. |
+| DELETE | `/api/requests/{id}` | Jefe de Servicio | Elimina un pedido confirmado. |
 | GET | `/api/authorized-meals` | Servicio de Alimentación y Sector Comedor | Lista las comidas autorizadas y si ya fueron entregadas. |
 | GET | `/api/authorized-meals/{person_id}` | Servicio de Alimentación y Sector Comedor | Devuelve las comidas autorizadas de una persona en una fecha. |
 | POST | `/api/deliveries` | Sector Comedor | Registra la entrega de una comida a una o varias personas. |
@@ -162,6 +168,137 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/deliveries/{id}` | Servicio de Alimentación y Sector Comedor | Devuelve el detalle de una entrega. |
 
 "Usuario autenticado" es cualquier usuario con token válido y rol con acceso a la API. Con un rol sin permiso para el endpoint, la respuesta es 403.
+
+### GET /api/personnel
+
+Devuelve el personal activo que el Jefe puede nominar: personal fijo de su sector y todo el personal de tipo Residente que no tiene sector. El menú informado es el menú predeterminado de la ficha de cada persona. No acepta un sector como parámetro.
+
+**Respuesta 200**
+
+```json
+{
+  "items": [
+    {
+      "id": 7,
+      "dni": "30111222",
+      "nombre": "Ana",
+      "apellido": "Pérez",
+      "tipo_personal": "Personal Fijo",
+      "tipo_menu": {"id": 1, "nombre": "General"},
+      "sector_id": 3
+    }
+  ],
+  "total": 1
+}
+```
+
+**Errores**: 401 si el token no es válido; 403 si el rol no es Jefe de Servicio, falta el permiso o el Jefe no tiene sector asignado.
+
+### GET /api/requests
+
+Lista únicamente los pedidos del sector asociado al usuario autenticado. El sector no se toma de parámetros del cliente. Los resultados se ordenan por fecha descendente y se paginan con un máximo de 25 pedidos por página.
+
+**Parámetros de query**
+
+| Parámetro | Valores | Descripción |
+|---|---|---|
+| `fecha_inicio` | `AAAA-MM-DD` | Incluye pedidos desde esta fecha. |
+| `fecha_fin` | `AAAA-MM-DD` | Incluye pedidos hasta esta fecha. |
+| `tipo_comida` | `Desayuno`, `Almuerzo`, `Merienda`, `Cena` | Incluye pedidos que tengan esa comida. |
+| `estado` | `Confirmado`, `Autorizado`, `Rechazado` | Filtra por estado. |
+| `page` | Entero | Página solicitada. |
+
+El resumen refleja todos los resultados que coinciden con los filtros, no solo los de la página actual. `por_estado` cuenta pedidos y `por_tipo_comida` cuenta nominaciones.
+
+**Respuesta 200**
+
+```json
+{
+  "items": [
+    {
+      "id": 12,
+      "sector": {"id": 3, "nombre": "Quirofano"},
+      "fecha_pedido": "2026-10-12",
+      "estado": "Confirmado",
+      "fecha_creacion": "2026-10-01T12:00:00Z",
+      "fecha_modificacion": null,
+      "totales": {
+        "solicitadas": 1,
+        "autorizadas": null,
+        "por_tipo_comida": [
+          {
+            "tipo_comida": "Almuerzo",
+            "solicitadas": 1,
+            "regulares": 1,
+            "excepciones": 0,
+            "autorizadas": 0,
+            "no_autorizadas": 0
+          }
+        ]
+      }
+    }
+  ],
+  "total": 1,
+  "resumen": {
+    "pedidos": 1,
+    "por_estado": [{"estado": "Confirmado", "pedidos": 1}],
+    "por_tipo_comida": [{"tipo_comida": "Almuerzo", "solicitadas": 1}]
+  },
+  "pagina": 1,
+  "paginas": 1,
+  "por_pagina": 25
+}
+```
+
+**Errores**: 400 si una fecha, comida o estado no es válida; 401 o 403 por autenticación o permisos.
+
+### POST /api/requests
+
+Crea un pedido diario por cada fecha del rango inclusivo. Se aplica la misma lista de personas y comidas a cada día. El rango puede abarcar hasta 31 días. El servidor obtiene el sector de la cuenta autenticada y completa el menú desde la ficha de cada persona; no se debe enviar `sector_id`, `tipo_menu_id` ni `condicion`.
+
+**Body**
+
+```json
+{
+  "fecha_inicio": "2026-10-12",
+  "fecha_fin": "2026-10-12",
+  "items": [
+    {"persona_id": 7, "tipo_comida": "Almuerzo"}
+  ]
+}
+```
+
+El Jefe puede incluir personal fijo activo de su sector y residentes activos sin sector. El servidor calcula `Regular` hasta cubrir el cupo del sector para esa fecha y comida; los pedidos que exceden el cupo quedan como `Excepcion`. Si no hay cupo configurado, las nominaciones quedan como `Excepcion`. Cada pedido se crea en estado `Confirmado`.
+
+**Respuesta 201**: `{ "items": [<pedido con items nominados>], "total": 1 }`. Para cada ítem se devuelven la persona, comida, menú asignado, condición y `autorizada` / `cantidad_autorizada` (ambas `null` mientras el pedido esté Confirmado).
+
+**Errores**: 400 si faltan campos, el rango o los ítems son inválidos, el sector está inactivo, o una persona no existe, está inactiva o no pertenece al sector permitido; 401 o 403 por autenticación o permisos; 409 si ya existe un pedido para una fecha del rango o una combinación nominada entra en conflicto.
+
+### GET /api/requests/{id}
+
+Devuelve el pedido y su detalle nominado solo si pertenece al sector del Jefe autenticado. Cada ítem incluye persona, tipo de comida, menú, condición y autorización. Si el pedido sigue Confirmado, los campos de autorización son `null`; si fue procesado, `autorizada` indica si se autorizó esa nominación y `cantidad_autorizada` vale `1` o `0`.
+
+**Errores**: 401 o 403 por autenticación o permisos; 404 si el pedido no existe o pertenece a otro sector.
+
+### PUT /api/requests/{id}
+
+Reemplaza la lista completa de ítems de un pedido. El body tiene la misma forma `{"items": [...]}` que el POST, pero no incluye fechas. Menú y condición se vuelven a calcular con la ficha de personal y los cupos vigentes.
+
+**Respuesta 200**: el pedido actualizado con sus ítems.
+
+**Errores**: 400 si el body o el personal no es válido; 401 o 403 por autenticación o permisos; 404 si no existe en el sector; 409 si el pedido ya está Autorizado o Rechazado, o hay un conflicto con otra nominación.
+
+### DELETE /api/requests/{id}
+
+Elimina el pedido y sus detalles únicamente mientras su estado sea Confirmado.
+
+**Respuesta 200**
+
+```json
+{"id": 12, "eliminado": true}
+```
+
+**Errores**: 401 o 403 por autenticación o permisos; 404 si no existe en el sector; 409 si ya está Autorizado o Rechazado.
 
 ### GET /api/health
 
