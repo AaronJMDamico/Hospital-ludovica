@@ -3,7 +3,7 @@ from functools import wraps
 
 from flask import abort, current_app, g, request
 
-from app.services.api_token import extraer_token_bearer, obtener_token_valido
+from app.services.api.api_token import extraer_token_bearer, obtener_token_valido
 from app.services.user_admin import ROL_JEFE
 from app.utils.api.errors import api_error
 

@@ -9,7 +9,7 @@ from flask import abort, g, jsonify
 from app.database.models import User
 from app.database.models.access_token import AccessToken
 from app.extensions import db
-from app.services.api_token import (
+from app.services.api.api_token import (
     emitir_token,
     extraer_token_bearer,
     hash_token,
