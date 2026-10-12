@@ -8,6 +8,12 @@
         <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-blue-700">Administración</p>
         <h1 id="sectors-title" class="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">Sectores y servicios</h1>
         <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-600">Consulta los sectores del hospital, sus responsables y su estado.</p>
+        {% if has_permission("sector_new") %}
+        <a class="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('sectors.nuevo') }}">
+            <span aria-hidden="true">+</span>
+            Crear sector
+        </a>
+        {% endif %}
     </header>
 
     <section aria-labelledby="filters-title" class="mb-6 rounded-lg border border-gray-200 bg-white shadow-sm">
@@ -71,65 +77,75 @@
     </div>
 
     {% if sectores %}
-    <div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm text-gray-700">
-                <caption class="sr-only">Sectores del hospital y sus responsables, estado y fechas de registro.</caption>
-                <thead class="bg-gray-100 text-xs uppercase tracking-wide text-gray-700">
-                    <tr>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3 sm:px-6">Nombre</th>
-                        <th scope="col" class="min-w-48 px-4 py-3 sm:px-6">Descripción</th>
-                        <th scope="col" class="min-w-48 px-4 py-3 sm:px-6">Jefes de Servicio</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3 sm:px-6">Estado</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3 sm:px-6">Creación</th>
-                        <th scope="col" class="whitespace-nowrap px-4 py-3 sm:px-6">Última modificación</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200">
-                    {% for sector in sectores %}
-                    <tr class="bg-white hover:bg-gray-50">
-                        <th scope="row" class="whitespace-nowrap px-4 py-4 font-semibold text-gray-900 sm:px-6">{{ sector.nombre }}</th>
-                        <td class="max-w-sm px-4 py-4 sm:px-6">{{ sector.descripcion or "Sin descripción" }}</td>
-                        <td class="px-4 py-4 sm:px-6">
-                            {% set jefes_sector = sector.usuarios | selectattr("rol.nombre", "equalto", "Jefe de Servicio") | list %}
-                            {% if jefes_sector %}
-                            <ul class="space-y-1">
-                                {% for jefe in jefes_sector %}
-                                <li>{{ jefe.nombre }} {{ jefe.apellido }}</li>
-                                {% endfor %}
-                            </ul>
-                            {% else %}
-                            <span class="text-gray-600">Sin jefe asignado</span>
-                            {% endif %}
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-4 sm:px-6">
-                            {% if sector.activo %}
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-900">
-                                <span class="size-1.5 rounded-full bg-green-700" aria-hidden="true"></span>
-                                Activo
-                            </span>
-                            {% else %}
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-200 px-2.5 py-1 text-xs font-medium text-gray-900">
-                                <span class="size-1.5 rounded-full bg-gray-600" aria-hidden="true"></span>
-                                Inactivo
-                            </span>
-                            {% endif %}
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-4 sm:px-6">
-                            {% if sector.fecha_creacion %}
-                            <time datetime="{{ sector.fecha_creacion.isoformat() }}">{{ sector.fecha_creacion.strftime("%d/%m/%Y %H:%M") }}</time>
-                            {% else %}-{% endif %}
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-4 sm:px-6">
-                            {% if sector.fecha_modificacion %}
-                            <time datetime="{{ sector.fecha_modificacion.isoformat() }}">{{ sector.fecha_modificacion.strftime("%d/%m/%Y %H:%M") }}</time>
-                            {% else %}<span class="text-gray-600">Sin modificaciones</span>{% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Sectores del hospital">
+        {% for sector in sectores %}
+        <article class="min-w-0 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+            <div class="flex min-w-0 flex-col gap-3 border-b border-gray-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex min-w-0 flex-wrap items-center gap-3">
+                    <h3 class="min-w-0 break-words text-lg font-semibold text-gray-900">{{ sector.nombre }}</h3>
+                    {% if sector.activo %}
+                    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-900">
+                        <span class="size-1.5 rounded-full bg-green-700" aria-hidden="true"></span>
+                        Activo
+                    </span>
+                    {% else %}
+                    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gray-200 px-2.5 py-1 text-xs font-medium text-gray-900">
+                        <span class="size-1.5 rounded-full bg-gray-600" aria-hidden="true"></span>
+                        Inactivo
+                    </span>
+                    {% endif %}
+                </div>
+                {% if has_permission("sector_show") or has_permission("sector_update") %}
+                <div class="flex shrink-0 flex-wrap gap-2">
+                    {% if has_permission("sector_show") %}
+                    <a class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('sectors.mostrar', sector_id=sector.id) }}" aria-label="Ver sector {{ sector.nombre }}">Ver</a>
+                    {% endif %}
+                    {% if has_permission("sector_update") %}
+                    <a class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('sectors.editar', sector_id=sector.id) }}" aria-label="Editar sector {{ sector.nombre }}">Editar</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
+            <dl class="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 pt-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="min-w-0 sm:col-span-2">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Descripción</dt>
+                    <dd class="mt-1 break-words text-sm leading-5 text-gray-900">{{ sector.descripcion or "Sin descripción" }}</dd>
+                </div>
+                <div class="min-w-0 sm:col-span-2">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Jefes de Servicio</dt>
+                    <dd class="mt-1 break-words text-sm leading-5 text-gray-900">
+                        {% set jefes_sector = sector.usuarios | selectattr("rol.nombre", "equalto", "Jefe de Servicio") | list %}
+                        {% if jefes_sector %}
+                        <ul class="space-y-1">
+                            {% for jefe in jefes_sector %}
+                            <li>{{ jefe.nombre }} {{ jefe.apellido }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}
+                        <span class="text-gray-600">Sin jefe asignado</span>
+                        {% endif %}
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Creación</dt>
+                    <dd class="mt-1 break-words text-sm leading-5 text-gray-900">
+                        {% if sector.fecha_creacion %}
+                        <time datetime="{{ sector.fecha_creacion.isoformat() }}">{{ sector.fecha_creacion.strftime("%d/%m/%Y %H:%M") }}</time>
+                        {% else %}-{% endif %}
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Última modificación</dt>
+                    <dd class="mt-1 break-words text-sm leading-5 text-gray-900">
+                        {% if sector.fecha_modificacion %}
+                        <time datetime="{{ sector.fecha_modificacion.isoformat() }}">{{ sector.fecha_modificacion.strftime("%d/%m/%Y %H:%M") }}</time>
+                        {% else %}<span class="text-gray-600">Sin modificaciones</span>{% endif %}
+                    </dd>
+                </div>
+            </dl>
+        </article>
+        {% endfor %}
     </div>
     {% else %}
     <div class="rounded-lg border border-gray-200 bg-white px-6 py-10 text-center shadow-sm" role="status">

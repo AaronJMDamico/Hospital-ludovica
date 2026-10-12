@@ -45,7 +45,7 @@ def validar_datos(nombre, descripcion=None, activo=True, sector_id=None):
     }
 
 
-def validar_jefes(jefe_ids, sector_id=None):
+def validar_jefes(jefe_ids, sector_id=None, sector_activo=None):
     """Comprueba que los usuarios indicados sean jefes y puedan asignarse."""
     if jefe_ids is None:
         jefe_ids = []
@@ -82,16 +82,54 @@ def validar_jefes(jefe_ids, sector_id=None):
             raise SectorError(
                 f"El usuario {usuario.id} ya está asociado a otro sector."
             )
-        if (
-            sector is not None
-            and not sector.activo
-            and usuario.sector_id != sector.id
-        ):
-            nuevos_en_sector_inactivo = True
+        if sector is not None:
+            estado_sector = (
+                sector.activo if sector_activo is None else sector_activo
+            )
+            if not estado_sector and usuario.sector_id != sector.id:
+                nuevos_en_sector_inactivo = True
 
     if nuevos_en_sector_inactivo:
         raise SectorError("No se pueden asignar jefes a un sector inactivo.")
     return usuarios
+
+
+def crear_sector(nombre, descripcion, activo, jefe_ids):
+    """Crea el sector y asocia los jefes validados en una transacción."""
+    datos = validar_datos(nombre, descripcion, activo)
+    jefes = validar_jefes(jefe_ids)
+    if not activo and jefes:
+        raise SectorError("No se pueden asignar jefes a un sector inactivo.")
+    sector = Sector(**datos)
+    db.session.add(sector)
+    db.session.flush()
+    for jefe in jefes:
+        jefe.sector_id = sector.id
+    db.session.commit()
+    return sector
+
+
+def actualizar_sector(sector, nombre, descripcion, activo, jefe_ids):
+    """Actualiza datos y asignaciones de un sector."""
+    datos = validar_datos(nombre, descripcion, activo, sector.id)
+    jefes = validar_jefes(jefe_ids, sector.id, sector_activo=activo)
+
+    asignados = [
+        usuario
+        for usuario in sector.usuarios
+        if usuario.rol.nombre == ROL_JEFE
+    ]
+    nuevos_ids = {jefe.id for jefe in jefes}
+    for usuario in asignados:
+        if usuario.id not in nuevos_ids:
+            usuario.sector_id = None
+    for jefe in jefes:
+        jefe.sector_id = sector.id
+
+    for campo, valor in datos.items():
+        setattr(sector, campo, valor)
+    db.session.commit()
+    return sector
 
 
 def obtener_sector_activo(sector_id):
@@ -115,3 +153,10 @@ def validar_eliminable(sector):
         raise SectorError(
             "El sector tiene registros asociados; debe desactivarse en lugar de eliminarse."
         )
+
+
+def eliminar_sector(sector):
+    """Elimina un sector solamente si no tiene registros asociados."""
+    validar_eliminable(sector)
+    db.session.delete(sector)
+    db.session.commit()
