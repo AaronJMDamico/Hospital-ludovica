@@ -52,6 +52,16 @@ def test_cookie_segura_y_expiracion(flask_app, login):
     assert flask_app.config["PERMANENT_SESSION_LIFETIME"] == timedelta(minutes=30)
 
 
+def test_cookie_incluye_secure_cuando_la_configuracion_lo_exige(flask_app, login):
+    flask_app.config["SESSION_COOKIE_SECURE"] = True
+    flask_app.config["WTF_CSRF_ENABLED"] = False
+
+    resp = login(ADMIN_EMAIL, ADMIN_PASSWORD)
+
+    cookies = " ".join(resp.headers.getlist("Set-Cookie"))
+    assert "Secure" in cookies
+
+
 def test_no_cachear(client, login):
     login(ADMIN_EMAIL, ADMIN_PASSWORD)
     assert client.get("/").headers["Cache-Control"] == "no-store"

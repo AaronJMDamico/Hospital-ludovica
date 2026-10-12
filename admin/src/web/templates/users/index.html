@@ -3,12 +3,233 @@
 {% block title %}Usuarios | Gestión Hospitalaria{% endblock %}
 
 {% block content %}
+
+{# Link de ordenamiento: alterna asc/desc y conserva los filtros #}
+{% macro sort_link(col, label) %}
+    {% set next_dir = 'desc' if (sort == col and direction == 'asc') else 'asc' %}
+    <a href="{{ url_for('users.index', **dict(query_args, sort=col, direction=next_dir)) }}"
+       class="inline-flex items-center gap-1 hover:text-gray-900">
+        {{ label }}
+        {% if sort == col %}<span aria-hidden="true">{{ '▲' if direction == 'asc' else '▼' }}</span>{% endif %}
+    </a>
+{% endmacro %}
+
 <div class="mb-6">
-    <h1 class="text-2xl font-bold tracking-tight text-gray-900">Gestión de usuarios</h1>
-    <p class="mt-1 text-gray-600">Administra las cuentas y los roles del sistema.</p>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-gray-900">Gestión de usuarios</h1>
+            <p class="mt-1 text-gray-600">Administra las cuentas y los roles del sistema.</p>
+        </div>
+        {% if has_permission('usuario_new') %}
+        <a href="{{ url_for('users.create') }}"
+           class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300">
+            Crear nuevo usuario
+        </a>
+        {% endif %}
+    </div>
 </div>
 
-<div class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600 shadow-sm">
-    <p>El contenido de usuarios se incorporará en este módulo.</p>
+{# ---------- Filtros ---------- #}
+<form method="get" action="{{ url_for('users.index') }}"
+      class="mb-6 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div>
+            <label for="email" class="mb-2 block text-sm font-medium text-gray-900">Email</label>
+            <input type="text" id="email" name="email" value="{{ filters.get('email', '') }}" maxlength="120"
+                   class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-600 focus:ring-primary-600">
+        </div>
+        <div>
+            <label for="nombre" class="mb-2 block text-sm font-medium text-gray-900">Nombre o apellido</label>
+            <input type="text" id="nombre" name="nombre" value="{{ filters.get('nombre', '') }}" maxlength="80"
+                   class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-600 focus:ring-primary-600">
+        </div>
+        <div>
+            <label for="dni" class="mb-2 block text-sm font-medium text-gray-900">DNI</label>
+            <input type="text" id="dni" name="dni" value="{{ filters.get('dni', '') }}"
+                   inputmode="numeric" pattern="[0-9]*" maxlength="10"
+                   class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-600 focus:ring-primary-600">
+        </div>
+        <div>
+            <label for="activo" class="mb-2 block text-sm font-medium text-gray-900">Estado</label>
+            <select id="activo" name="activo"
+                    class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-600 focus:ring-primary-600">
+                <option value="">Todos</option>
+                <option value="1" {{ 'selected' if filters.get('activo') == '1' }}>Activos</option>
+                <option value="0" {{ 'selected' if filters.get('activo') == '0' }}>Bloqueados</option>
+            </select>
+        </div>
+        <div>
+            <label for="rol_id" class="mb-2 block text-sm font-medium text-gray-900">Rol</label>
+            <select id="rol_id" name="rol_id"
+                    class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-600 focus:ring-primary-600">
+                <option value="">Todos</option>
+                {% for r in roles %}
+                <option value="{{ r.id }}" {{ 'selected' if filters.get('rol_id') == r.id|string }}>{{ r.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="sector_id" class="mb-2 block text-sm font-medium text-gray-900">Sector</label>
+            <select id="sector_id" name="sector_id"
+                    class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-primary-600 focus:ring-primary-600">
+                <option value="">Todos</option>
+                {% for s in sectors %}
+                <option value="{{ s.id }}" {{ 'selected' if filters.get('sector_id') == s.id|string }}>{{ s.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <a href="{{ url_for('users.index') }}"
+           class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-center text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200">
+            Limpiar
+        </a>
+        <button type="submit"
+                class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-center text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300">
+            Filtrar
+        </button>
+    </div>
+</form>
+
+{# ---------- Listado ---------- #}
+<div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+    <table class="w-full text-left text-sm text-gray-600">
+        <thead class="bg-gray-50 text-xs uppercase text-gray-700">
+            <tr>
+                <th scope="col" class="px-4 py-3">{{ sort_link('apellido', 'Apellido y nombre') }}</th>
+                <th scope="col" class="px-4 py-3">{{ sort_link('email', 'Email') }}</th>
+                <th scope="col" class="hidden px-4 py-3 md:table-cell">{{ sort_link('dni', 'DNI') }}</th>
+                <th scope="col" class="px-4 py-3">Rol</th>
+                <th scope="col" class="hidden px-4 py-3 lg:table-cell">Sector</th>
+                <th scope="col" class="px-4 py-3">{{ sort_link('fecha_creacion', 'Fecha') }}</th>
+                <th scope="col" class="px-4 py-3">{{ sort_link('activo', 'Estado') }}</th>
+                {% if has_permission('usuario_bloquear') %}
+                <th scope="col" class="px-4 py-3 text-center">Bloqueo</th>
+                {% endif %}
+                {% if has_permission('usuario_show') %}
+                <th scope="col" class="px-4 py-3 text-center">Ver</th>
+                {% endif %}
+                {% if has_permission('usuario_update') %}
+                <th scope="col" class="px-4 py-3 text-center">Editar</th>
+                {% endif %}
+                {% if has_permission('usuario_destroy') %}
+                <th scope="col" class="px-4 py-3 text-center">Eliminar</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr class="border-t border-gray-200 odd:bg-white even:bg-gray-100 hover:bg-blue-50">
+                <th scope="row" class="whitespace-nowrap px-4 py-3 font-medium text-gray-900">
+                    {{ u.apellido }}, {{ u.nombre }}
+                </th>
+                <td class="px-4 py-3 break-all">{{ u.email }}</td>
+                <td class="hidden px-4 py-3 md:table-cell">{{ u.dni }}</td>
+                <td class="px-4 py-3">{{ u.rol.nombre }}</td>
+                <td class="hidden px-4 py-3 lg:table-cell">{{ u.sector.nombre if u.sector else '—' }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ u.fecha_creacion.strftime("%d/%m/%Y") }}</td>
+                <td class="px-4 py-3">
+                    {% if u.activo %}
+                    <span class="rounded bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">Activo</span>
+                    {% else %}
+                    <span class="rounded bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">Bloqueado</span>
+                    {% endif %}
+                </td>
+                {% if has_permission('usuario_bloquear') %}
+                <td class="px-4 py-3 text-center">
+                    {% if u.rol and u.rol.nombre != 'Administrador' %}
+                    <form method="post" action="{{ url_for('users.bloqueo', user_id=u.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="accion" value="{{ 'bloquear' if u.activo else 'desbloquear' }}">
+                        <button type="submit"
+                                class="rounded-lg border px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-4
+                                       {{ 'border-red-300 text-red-700 hover:bg-red-50 focus:ring-red-100' if u.activo
+                                          else 'border-green-300 text-green-700 hover:bg-green-50 focus:ring-green-100' }}">
+                            {{ 'Bloquear' if u.activo else 'Desbloquear' }}
+                        </button>
+                    </form>
+                    {% endif %}
+                </td>
+                {% endif %}
+                {% if has_permission('usuario_show') %}
+                <td class="px-4 py-3 text-center">
+                    <a href="{{ url_for('users.show', user_id=u.id) }}"
+                       class="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200">
+                        Ver
+                    </a>
+                </td>
+                {% endif %}
+                {% if has_permission('usuario_update') %}
+                <td class="px-4 py-3 text-center">
+                    <a href="{{ url_for('users.update_user', user_id=u.id) }}"
+                       class="rounded-lg border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        Editar
+                    </a>
+                </td>
+                {% endif %}
+                {% if has_permission('usuario_destroy') %}
+                <td class="px-4 py-3 text-center">
+                    <form method="post" action="{{ url_for('users.eliminar', user_id=u.id) }}"
+                          onsubmit="return confirm('¿Eliminar este usuario? Si tiene operaciones asociadas, deberá desactivarlo en lugar de eliminarlo.');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit"
+                                class="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 focus:outline-none focus:ring-4 focus:ring-red-100">
+                            Eliminar
+                        </button>
+                    </form>
+                </td>
+                {% endif %}
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="{{ 7 + (1 if has_permission('usuario_update') else 0) + (1 if has_permission('usuario_show') else 0) + (1 if has_permission('usuario_bloquear') else 0) + (1 if has_permission('usuario_destroy') else 0) }}"
+                    class="px-4 py-8 text-center text-gray-500">
+                    No se encontraron usuarios con los filtros aplicados.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 </div>
+
+{# ---------- Paginación ---------- #}
+{% if pagination.pages > 1 %}
+<nav class="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row" aria-label="Paginación">
+    <p class="text-sm text-gray-600">
+        Mostrando {{ pagination.first }}–{{ pagination.last }} de {{ pagination.total }}
+    </p>
+    <ul class="inline-flex flex-wrap items-center justify-center -space-x-px text-sm">
+        <li>
+            {% if pagination.has_prev %}
+            <a href="{{ url_for('users.index', **dict(query_args, page=pagination.prev_num)) }}"
+               class="rounded-s-lg border border-gray-300 bg-white px-3 py-2 text-gray-600 hover:bg-gray-100">Anterior</a>
+            {% else %}
+            <span class="rounded-s-lg border border-gray-300 bg-gray-50 px-3 py-2 text-gray-400">Anterior</span>
+            {% endif %}
+        </li>
+        {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+        <li>
+            {% if p is none %}
+            <span class="border border-gray-300 bg-white px-3 py-2 text-gray-500">…</span>
+            {% elif p == pagination.page %}
+            <span aria-current="page" class="border border-primary-600 bg-primary-50 px-3 py-2 font-medium text-primary-600">{{ p }}</span>
+            {% else %}
+            <a href="{{ url_for('users.index', **dict(query_args, page=p)) }}"
+               class="border border-gray-300 bg-white px-3 py-2 text-gray-600 hover:bg-gray-100">{{ p }}</a>
+            {% endif %}
+        </li>
+        {% endfor %}
+        <li>
+            {% if pagination.has_next %}
+            <a href="{{ url_for('users.index', **dict(query_args, page=pagination.next_num)) }}"
+               class="rounded-e-lg border border-gray-300 bg-white px-3 py-2 text-gray-600 hover:bg-gray-100">Siguiente</a>
+            {% else %}
+            <span class="rounded-e-lg border border-gray-300 bg-gray-50 px-3 py-2 text-gray-400">Siguiente</span>
+            {% endif %}
+        </li>
+    </ul>
+</nav>
+{% endif %}
+
 {% endblock %}

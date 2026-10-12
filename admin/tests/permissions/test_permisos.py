@@ -13,7 +13,7 @@ SOLO_ADMIN = [
 RUTAS = {
     "/usuarios/": "usuario_index",
     "/sectores/": "sector_index",
-    "/personal/": "personal_index",
+    "/admin/personal/": "personal_index",
     "/tipos-menu/": "tipo_menu_index",
     "/configuracion/": "configuracion_show",
 }

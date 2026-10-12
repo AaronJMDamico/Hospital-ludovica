@@ -1,6 +1,20 @@
 from dataclasses import dataclass
 
 from flask import render_template
+from werkzeug.exceptions import HTTPException
+
+from app.utils.api.errors import api_error, es_ruta_api
+
+MENSAJES_API = {
+    400: "Solicitud inválida",
+    401: "Acceso no autorizado",
+    403: "Acceso prohibido",
+    404: "El recurso no existe",
+    405: "Método no permitido",
+    409: "Conflicto",
+    415: "Tipo de contenido no soportado",
+    500: "Error interno del servidor",
+}
 
 
 @dataclass
@@ -9,29 +23,74 @@ class HTTPError:
     message: str
     description: str
 
+def bad_request(e):
+    """Responde 400 en JSON si es ruta de la API."""
+    if es_ruta_api():
+        return api_error(400, MENSAJES_API[400])
+    return e
+
 def not_found(e):
+    if es_ruta_api():
+        return api_error(404, MENSAJES_API[404])
     error = HTTPError(404, "Página no encontrada",
                   "Esa página no existe. Intenta revisar el URL")
     return render_template('error.html', error=error), 404
 
 def not_auth(e):
+    if es_ruta_api():
+        return api_error(401, MENSAJES_API[401])
     error = HTTPError(401, "Acceso no autorizado",
                   "No tienes acceso para entrar a esta página")
     return render_template('error.html', error=error), 401
 
 def forbidden(e):
+    if es_ruta_api():
+        return api_error(403, MENSAJES_API[403])
     error = HTTPError(403, "Acceso prohibido",
                   "No tienes permisos para entrar a esta página")
     return render_template('error.html', error=error), 403
 
+def method_not_allowed(e):
+    """Responde 405 en JSON si es ruta de la API."""
+    if es_ruta_api():
+        return api_error(405, MENSAJES_API[405])
+    return e
+
+def conflict(e):
+    """Responde 409 en JSON si es ruta de la API."""
+    if es_ruta_api():
+        return api_error(409, MENSAJES_API[409])
+    return e
+
+def unsupported_media_type(e):
+    """Responde 415 en JSON si es ruta de la API."""
+    if es_ruta_api():
+        return api_error(415, MENSAJES_API[415])
+    return e
+
 def internal(e):
+    if es_ruta_api():
+        return api_error(500, MENSAJES_API[500])
     error = HTTPError(500, "Error interno del servidor",
                   "Lo lamentamos. Ocurrió un error en nuestro servidor.")
     return render_template('error.html', error=error), 500
 
+def http_exception(e):
+    """Traduce cualquier HTTPException de la API al formato común."""
+    if not es_ruta_api():
+        return e
+    codigo = e.code if isinstance(e.code, int) else 500
+    mensaje = MENSAJES_API.get(codigo, "Error en la solicitud")
+    return api_error(codigo, mensaje)
+
 # Función para registrar los manejadores de errores en la aplicación Flask
 def register_error_handlers(app):
+    app.register_error_handler(400, bad_request)
     app.register_error_handler(401, not_auth)
     app.register_error_handler(403, forbidden)
     app.register_error_handler(404, not_found)
+    app.register_error_handler(405, method_not_allowed)
+    app.register_error_handler(409, conflict)
+    app.register_error_handler(415, unsupported_media_type)
     app.register_error_handler(500, internal)
+    app.register_error_handler(HTTPException, http_exception)
