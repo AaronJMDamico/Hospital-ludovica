@@ -8,7 +8,7 @@ from flask import Blueprint, abort, g, render_template
 from app.database.models.catalogues import FoodType
 from app.database.models.sector import Sector
 from app.extensions import db
-from app.services.api_token import emitir_token
+from app.services.api.api_token import emitir_token
 from app.utils.decorators import permission_required
 
 

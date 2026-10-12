@@ -4,7 +4,7 @@ El controlador es deliberadamente fino (MVC): solo traduce HTTP <-> servicio.
 Autenticación, permisos, validación y consultas viven en
 ``app.services.summaries``.
 """
-from flask import Blueprint, g, jsonify, request
+from flask import g, jsonify, request
 
 from app.services.summaries import (
     PERMISO_RESUMEN,
@@ -13,10 +13,8 @@ from app.services.summaries import (
     obtener_resumen,
 )
 from app.utils.decorators import permission_required
+from app.controllers.api import api_bp
 
-# El nombre del blueprint lleva el prefijo ``api_`` para no chocar con el
-# blueprint ``summaries`` de la vista web (los nombres deben ser únicos).
-bp = Blueprint("api_summaries", __name__, url_prefix="/api/summaries")
 
 
 def _responder(tipo):
@@ -34,7 +32,7 @@ def _responder(tipo):
         return jsonify(error=str(exc)), 400
 
 
-@bp.get("/requests")
+@api_bp.get("/requests")
 @permission_required(PERMISO_RESUMEN)
 def requests_summary():
     """Resumen de pedidos: comidas pedidas según el agrupamiento.
@@ -44,7 +42,7 @@ def requests_summary():
     return _responder("pedidos")
 
 
-@bp.get("/authorizations")
+@api_bp.get("/authorizations")
 @permission_required(PERMISO_RESUMEN)
 def authorizations_summary():
     """Resumen de autorizaciones: pedidas vs. autorizadas y su diferencia.
@@ -54,7 +52,7 @@ def authorizations_summary():
     return _responder("autorizaciones")
 
 
-@bp.get("/deliveries")
+@api_bp.get("/deliveries")
 @permission_required(PERMISO_RESUMEN)
 def deliveries_summary():
     """Resumen de entregas: autorizadas vs. entregadas y su diferencia.

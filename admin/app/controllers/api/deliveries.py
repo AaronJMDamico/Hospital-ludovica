@@ -1,4 +1,3 @@
-)
 """Endpoints de entregas de comidas del Sector Comedor."""
 from flask import g, jsonify, request
 
@@ -9,34 +8,24 @@ from app.services.api.deliveries import (
     ErrorEntrega,
     buscar_entregas,
     registrar_entrega,
+)
+
 """Endpoints de resumen de entregas de la API."""
-from flask import Blueprint, g, request
 
 from app.services.summaries import (
     ResumenError,
     ResumenPermisoError,
     obtener_resumen_entregas_diarias,
+)
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 from app.utils.api.validators.deliveries import validar_entrega, validar_filtros_entregas
-
 
 def _serializar_persona(persona):
     """Serializa a una persona (personal)."""
     return {"id": persona.id, "dni": persona.dni,
             "nombre": persona.nombre, "apellido": persona.apellido}
-from app.utils.api_decorators import (
-    MENSAJE_PERMISO,
-    api_permission_required,
-    token_required,
-)
-from app.utils.api_errors import api_error
 
-bp = Blueprint(
-    "api_deliveries",
-    __name__,
-    url_prefix="/api/deliveries",
-)
 
 def _serializar_entrega(entrega):
     """Serializa una entrega con sus personas y el responsable del retiro."""
@@ -79,6 +68,7 @@ def crear_entrega():
         return api_error(error.codigo, error.mensaje, detalles=error.detalles)
     return jsonify(_serializar_entrega(entrega)), 201
 
+
 @api_bp.get("/deliveries")
 @token_required
 @api_permission_required("entrega_index")
@@ -106,10 +96,11 @@ def detalle_entrega(delivery_id):
         return api_error(404, "El recurso no existe")
     return jsonify(_serializar_entrega(entrega)), 200
 
-@bp.get("/summary")
+
+@api_bp.get("/summary")
 @token_required
 @api_permission_required("resumen_index")
-def deliveries_summary():
+def daily_deliveries_summary():
     """Devuelve autorizaciones y entregas agrupadas por comida y menú."""
     try:
         resumen = obtener_resumen_entregas_diarias(

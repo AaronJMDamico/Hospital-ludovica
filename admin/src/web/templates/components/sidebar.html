@@ -56,55 +56,6 @@
                 <span>Tipos de personal</span>
                 </a>
             </li>
-            {# Resúmenes: ``puede_ver_resumenes`` lo inyecta el context processor de
-            app/controllers/summaries.py (Alimentación y Jefe de Servicio). #}
-            {% if puede_ver_resumenes %}
-            <li class="shrink-0">
-                <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('summaries.') else 'text-gray-300' }}"
-                   href="{{ url_for('summaries.index') }}" {% if request.endpoint and request.endpoint.startswith('summaries.')
-                %}aria-current="page"{% endif %}>
-                <svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
-                     viewBox="0 0 20 20">
-                    <path d="M3 10h3v7H3v-7Zm5-7h3v14H8V3Zm5 4h3v10h-3V7Z"/>
-                </svg>
-                <span>Resúmenes</span>
-                </a>
-            </li>
-            {% endif %}
-            {% set rol_actual = g.current_user.rol.nombre if g.current_user else '' %}
-            {% if g.current_user
-            and has_permission('resumen_index')
-            and rol_actual in [
-            'Administrador',
-            'Servicio de Alimentacion',
-            'Sector Comedor'
-            ] %}
-            <li class="shrink-0">
-                <a
-                        href="{{ url_for('summaries.index', tipo='entregas') }}"
-                        class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm
-               font-medium transition-colors hover:bg-gray-700
-               hover:text-white text-gray-300"
-                >
-                    <svg
-                            class="size-5 shrink-0"
-                            aria-hidden="true"
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                    >
-                        <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                        />
-                    </svg>
-                    <span>Entregas diarias</span>
-                </a>
-            </li>
-            {% endif %}
             <li class="shrink-0">
                 <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('settings.') else 'text-gray-300' }}"
                    href="{{ url_for('settings.index') }}" {% if request.endpoint and request.endpoint.startswith('settings.')
