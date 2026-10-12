@@ -2,6 +2,7 @@
 Expone rutas públicas de verificación. La autenticación de la API
 (token Bearer)."""
 
+
 from flask import Blueprint, jsonify
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
@@ -19,5 +20,7 @@ def health():
 
 from app.controllers.api import auth  # noqa: F401  (registra las rutas de autenticación)
 from app.controllers.api import general  # noqa: F401  (registra las rutas de datos generales)
+from app.controllers.api import authorizations  # noqa: F401  (registra las rutas de autorización de pedidos)
+from app.controllers.api import quotas  # noqa: F401 (registra las rutas de cupos)
 from app.controllers.api import authorized_meals # noqa: F401 (registra las rutas de comidas autorizadas)
 from app.controllers.api import deliveries  # noqa: F401 (registra las rutas de entregas)

@@ -37,6 +37,20 @@ def test_sin_mantenimiento_todo_normal(client, make_user, login, email_de):
     assert client.get("/sectores/").status_code == 200
 
 
+def test_mantenimiento_ofrece_salida_segun_sesion(
+    flask_app, client, make_user, login, email_de
+):
+    _ajustar(flask_app, make_user, sitio_en_mantenimiento=True)
+    # Anónimo: link al login.
+    html = client.get("/sectores/").get_data(as_text=True)
+    assert 'href="/auth/login"' in html
+    # Logueado sin permiso: form de logout (el login lo devolvería al 503).
+    login(email_de(make_user("Jefe de Servicio")))
+    html = client.get("/sectores/").get_data(as_text=True)
+    assert 'action="/auth/logout"' in html
+    assert 'href="/auth/login"' not in html
+
+
 def test_paginate_respeta_items_por_pagina(flask_app, make_user):
     _ajustar(flask_app, make_user, items_por_pagina=1)
     with flask_app.test_request_context("/?page=2"):

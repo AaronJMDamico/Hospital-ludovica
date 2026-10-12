@@ -6,10 +6,10 @@ from flask import Flask, Blueprint, abort, flash, request, redirect, render_temp
 
 from app.extensions import db, migrate, csrf, session as server_session
 
-from app.controllers.api import api_bp # Blueprint de la API
-from app.controllers.auth.login import login_bp # Blueprint de login
-from app.controllers.user import user_bp # Blueprint de usuarios
-from app.controllers.staff import staff_bp # Blueprint de personal
+from app.controllers.api import api_bp  # Blueprint de la API
+from app.controllers.auth.login import login_bp  # Blueprint de login
+from app.controllers.user import user_bp  # Blueprint de usuarios
+from app.controllers.staff import staff_bp  # Blueprint de personal
 from app.controllers.staff_types import staff_types_bp
 from app.controllers.menu_types import menu_types_bp
 
@@ -31,10 +31,13 @@ from app.utils.decorators import permission_required
 
 from app.forms.settings import SettingsForm
 from src.web.handler import errores
-from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
+# Función para registrar manejadores de errores
+from src.web.handler.errores import register_error_handlers
 
 
-PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"} # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
+# Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
+PUBLIC_ENDPOINTS = {"loginController.login",
+                    "loginController.logout", "static"}
 
 sectors = Blueprint("sectors", __name__, url_prefix="/sectores")
 settings = Blueprint("settings", __name__, url_prefix="/configuracion")
@@ -196,7 +199,9 @@ def create_app(env="development", static_folder="../../static", test_config=None
                 )
             ):
                 return render_template(
-                    "maintenance.html", mensaje=config.mensaje_mantenimiento
+                    "maintenance.html",
+                    mensaje=config.mensaje_mantenimiento,
+                    logueado=g.current_user is not None,
                 ), 503
 
         # Ya autenticado y entra al login: mandarlo al inicio
@@ -224,7 +229,6 @@ def create_app(env="development", static_folder="../../static", test_config=None
     @app.route('/')
     def home():
         return render_template('home.html')
-
 
     app.register_blueprint(login_bp)
     app.register_blueprint(user_bp)
