@@ -4,16 +4,17 @@
 
 {% block content %}
 <section aria-labelledby="sectors-title">
-    <header class="mb-6 border-b border-gray-200 pb-5">
-        <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-blue-700">Administración</p>
-        <h1 id="sectors-title" class="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">Sectores y servicios</h1>
-        <p class="mt-2 max-w-3xl text-sm leading-6 text-gray-600">Consulta los sectores del hospital, sus responsables y su estado.</p>
-        {% if has_permission("sector_new") %}
-        <a class="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('sectors.nuevo') }}">
-            <span aria-hidden="true">+</span>
-            Crear sector
-        </a>
-        {% endif %}
+    <header class="mb-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h1 id="sectors-title" class="text-2xl font-bold tracking-tight text-gray-900">Sectores y servicios</h1>
+                <p class="mt-1 text-gray-600">Consulta los sectores del hospital, sus responsables y su estado.</p>
+            </div>
+            <a class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('sectors.nuevo') }}">
+                <span aria-hidden="true"></span>
+                Crear sector
+            </a>
+        </div>
     </header>
 
     <section aria-labelledby="filters-title" class="mb-6 rounded-lg border border-gray-200 bg-white shadow-sm">
@@ -148,8 +149,8 @@
             </dl>
         </article>
         {% endfor %}
-    {% include "components/paginations.html" %}
     </div>
+    {% include "components/paginations.html" %}
     {% else %}
     <div class="rounded-lg border border-gray-200 bg-white px-6 py-10 text-center shadow-sm" role="status">
         <svg class="mx-auto size-10 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10h18M5 10V7l7-4 7 4v3M5 10v10h14V10M9 20v-6h6v6"/></svg>

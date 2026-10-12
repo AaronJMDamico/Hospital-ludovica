@@ -15,7 +15,6 @@ from app.services.sector_admin import (
     eliminar_sector,
 )
 from app.controllers.auth.login import login_bp # Blueprint de login
-from app.controllers.user.block import block_bp # Blueprint de bloqueo de usuarios
 from app.extensions import db, migrate, csrf, session as server_session
 
 from app.controllers.api import api_bp  # Blueprint de la API
@@ -136,8 +135,139 @@ def _procesar_formulario_sector(sector):
 @sectors.get("/")
 @permission_required("sector_index")
 def index():
-    pagina = paginate(db.select(Sector).order_by(Sector.nombre))
-    return render_template("sectors/index.html", sectores=pagina.items, pagina=pagina)
+    _require_sector_admin()
+
+    nombre = request.args.get("nombre", "").strip()
+    estado = request.args.get("estado", "")
+    jefe = request.args.get("jefe", "")
+    ordenar = request.args.get("ordenar", "nombre")
+    sentido = request.args.get("sentido", "asc")
+
+    if estado not in ("", "activo", "inactivo"):
+        abort(400, description="El filtro de estado no es válido.")
+    if ordenar not in ("nombre", "fecha_creacion"):
+        abort(400, description="El criterio de orden no es válido.")
+    if sentido not in ("asc", "desc"):
+        abort(400, description="El sentido del orden no es válido.")
+    if jefe and not jefe.isdecimal():
+        abort(400, description="El filtro de Jefe de Servicio no es válido.")
+
+    stmt = db.select(Sector)
+    if nombre:
+        stmt = stmt.where(Sector.nombre.ilike(f"%{nombre}%"))
+    if estado:
+        stmt = stmt.where(Sector.activo.is_(estado == "activo"))
+    if jefe:
+        stmt = stmt.where(
+            Sector.usuarios.any(
+                db.and_(
+                    User.id == int(jefe),
+                    User.rol.has(Role.nombre == "Jefe de Servicio"),
+                )
+            )
+        )
+
+    columna_orden = (
+        Sector.fecha_creacion if ordenar == "fecha_creacion" else Sector.nombre
+    )
+    criterio = columna_orden.asc() if sentido == "asc" else columna_orden.desc()
+    desempate = Sector.id.asc() if sentido == "asc" else Sector.id.desc()
+    stmt = stmt.options(
+        selectinload(Sector.usuarios).joinedload(User.rol)
+    ).order_by(criterio, desempate)
+    pagina = paginate(stmt)
+    jefes = db.session.scalars(
+        db.select(User)
+        .join(Role, User.rol_id == Role.id)
+        .where(Role.nombre == "Jefe de Servicio", User.sector_id.is_not(None))
+        .order_by(User.apellido, User.nombre, User.id)
+    ).all()
+
+    return render_template(
+        "sectors/index.html",
+        sectores=pagina.items,
+        pagina=pagina,
+        nombre_filtro=nombre,
+        estado_filtro=estado,
+        jefe_filtro=jefe,
+        ordenar=ordenar,
+        sentido=sentido,
+        jefes=jefes,
+    )
+
+
+@sectors.route("/nuevo", methods=["GET", "POST"])
+def nuevo():
+    _require_sector_admin()
+    if request.method == "POST":
+        return _procesar_formulario_sector(None)
+    return _render_sector_form(
+        None,
+        {"nombre": "", "descripcion": "", "activo": "true", "jefes": []},
+    )
+
+
+@sectors.route("/<int:sector_id>/editar", methods=["GET", "POST"])
+@permission_required("sector_update")
+def editar(sector_id):
+    _require_sector_admin()
+    sector = db.session.get(Sector, sector_id)
+    if sector is None:
+        abort(404)
+    if request.method == "POST":
+        return _procesar_formulario_sector(sector)
+    return _render_sector_form(
+        sector,
+        {
+            "nombre": sector.nombre,
+            "descripcion": sector.descripcion or "",
+            "activo": "true" if sector.activo else "false",
+            "jefes": [
+                str(usuario.id)
+                for usuario in sector.usuarios
+                if usuario.rol.nombre == "Jefe de Servicio"
+            ],
+        },
+    )
+
+
+@sectors.get("/<int:sector_id>")
+@permission_required("sector_show")
+def mostrar(sector_id):
+    _require_sector_admin()
+    sector = db.session.scalar(
+        db.select(Sector)
+        .options(selectinload(Sector.usuarios).joinedload(User.rol))
+        .where(Sector.id == sector_id)
+    )
+    if sector is None:
+        abort(404)
+    tiene_asociados = bool(
+        sector.usuarios or sector.personal or sector.pedidos or sector.cupos
+    )
+    return render_template(
+        "sectors/show.html",
+        sector=sector,
+        tiene_asociados=tiene_asociados,
+    )
+
+
+@sectors.post("/<int:sector_id>/eliminar")
+@permission_required("sector_destroy")
+def eliminar(sector_id):
+    _require_sector_admin()
+    sector = db.session.get(Sector, sector_id)
+    if sector is None:
+        abort(404)
+    try:
+        nombre = sector.nombre
+        eliminar_sector(sector)
+    except SectorError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("sectors.mostrar", sector_id=sector_id))
+
+    flash(f"El sector {nombre} se eliminó correctamente.", "success")
+    return redirect(url_for("sectors.index"))
 
 
 @settings.route("/", methods=["GET", "POST"])

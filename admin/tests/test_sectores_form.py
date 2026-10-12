@@ -33,7 +33,9 @@ def _csrf_token(client, path):
 def test_formulario_nuevo_requiere_sesion_de_administrador(
     flask_app, client, make_user
 ):
-    assert client.get("/sectores/nuevo").status_code == 401
+    response = client.get("/sectores/nuevo")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/auth/login")
     jefe_id = make_user("Jefe de Servicio")
     with flask_app.app_context():
         admin_id = _admin_id()

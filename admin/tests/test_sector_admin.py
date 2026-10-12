@@ -122,23 +122,31 @@ def test_validar_eliminable_bloquea_sectores_con_usuarios(flask_app, make_user):
             validar_eliminable(sector)
 
 
-def test_permisos_de_sectores_solo_para_administrador(flask_app):
+def test_permisos_de_sectores_segun_rol(flask_app):
     with flask_app.app_context():
-        for nombre_rol in (
-            "Jefe de Servicio",
-            "Servicio de Alimentacion",
-            "Sector Comedor",
-        ):
+        jefe = Role.query.filter_by(nombre="Jefe de Servicio").one()
+        permisos_jefe = {
+            asignacion.permiso.nombre for asignacion in jefe.permisos
+        }
+        assert "sector_index" not in permisos_jefe
+        assert "sector_show" not in permisos_jefe
+
+        for nombre_rol in ("Servicio de Alimentacion", "Sector Comedor"):
             rol = Role.query.filter_by(nombre=nombre_rol).one()
             permisos = {asignacion.permiso.nombre for asignacion in rol.permisos}
-            assert "sector_index" not in permisos
-            assert "sector_show" not in permisos
+            assert {"sector_index", "sector_show"} <= permisos
 
         admin = Role.query.filter_by(nombre="Administrador").one()
         permisos_admin = {
             asignacion.permiso.nombre for asignacion in admin.permisos
         }
-        assert {"sector_index", "sector_show"} <= permisos_admin
+        assert {
+            "sector_index",
+            "sector_show",
+            "sector_new",
+            "sector_update",
+            "sector_destroy",
+        } <= permisos_admin
 
 
 def test_validar_eliminable_permite_sector_sin_registros(flask_app):

@@ -103,7 +103,7 @@ def test_listado_ordena_por_fecha_de_creacion(flask_app, client):
     assert desc.index(b"Fecha Nuevo") < desc.index(b"Fecha Viejo")
 
 
-def test_listado_muestra_todos_los_resultados_sin_paginacion(flask_app, client):
+def test_listado_pagina_los_resultados(flask_app, client):
     with flask_app.app_context():
         db.session.add_all(
             [Sector(nombre=f"Pagina Item {numero:02}") for numero in range(27)]
@@ -117,10 +117,20 @@ def test_listado_muestra_todos_los_resultados_sin_paginacion(flask_app, client):
     assert response.status_code == 200
     assert b"Pagina Item 00" in response.data
     assert b"Pagina Item 24" in response.data
-    assert b"Pagina Item 25" in response.data
-    assert b"Pagina Item 26" in response.data
-    assert b"27 sectores" in response.data
-    assert "Paginación de sectores".encode() not in response.data
+    assert b"Pagina Item 25" not in response.data
+    assert b"Pagina Item 26" not in response.data
+    assert b"25 sectores" in response.data
+    assert b"aria-label=\"Paginaci\xc3\xb3n\"" in response.data
+
+    segunda_pagina = client.get(
+        "/sectores/?nombre=Pagina+Item&page=2"
+    )
+
+    assert segunda_pagina.status_code == 200
+    assert b"Pagina Item 25" in segunda_pagina.data
+    assert b"Pagina Item 26" in segunda_pagina.data
+    assert b"Pagina Item 24" not in segunda_pagina.data
+    assert b"27 resultados" in segunda_pagina.data
 
 
 def test_listado_sectores_solo_es_accesible_por_administrador(
@@ -139,7 +149,32 @@ def test_listado_sectores_solo_es_accesible_por_administrador(
     assert client.get("/sectores/").status_code == 403
 
     _login_as(client, admin_id)
-    assert client.get("/sectores/").status_code == 200
+    response = client.get("/sectores/")
+    assert response.status_code == 200
+    assert b'href="/sectores/nuevo"' in response.data
+
+
+def test_admin_puede_crear_sector_sin_permiso_sector_new(
+    flask_app, client
+):
+    with flask_app.app_context():
+        admin = db.session.get(User, _admin_id())
+        permiso = Permission.query.filter_by(nombre="sector_new").one()
+        db.session.execute(
+            db.delete(RolePermission).where(
+                RolePermission.rol_id == admin.rol_id,
+                RolePermission.permiso_id == permiso.id,
+            )
+        )
+        admin_id = admin.id
+        db.session.commit()
+    _login_as(client, admin_id)
+
+    response = client.get("/sectores/")
+
+    assert response.status_code == 200
+    assert b'href="/sectores/nuevo"' in response.data
+    assert client.get("/sectores/nuevo").status_code == 200
 
 
 def test_listado_rechaza_filtros_de_orden_invalidos(flask_app, client):

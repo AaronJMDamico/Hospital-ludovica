@@ -110,13 +110,16 @@ def test_no_eliminar_sector_asociado_y_mantener_historial(
 def test_eliminacion_sector_requiere_admin_y_csrf(
     flask_app, client, make_user
 ):
+    flask_app.config["WTF_CSRF_ENABLED"] = True
     user_id = make_user("Jefe de Servicio")
     with flask_app.app_context():
         sector = Sector(nombre="Sector Protegido")
         db.session.add(sector)
         db.session.commit()
         sector_id = sector.id
-    token = _csrf_token(client, "/auth/login")
+        admin_id = _admin_id()
+    _login_as(client, admin_id)
+    token = _csrf_token(client, f"/sectores/{sector_id}")
     _login_as(client, user_id)
 
     assert client.get(f"/sectores/{sector_id}").status_code == 403
