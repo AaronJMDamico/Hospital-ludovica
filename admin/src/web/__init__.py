@@ -33,7 +33,8 @@ from app.forms.settings import SettingsForm
 from sqlalchemy.orm import selectinload
 from src.web.handler import errores
 from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
-
+from app.controllers.api.summaries import bp as api_summaries_bp
+from app.controllers.summaries import bp as summaries_bp
 
 PUBLIC_ENDPOINTS = {"loginController.login", "loginController.logout", "static"} # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
 
@@ -237,6 +238,8 @@ def create_app(env="development", static_folder="../../static", test_config=None
     csrf.exempt(api_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(staff_bp)
+    app.register_blueprint(api_summaries_bp)
+    app.register_blueprint(summaries_bp)
 
     # Registrar manejadores de errores
     register_error_handlers(app)

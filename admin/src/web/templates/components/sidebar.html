@@ -31,6 +31,16 @@
 					<span>Tipos de personal</span>
 				</a>
 			</li>
+			{# Resúmenes: ``puede_ver_resumenes`` lo inyecta el context processor de
+			   app/controllers/summaries.py (Alimentación y Jefe de Servicio). #}
+			{% if puede_ver_resumenes %}
+			<li class="shrink-0">
+				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('summaries.') else 'text-gray-300' }}" href="{{ url_for('summaries.index') }}" {% if request.endpoint and request.endpoint.startswith('summaries.') %}aria-current="page"{% endif %}>
+					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20"><path d="M3 10h3v7H3v-7Zm5-7h3v14H8V3Zm5 4h3v10h-3V7Z"/></svg>
+					<span>Resúmenes</span>
+				</a>
+			</li>
+			{% endif %}
 			<li class="shrink-0">
 				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('settings.') else 'text-gray-300' }}" href="{{ url_for('settings.index') }}" {% if request.endpoint and request.endpoint.startswith('settings.') %}aria-current="page"{% endif %}>
 					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.5 1h-3l-.5 2.1a7 7 0 0 0-1.5.9L4.4 3.4l-1.5 2.6 1.5 1.6a7 7 0 0 0 0 1.8l-1.5 1.6 1.5 2.6 2.1-.6a7 7 0 0 0 1.5.9l.5 2.1h3l.5-2.1a7 7 0 0 0 1.5-.9l2.1.6 1.5-2.6-1.5-1.6a7 7 0 0 0 0-1.8l1.5-1.6-1.5-2.6-2.1.6a7 7 0 0 0-1.5-.9L11.5 1ZM10 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clip-rule="evenodd"/></svg>
