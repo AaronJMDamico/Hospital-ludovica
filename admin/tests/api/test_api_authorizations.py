@@ -10,7 +10,7 @@ import pytest
 from app.database import models
 from app.database.seeds import ADMIN_EMAIL
 from app.extensions import db
-from tests.api_helpers import api_auth, assert_error, crear_sector  # noqa: F401
+from tests.api.api_helpers import api_auth, assert_error, crear_sector  # noqa: F401
 
 ROL_ALIMENTACION = "Servicio de Alimentacion"
 HOY = date.today()

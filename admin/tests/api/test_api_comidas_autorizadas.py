@@ -20,7 +20,7 @@ from app.database.models import (
 )
 from app.extensions import db
 
-from tests.api_helpers import api_auth  # noqa: F401  (fixture)
+from tests.api.api_helpers import api_auth  # noqa: F401  (fixture)
 
 FECHA = date(2026, 10, 12)
 

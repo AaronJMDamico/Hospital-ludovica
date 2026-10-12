@@ -5,7 +5,7 @@ from flask import abort
 from app.database.models.configuration import Configuration
 from app.extensions import db
 from app.utils.api.errors import api_error
-from tests.api_helpers import (  # noqa: F401
+from tests.api.api_helpers import (  # noqa: F401
     ROLES_API,
     api_auth,
     assert_error,

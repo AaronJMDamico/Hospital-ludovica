@@ -21,7 +21,7 @@ from app.utils.api.decorators import (
     sector_del_jefe,
     token_required,
 )
-from tests.api_helpers import (  # noqa: F401
+from tests.api.api_helpers import (  # noqa: F401
     ROLES_API,
     a_utc_naive,
     ahora_utc,

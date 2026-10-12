@@ -5,19 +5,19 @@ import pytest
 
 from app.database.models import Configuration, OperationHistory, Quota, RequestDetail
 from app.extensions import db
-from app.services.quotas import (
+from app.services.api.quotas import (
     cantidad_de_cupo,
     cupos_de_sector,
     fecha_actual,
     obtener_cupo,
 )
-from tests.api_helpers import (  # noqa: F401
+from tests.api.api_helpers import (  # noqa: F401
     api_auth,
     assert_error,
     crear_sector,
     modificar_usuario,
 )
-from tests.cupos_helpers import (
+from tests.api.cupos_helpers import (
     cambiar_cantidad_cupo,
     comida_id,
     crear_cupo,

@@ -10,7 +10,7 @@ import pytest
 from app.database.models import Delivery
 from app.database.seeds import run_seeds
 from src.web import create_app
-from tests.api_helpers import obtener_token
+from tests.api.api_helpers import obtener_token
 from tests.constantes import PASSWORD
 
 from datetime import date
@@ -33,8 +33,8 @@ from app.database.models import (
 )
 from app.extensions import db
 
-from tests.api_helpers import api_auth  # noqa: F401  (fixture)
-from tests.api_helpers import ahora_utc
+from tests.api.api_helpers import api_auth  # noqa: F401  (fixture)
+from tests.api.api_helpers import ahora_utc
 
 
 def _obtener(modelo, **filtros):
