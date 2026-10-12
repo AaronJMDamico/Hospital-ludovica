@@ -7,6 +7,7 @@ from flask import Flask, Blueprint, abort, flash, request, redirect, render_temp
 from app.extensions import db, migrate, csrf, session as server_session
 
 from app.controllers.api import api_bp # Blueprint de la API
+from app.controllers.api.deliveries import bp as api_deliveries_bp
 from app.controllers.auth.login import login_bp # Blueprint de login
 from app.controllers.user import user_bp # Blueprint de usuarios
 from app.controllers.staff import staff_bp # Blueprint de personal
@@ -240,6 +241,8 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(staff_bp)
     app.register_blueprint(api_summaries_bp)
     app.register_blueprint(summaries_bp)
+    app.register_blueprint(api_deliveries_bp)
+
 
     # Registrar manejadores de errores
     register_error_handlers(app)

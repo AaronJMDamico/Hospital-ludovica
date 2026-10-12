@@ -46,6 +46,7 @@ PERMISO_RESUMEN = "resumen_index"
 ROL_ALIMENTACION = "Servicio de Alimentacion"
 ROL_JEFE_SERVICIO = "Jefe de Servicio"
 ROL_ADMINISTRADOR = "Administrador"
+ROL_COMEDOR = "Sector Comedor"
 # Qué roles pueden ver cada resumen (según la consigna). El permiso
 # ``resumen_index`` no distingue entre los tres resúmenes, así que esta
 # tabla es la que aplica la diferencia: el Jefe solo ve "pedidos".
@@ -436,4 +437,49 @@ def opciones_filtros(actor):
         "tipos_comida": listar(FoodType),
         "tipos_menu": listar(MenuType),
         "es_jefe": _es_jefe_de_servicio(actor),
+    }
+
+def obtener_resumen_entregas_diarias(actor, args):
+    """Resumen autorizado vs. entregado por comida y tipo de menú.
+
+    Para este endpoint se permite el acceso a Sector Comedor y
+    Servicio de Alimentación. Si no se indica fecha, se usa el día
+    actual. El sector y el tipo de comida son filtros opcionales.
+    """
+    roles_permitidos = {
+        ROL_ALIMENTACION,
+        ROL_COMEDOR,
+    }
+
+    if (
+        actor is None
+        or not actor.has_permission(PERMISO_RESUMEN)
+        or _rol_nombre(actor) not in roles_permitidos
+    ):
+        raise ResumenPermisoError(
+            "No tiene permiso para ver el resumen de entregas."
+        )
+
+    fecha = _parsear_fecha(args, "fecha") or date.today()
+    sector_id = _parsear_entero(args, "sector_id")
+    tipo_comida_id = _parsear_entero(args, "tipo_comida_id")
+
+    filtros = Filtros(
+        desde=fecha,
+        hasta=fecha,
+        sector_id=sector_id,
+        tipo_comida_id=tipo_comida_id,
+        agrupar=("comida", "tipo_menu"),
+    )
+
+    resultados, totales = _dar_forma(
+        "entregas",
+        _consultar(filtros),
+    )
+
+    return {
+        "resumen": "entregas",
+        "filtros": filtros.como_dict(),
+        "totales": totales,
+        "resultados": resultados,
     }
