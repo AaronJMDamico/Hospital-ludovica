@@ -449,6 +449,7 @@ def obtener_resumen_entregas_diarias(actor, args):
     roles_permitidos = {
         ROL_ALIMENTACION,
         ROL_COMEDOR,
+        ROL_ADMINISTRADOR
     }
 
     if (

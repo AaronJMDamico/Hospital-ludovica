@@ -1,0 +1,234 @@
+{% extends "layout.html" %}
+
+{% block title %}Entregas diarias{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-7xl space-y-6 px-4 py-6">
+    <div>
+        <h1 class="text-2xl font-semibold text-gray-900">Entregas diarias</h1>
+        <p class="mt-1 text-sm text-gray-600">Consulta las cantidades autorizadas y entregadas por comida y tipo de
+            menú.</p>
+    </div>
+
+    <div
+            id="configuracion-entregas"
+            data-api-token="{{ api_token }}"
+            data-fecha-hoy="{{ fecha_hoy }}"
+            hidden
+    ></div>
+
+    <form id="filtros-entregas"
+          class="grid grid-cols-1 gap-4 rounded-lg border border-gray-200 bg-white p-4 md:grid-cols-3">
+        <div>
+            <label for="fecha" class="mb-1 block text-sm font-medium text-gray-700">Fecha</label>
+            <input type="date" id="fecha" name="fecha"
+                   class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" required>
+        </div>
+        <div>
+            <label for="sector_id" class="mb-1 block text-sm font-medium text-gray-700">Sector</label>
+            <select id="sector_id" name="sector_id" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Todos los sectores</option>
+                {% for sector in sectores %}
+                <option value="{{ sector.id }}">{{ sector.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="tipo_comida_id" class="mb-1 block text-sm font-medium text-gray-700">Tipo de comida</label>
+            <select id="tipo_comida_id" name="tipo_comida_id"
+                    class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                <option value="">Todos los tipos de comida</option>
+                {% for tipo in tipos_comida %}
+                <option value="{{ tipo.id }}">{{ tipo.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="flex flex-wrap gap-2 md:col-span-3">
+            <button type="submit"
+                    class="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">Consultar
+            </button>
+            <button type="button" id="limpiar-filtros"
+                    class="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Limpiar filtros
+            </button>
+        </div>
+    </form>
+
+    <p id="estado-entregas" class="text-sm text-gray-600" role="status" aria-live="polite"></p>
+
+    <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+            <tr>
+                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                    Comida
+                </th>
+                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                    Tipo de menú
+                </th>
+                <th scope="col"
+                    class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-600">Autorizadas
+                </th>
+                <th scope="col"
+                    class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-600">Entregadas
+                </th>
+                <th scope="col"
+                    class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-600">Diferencia
+                </th>
+            </tr>
+            </thead>
+            <tbody id="filas-entregas" class="divide-y divide-gray-200 bg-white">
+            <tr>
+                <td colspan="5" class="px-4 py-6 text-center text-sm text-gray-500">Cargando resumen…</td>
+            </tr>
+            </tbody>
+            <tfoot id="totales-entregas" class="bg-gray-50 font-semibold"></tfoot>
+        </table>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const configuracion = document.getElementById("configuracion-entregas");
+        const apiToken = configuracion.dataset.apiToken;
+        const fechaHoy = configuracion.dataset.fechaHoy;
+
+        const formulario = document.getElementById("filtros-entregas");
+        const fechaInput = document.getElementById("fecha");
+        const sectorInput = document.getElementById("sector_id");
+        const tipoComidaInput = document.getElementById("tipo_comida_id");
+        const estado = document.getElementById("estado-entregas");
+        const filas = document.getElementById("filas-entregas");
+        const totales = document.getElementById("totales-entregas");
+        const limpiarBoton = document.getElementById("limpiar-filtros");
+
+        fechaInput.value = fechaHoy;
+
+        function crearCelda(texto, clases = "px-4 py-3 text-sm text-gray-700") {
+            const celda = document.createElement("td");
+            celda.className = clases;
+            celda.textContent = texto == null ? "—" : String(texto);
+            return celda;
+        }
+
+        function nombreGrupo(resultado, clave) {
+            const valor = resultado && resultado.grupo ? resultado.grupo[clave] : null;
+            if (valor && typeof valor === "object") {
+                return valor.nombre ?? valor.descripcion ?? "—";
+            }
+            return valor ?? "—";
+        }
+
+        function mostrarMensajeTabla(mensaje) {
+            filas.replaceChildren();
+            totales.replaceChildren();
+            const fila = document.createElement("tr");
+            const celda = document.createElement("td");
+            celda.colSpan = 5;
+            celda.className = "px-4 py-6 text-center text-sm text-gray-500";
+            celda.textContent = mensaje;
+            fila.appendChild(celda);
+            filas.appendChild(fila);
+        }
+
+        function agregarFilaTotal(datosTotales) {
+            const fila = document.createElement("tr");
+            fila.appendChild(crearCelda("Total", "px-4 py-3 text-sm text-gray-900"));
+            fila.appendChild(crearCelda("", "px-4 py-3 text-sm text-gray-900"));
+            fila.appendChild(crearCelda(datosTotales?.autorizadas ?? 0, "px-4 py-3 text-right text-sm text-gray-900"));
+            fila.appendChild(crearCelda(datosTotales?.entregadas ?? 0, "px-4 py-3 text-right text-sm text-gray-900"));
+            fila.appendChild(crearCelda(datosTotales?.diferencia ?? 0, "px-4 py-3 text-right text-sm text-gray-900"));
+            totales.appendChild(fila);
+        }
+
+        function mostrarResultados(datos) {
+            filas.replaceChildren();
+            totales.replaceChildren();
+            const resultados = Array.isArray(datos.resultados) ? datos.resultados : [];
+
+            if (resultados.length === 0) {
+                mostrarMensajeTabla("No hay entregas para los filtros seleccionados.");
+                return;
+            }
+
+            for (const resultado of resultados) {
+                const fila = document.createElement("tr");
+                fila.appendChild(crearCelda(nombreGrupo(resultado, "comida")));
+                fila.appendChild(crearCelda(nombreGrupo(resultado, "tipo_menu")));
+                fila.appendChild(crearCelda(resultado.autorizadas ?? 0, "px-4 py-3 text-right text-sm text-gray-700"));
+                fila.appendChild(crearCelda(resultado.entregadas ?? 0, "px-4 py-3 text-right text-sm text-gray-700"));
+                fila.appendChild(crearCelda(resultado.diferencia ?? 0, "px-4 py-3 text-right text-sm text-gray-700"));
+                filas.appendChild(fila);
+            }
+            agregarFilaTotal(datos.totales || {});
+        }
+
+
+        async function consultarEntregas() {
+            estado.textContent = "Consultando entregas…";
+            filas.setAttribute("aria-busy", "true");
+
+            const parametros = new URLSearchParams();
+            parametros.set("fecha", fechaInput.value);
+
+            if (sectorInput.value) {
+                parametros.set("sector_id", sectorInput.value);
+            }
+
+            if (tipoComidaInput.value) {
+                parametros.set("tipo_comida_id", tipoComidaInput.value);
+            }
+
+            try {
+                const respuesta = await fetch(
+                    `/api/deliveries/summary?${parametros.toString()}`,
+                    {
+                        method: "GET",
+                        headers: {
+                            "Authorization": `Bearer ${apiToken}`,
+                            "Accept": "application/json"
+                        }
+                    }
+                );
+
+                const datos = await respuesta.json().catch(() => ({}));
+
+                if (!respuesta.ok) {
+                    mostrarMensajeTabla("No se pudo cargar el resumen.");
+                    estado.textContent =
+                        datos.error ||
+                        datos.mensaje ||
+                        `No se pudo consultar el resumen (HTTP ${respuesta.status}).`;
+                    return;
+                }
+
+                mostrarResultados(datos);
+                estado.textContent = "Resumen actualizado.";
+
+            } catch (error) {
+                mostrarMensajeTabla("No se pudo cargar el resumen.");
+                estado.textContent = error instanceof Error
+                    ? error.message
+                    : "Ocurrió un error al consultar las entregas.";
+            } finally {
+                filas.removeAttribute("aria-busy");
+            }
+        }
+
+
+        formulario.addEventListener("submit", (evento) => {
+            evento.preventDefault();
+            consultarEntregas();
+        });
+
+        limpiarBoton.addEventListener("click", () => {
+            sectorInput.value = "";
+            tipoComidaInput.value = "";
+            fechaInput.value = fechaHoy;
+            consultarEntregas();
+        });
+
+        consultarEntregas();
+    })();
+</script>
+{% endblock %}

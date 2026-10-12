@@ -7,7 +7,12 @@ from app.services.api_token import extraer_token_bearer, obtener_token_valido
 from app.services.user_admin import ROL_JEFE
 from app.utils.api_errors import api_error
 
-ROLES_API = ("Jefe de Servicio", "Servicio de Alimentacion", "Sector Comedor")
+ROLES_API = (
+    "Jefe de Servicio",
+    "Servicio de Alimentacion",
+    "Sector Comedor",
+    "Administrador",
+)
 
 MENSAJE_SIN_AUTORIZACION = "Token de acceso inválido o ausente."
 MENSAJE_ROL = "Tu rol no tiene acceso a la API."
