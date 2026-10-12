@@ -9,19 +9,19 @@ from flask import abort, g, jsonify
 from app.database.models import User
 from app.database.models.access_token import AccessToken
 from app.extensions import db
-from app.services.api_token import (
+from app.services.api.api_token import (
     emitir_token,
     extraer_token_bearer,
     hash_token,
     obtener_token_valido,
     revocar_token,
 )
-from app.utils.api_decorators import (
+from app.utils.api.decorators import (
     api_permission_required,
     sector_del_jefe,
     token_required,
 )
-from tests.api_helpers import (  # noqa: F401
+from tests.api.api_helpers import (  # noqa: F401
     ROLES_API,
     a_utc_naive,
     ahora_utc,

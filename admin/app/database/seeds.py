@@ -139,6 +139,7 @@ PERMISOS_ADICIONALES = [
     ("pedido_rechazar", "Rechazar un pedido"),
     ("comida_autorizada_index", "Consultar comidas autorizadas"),
     ("resumen_index", "Consultar resúmenes de pedidos, autorizaciones y entregas"),
+    ("comida_autorizada_show", "Consultar las comidas autorizadas de una persona"),
 ]
 
 # Diccionario que asigna a cada rol operativo (no Administrador) la lista de permisos. El Administrador recibe todos los permisos en seed_rol_permisos.
@@ -160,11 +161,13 @@ PERMISOS_POR_ROL = {
         "sector_index", "sector_show",
         "entrega_index", "entrega_show",
         "comida_autorizada_index",
+        "comida_autorizada_show",
         "tipo_menu_index", "tipo_personal_index",
         "resumen_index",
     ],
     "Sector Comedor": [
         "comida_autorizada_index",
+        "comida_autorizada_show",
         "entrega_index", "entrega_show", "entrega_new",
         "personal_index", "personal_show",
         "sector_index", "sector_show",

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from flask import render_template
 from werkzeug.exceptions import HTTPException
 
-from app.utils.api_errors import api_error, es_ruta_api
+from app.utils.api.errors import api_error, es_ruta_api
 
 MENSAJES_API = {
     400: "Solicitud inválida",

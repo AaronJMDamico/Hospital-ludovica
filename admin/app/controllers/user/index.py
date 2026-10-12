@@ -5,9 +5,9 @@ from app.database.models.role import Role
 from app.database.models.sector import Sector
 from app.database.models.user import User
 from app.extensions import db
+from app.services.site_settings import get_items_per_page
 from app.utils.decorators import permission_required
 
-PER_PAGE = 10
 FILTER_KEYS = ("email", "nombre", "dni", "activo", "rol_id", "sector_id")
 SORTABLE = ("apellido", "email", "dni", "activo", "fecha_creacion")
 
@@ -36,7 +36,7 @@ def index():
     direction = "desc" if request.args.get("direction") == "desc" else "asc"
     page = request.args.get("page", 1, type=int)
 
-    pagination = User.search(filters, sort, direction, page, PER_PAGE)
+    pagination = User.search(filters, sort, direction, page, get_items_per_page())
 
     # Parámetros que deben conservarse en los links de orden y paginación
     query_args = {k: request.args[k] for k in FILTER_KEYS if request.args.get(k)}
