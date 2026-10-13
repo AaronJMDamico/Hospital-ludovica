@@ -25,7 +25,6 @@ from app.controllers.staff import staff_bp # Blueprint de personal
 from app.controllers.staff_types import staff_types_bp
 from app.controllers.menu_types import menu_types_bp
 from app.controllers.requests import requests_bp
-from app.controllers.quotas import quotas_bp
 
 from app.database.models import User
 from app.database.models.sector import Sector
@@ -463,7 +462,6 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(staff_bp)
     app.register_blueprint(deliveries_page_bp)
     app.register_blueprint(requests_bp)
-    app.register_blueprint(quotas_bp)
 
     # Registrar manejadores de errores
     register_error_handlers(app)

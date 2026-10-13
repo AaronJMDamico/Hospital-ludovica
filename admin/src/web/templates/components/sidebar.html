@@ -8,7 +8,7 @@
 			<li class="shrink-0">
 				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint == 'requests.mi_sector' else 'text-gray-300' }}" href="{{ url_for('requests.mi_sector') }}" {% if request.endpoint == 'requests.mi_sector' %}aria-current="page"{% endif %}>
 					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20"><path d="M2 18h16V8L10 2 2 8v10Zm6-2v-5h4v5H8Z"/></svg>
-					<span>Sectores</span>
+					<span>Sector</span>
 				</a>
 			</li>
 			<li class="shrink-0">
@@ -59,14 +59,6 @@
                 <span>Personal</span>
                 </a>
             </li>
-			{% endif %}
-			{% if g.current_user and g.current_user.rol.nombre == "Administrador" %}
-			<li class="shrink-0">
-				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('quotas.') else 'text-gray-300' }}" href="{{ url_for('quotas.index') }}" {% if request.endpoint and request.endpoint.startswith('quotas.') %}aria-current="page"{% endif %}>
-					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 5h14M3 10h14M3 15h14M6 3v4m8-4v4m-8 1v4m8-4v4m-8 1v4m8-4v4"/></svg>
-					<span>Cupos</span>
-				</a>
-			</li>
 			{% endif %}
 			{% if g.current_user and g.current_user.rol.nombre != "Jefe de Servicio" and has_permission("tipo_menu_index") %}
             <li class="shrink-0">
