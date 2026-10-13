@@ -25,24 +25,17 @@ from app.controllers.staff import staff_bp # Blueprint de personal
 from app.controllers.staff_types import staff_types_bp
 from app.controllers.menu_types import menu_types_bp
 from app.controllers.requests import requests_bp
+from app.controllers.settings import settings_bp
 
 from app.database.models import User
+from app.database.models.configuration import Configuration
 from app.database.models.sector import Sector
-from app.database.models import Configuration
-
-from app.services.settings import (
-    AjustesError,
-    AjustesPermisoError,
-    actualizar_ajustes,
-    obtener_ajustes,
-)
 
 from app.utils.api.cors import init_cors
 from app.utils.api.errors import es_ruta_api
 from app.utils.paginations import paginate
 from app.utils.decorators import permission_required
 
-from app.forms.settings import SettingsForm
 from src.web.handler import errores
 from src.web.handler.errores import register_error_handlers # Función para registrar manejadores de errores
 
@@ -52,7 +45,6 @@ PUBLIC_ENDPOINTS = {"loginController.login",
                     "loginController.logout", "static"}
 
 sectors = Blueprint("sectors", __name__, url_prefix="/sectores")
-settings = Blueprint("settings", __name__, url_prefix="/configuracion")
 profile = Blueprint("profile", __name__, url_prefix="/perfil")
 
 
@@ -271,29 +263,6 @@ def eliminar(sector_id):
     return redirect(url_for("sectors.index"))
 
 
-@settings.route("/", methods=["GET", "POST"])
-@permission_required("configuracion_show")
-def index():
-    puede_editar = g.current_user.has_permission("configuracion_update")
-    form = SettingsForm(obj=obtener_ajustes())
-    if form.validate_on_submit():
-        try:
-            actualizar_ajustes(
-                g.current_user,
-                items_por_pagina=form.items_por_pagina.data,
-                sitio_en_mantenimiento=form.sitio_en_mantenimiento.data,
-                mensaje_mantenimiento=form.mensaje_mantenimiento.data,
-            )
-        except AjustesPermisoError:
-            abort(403)
-        except AjustesError as e:
-            flash(str(e), "error")
-        else:
-            flash("Ajustes actualizados correctamente.", "success")
-            return redirect(url_for("settings.index"))
-    return render_template("settings/index.html", form=form, puede_editar=puede_editar)
-
-
 @profile.get("/")
 def index():
     return render_template("profile.html")
@@ -455,7 +424,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
     app.register_blueprint(sectors)
     app.register_blueprint(menu_types_bp)
     app.register_blueprint(staff_types_bp)
-    app.register_blueprint(settings)
+    app.register_blueprint(settings_bp)
     app.register_blueprint(profile)
     csrf.exempt(api_bp)
     app.register_blueprint(api_bp)
