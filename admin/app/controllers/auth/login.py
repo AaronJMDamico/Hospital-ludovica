@@ -27,7 +27,7 @@ def login():
         session["user_id"] = usuario.id
         flash("Sesión iniciada correctamente.", "success")
 
-        return redirect(url_for("home"))
+        return redirect(url_for("home.index"))
 
     return render_template("login.html", form=form)
 

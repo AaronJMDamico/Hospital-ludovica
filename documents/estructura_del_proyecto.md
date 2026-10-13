@@ -34,7 +34,9 @@ code/
 │   │   │   ├── auth/
 │   │   │   │   ├── __init__.py
 │   │   │   │   └── login.py
+│   │   │   ├── home.py
 │   │   │   ├── menu_types.py
+│   │   │   ├── sectors.py
 │   │   │   ├── staff/
 │   │   │   │   ├── __init__.py
 │   │   │   │   ├── create.py
