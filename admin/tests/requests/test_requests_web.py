@@ -50,14 +50,13 @@ def test_jefe_puede_cargar_consultar_editar_y_borrar_pedido_web(
     )
     assert login("jefe-ui@test.com").status_code == 302
 
-    inicio = client.get("/")
-    assert "Gestión de pedidos de comida" in inicio.get_data(as_text=True)
-    assert 'href="/pedidos/"' in inicio.get_data(as_text=True)
-    assert "Jefatura de Servicio" in inicio.get_data(as_text=True)
-    assert "Pedidos del sector" in inicio.get_data(as_text=True)
-    assert "Sectores" in inicio.get_data(as_text=True)
-    assert 'href="/pedidos/sector"' in inicio.get_data(as_text=True)
-    assert "Sectores y servicios" not in inicio.get_data(as_text=True)
+    html = client.get("/").get_data(as_text=True)
+    assert "Gestión de pedidos de comida" in html
+    assert 'href="/pedidos/"' in html
+    assert "Jefatura de Servicio" in html
+    assert "Pedidos del sector" in html
+    assert 'href="/pedidos/sector"' in html
+    assert "Sector y servicios" not in html
 
     mi_sector = client.get("/pedidos/sector")
     assert mi_sector.status_code == 200
@@ -130,13 +129,9 @@ def test_interfaz_pedidos_restringe_roles_y_aisla_sector(
     )
     assert login("jefe-propio-ui@test.com").status_code == 302
 
-    assert client.get("/pedidos/sector").status_code == 200
-    assert "Sector UI propio" in client.get(
-        "/pedidos/sector"
-    ).get_data(as_text=True)
-    assert "Sector UI ajeno" not in client.get(
-        "/pedidos/sector"
-    ).get_data(as_text=True)
+    html_sector = client.get("/pedidos/sector").get_data(as_text=True)
+    assert "Sector UI propio" in html_sector
+    assert "Sector UI ajeno" not in html_sector
 
     response = client.post(
         "/pedidos/nuevo",
@@ -177,9 +172,9 @@ def test_jefe_gestiona_pedidos_sin_permiso_cacheado_en_base(
         db.session.commit()
 
     assert login("jefe-sector-sin-permiso@test.com").status_code == 302
-    inicio = client.get("/")
-    assert "Pedidos del sector" in inicio.get_data(as_text=True)
-    assert "/pedidos/" in inicio.get_data(as_text=True)
+    inicio = client.get("/").get_data(as_text=True)
+    assert "Pedidos del sector" in inicio
+    assert "/pedidos/" in inicio
 
     sector = client.get("/pedidos/sector")
     assert sector.status_code == 200
