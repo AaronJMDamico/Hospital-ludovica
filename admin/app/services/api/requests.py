@@ -22,6 +22,7 @@ from app.services.audit import registrar_operacion
 ESTADO_CONFIRMADO = "Confirmado"
 CONDICION_REGULAR = "Regular"
 CONDICION_EXCEPCION = "Excepcion"
+ORDEN_COMIDAS = ("Desayuno", "Almuerzo", "Merienda", "Cena")
 
 
 class ErrorPedido(Exception):
@@ -118,14 +119,28 @@ def _cargar_comidas(items):
     }
 
 
-def _capacidad(sector_id, comida_id):
-    cantidad = db.session.scalar(
-        db.select(Quota.cantidad).where(
-            Quota.sector_id == sector_id,
-            Quota.tipo_comida_id == comida_id,
+def _capacidades_bloqueadas(sector_id, comidas):
+    """Lee y bloquea los cupos del sector y devuelve ``{comida_id: cantidad}``.
+
+    Toma un bloqueo por fila de cupo para que dos operaciones sobre el
+    mismo sector y comida no clasifiquen a la vez y superen el cupo.
+    Los bloqueos se toman siempre en el mismo orden (el fijo de las
+    comidas) para evitar deadlocks. Sin fila de cupo no hay nada que
+    bloquear y la capacidad es 0, que equivale a todo Excepción.
+    """
+    capacidades = {}
+    ordenadas = sorted(comidas.values(), key=lambda c: ORDEN_COMIDAS.index(c.nombre))
+    for comida in ordenadas:
+        cupo = db.session.scalar(
+            db.select(Quota)
+            .where(
+                Quota.sector_id == sector_id,
+                Quota.tipo_comida_id == comida.id,
+            )
+            .with_for_update()
         )
-    )
-    return cantidad or 0
+        capacidades[comida.id] = cupo.cantidad if cupo is not None else 0
+    return capacidades
 
 
 def _expandir_fechas(periodicidad, fecha_inicio, fecha_fin):
@@ -142,10 +157,18 @@ def _expandir_fechas(periodicidad, fecha_inicio, fecha_fin):
 
 
 def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
+    """Crea los detalles con condición según el cupo vigente ya bloqueado.
+
+    Recorre los ítems en orden de llegada: por cada tipo de comida, las
+    primeras personas hasta cubrir el cupo quedan Regular y el resto
+    Excepción. Cada persona ocupa una unidad sin mirar el menú, y el
+    menú se toma de su ficha y queda guardado en el detalle.
+    """
     condiciones = {
         CONDICION_REGULAR: _condicion(CONDICION_REGULAR),
         CONDICION_EXCEPCION: _condicion(CONDICION_EXCEPCION),
     }
+    capacidades = _capacidades_bloqueadas(pedido.sector_id, comidas)
     fechas_sector_comida = {}
     for item in items:
         persona = personal[item["persona_id"]]
@@ -171,7 +194,7 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
             fechas_sector_comida[clave] = int(db.session.scalar(stmt) or 0)
 
         usados = fechas_sector_comida[clave]
-        regular = usados < _capacidad(pedido.sector_id, comida.id)
+        regular = usados < capacidades[comida.id]
         condicion = (
             condiciones[CONDICION_REGULAR]
             if regular
