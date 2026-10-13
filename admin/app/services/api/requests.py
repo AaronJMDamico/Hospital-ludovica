@@ -128,6 +128,19 @@ def _capacidad(sector_id, comida_id):
     return cantidad or 0
 
 
+def _expandir_fechas(periodicidad, fecha_inicio, fecha_fin):
+    """Genera una fecha por cada día del rango, de forma inclusiva.
+
+    Las tres periodicidades crean un pedido por día: lo que cambia es
+    el rango máximo admitido para cada una, que se valida antes de
+    llegar acá.
+    """
+    return [
+        fecha_inicio + timedelta(days=offset)
+        for offset in range((fecha_fin - fecha_inicio).days + 1)
+    ]
+
+
 def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
     condiciones = {
         CONDICION_REGULAR: _condicion(CONDICION_REGULAR),
@@ -321,15 +334,13 @@ def obtener_pedido(sector_id, pedido_id):
     return _pedido_cargado(sector_id, pedido_id)
 
 
-def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items):
-    """Crea un pedido diario por fecha, compartiendo los ítems del rango."""
+def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
+                  periodicidad="diaria"):
+    """Crea un pedido por fecha según la periodicidad, en una sola transacción."""
     _exigir_sector_activo(sector_id)
     personal = _cargar_personal(items, sector_id)
     comidas = _cargar_comidas(items)
-    dias = [
-        fecha_inicio + timedelta(days=offset)
-        for offset in range((fecha_fin - fecha_inicio).days + 1)
-    ]
+    dias = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
 
     existentes = db.session.scalars(
         db.select(Request.fecha).where(

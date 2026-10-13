@@ -3,6 +3,7 @@ from datetime import date
 
 COMIDAS = ("Desayuno", "Almuerzo", "Merienda", "Cena")
 ESTADOS = ("Confirmado", "Autorizado", "Rechazado")
+PERIODICIDADES = ("diaria", "semanal", "mensual")
 MAX_DIAS_RANGO = 31
 MAX_ITEMS = 2000
 
@@ -78,12 +79,40 @@ def _validar_items(items):
     return normalizados, errores
 
 
+def _validar_detalle_comidas(detalle):
+    """Valida el detalle por comida y lo convierte a ítems planos."""
+    if detalle is None:
+        return [], {}
+    if not isinstance(detalle, dict):
+        return [], {"detalle": "El detalle debe ser un objeto con las comidas como claves."}
+    convertidos = []
+    errores = {}
+    for clave, personas in detalle.items():
+        comida = _canonizar_opcion(clave, COMIDAS)
+        if comida is None:
+            errores["detalle"] = f"Comida desconocida: {clave}."
+            continue
+        if not isinstance(personas, list):
+            errores[f"detalle.{comida}"] = "Debe ser una lista de personas."
+            continue
+        for persona_id in personas:
+            if (
+                isinstance(persona_id, bool)
+                or not isinstance(persona_id, int)
+                or persona_id <= 0
+            ):
+                errores[f"detalle.{comida}"] = "Cada persona debe ser un entero positivo."
+                continue
+            convertidos.append({"persona_id": persona_id, "tipo_comida": comida})
+    return convertidos, errores
+
+
 def validar_creacion_pedidos(cuerpo):
-    """Valida fechas e ítems; el sector y el menú nunca vienen del cliente."""
+    """Valida periodicidad, fechas e ítems; el sector y el menú nunca vienen del cliente."""
     if not isinstance(cuerpo, dict):
         return {}, {"cuerpo": "El cuerpo debe ser un objeto JSON."}
     errores = {}
-    permitidos = {"fecha_inicio", "fecha_fin", "items"}
+    permitidos = {"fecha_inicio", "fecha_fin", "items", "periodicidad", "detalle"}
     if "sector_id" in cuerpo:
         errores["sector_id"] = "El sector se obtiene del usuario autenticado."
     campos_desconocidos = set(cuerpo) - permitidos
@@ -94,6 +123,13 @@ def validar_creacion_pedidos(cuerpo):
             + "."
         )
 
+    if "periodicidad" not in cuerpo:
+        periodicidad = "diaria"
+    else:
+        periodicidad = _canonizar_opcion(cuerpo.get("periodicidad"), PERIODICIDADES)
+        if periodicidad is None:
+            errores["periodicidad"] = "Debe ser diaria, semanal o mensual."
+
     inicio = _fecha_iso(cuerpo.get("fecha_inicio"))
     fin = _fecha_iso(cuerpo.get("fecha_fin"))
     if inicio is None:
@@ -103,14 +139,35 @@ def validar_creacion_pedidos(cuerpo):
     if inicio is not None and fin is not None:
         if fin < inicio:
             errores["fecha_fin"] = "No puede ser anterior a fecha_inicio."
-        elif (fin - inicio).days + 1 > MAX_DIAS_RANGO:
-            errores["fecha_fin"] = (
-                f"El rango no puede superar {MAX_DIAS_RANGO} días."
-            )
+        else:
+            maximos = {"diaria": 1, "semanal": 7, "mensual": MAX_DIAS_RANGO}
+            maximo = maximos.get(periodicidad, MAX_DIAS_RANGO)
+            if (fin - inicio).days + 1 > maximo:
+                if maximo == 1:
+                    errores["fecha_fin"] = (
+                        "La periodicidad diaria admite una sola fecha."
+                    )
+                elif maximo == 7:
+                    errores["fecha_fin"] = (
+                        "La periodicidad semanal admite hasta 7 días."
+                    )
+                else:
+                    errores["fecha_fin"] = (
+                        f"El rango no puede superar {MAX_DIAS_RANGO} días."
+                    )
 
-    items, errores_items = _validar_items(cuerpo.get("items"))
+    crudos = []
+    if isinstance(cuerpo.get("items"), list):
+        crudos.extend(cuerpo.get("items"))
+    elif "items" in cuerpo:
+        errores["items"] = "Debe incluir al menos una persona y comida."
+    convertidos, errores_detalle = _validar_detalle_comidas(cuerpo.get("detalle"))
+    errores.update(errores_detalle)
+    crudos.extend(convertidos)
+    items, errores_items = _validar_items(crudos)
     errores.update(errores_items)
     return {
+        "periodicidad": periodicidad if periodicidad is not None else "diaria",
         "fecha_inicio": inicio,
         "fecha_fin": fin,
         "items": items,

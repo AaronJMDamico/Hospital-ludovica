@@ -1,5 +1,5 @@
 """Consulta y gestión de pedidos nominados por el Jefe de Servicio."""
-from flask import g, jsonify, request
+from flask import current_app, g, jsonify, request
 
 from app.controllers.api import api_bp
 from app.extensions import db
@@ -195,9 +195,15 @@ def crear_pedido():
             datos["fecha_inicio"],
             datos["fecha_fin"],
             datos["items"],
+            periodicidad=datos["periodicidad"],
         )
     except ErrorPedido as error:
         return _traducir_error(error)
+    current_app.logger.info(
+        "Pedidos creados (usuario_id=%s, pedidos=%s).",
+        g.current_user.id,
+        [pedido.id for pedido in pedidos],
+    )
     respuesta = [
         _serializar_pedido(pedido, incluir_detalles=True)
         for pedido in pedidos
