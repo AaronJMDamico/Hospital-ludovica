@@ -158,6 +158,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/personnel` | Los tres roles operativos | Busca y lista personal con filtros y paginación. |
 | GET | `/api/personnel/{id}` | Los tres roles operativos | Devuelve el detalle de una persona dentro del alcance del usuario. |
 | GET | `/api/sectors/{id}/personnel` | Los tres roles operativos | Lista el personal asignado a un sector. |
+| PUT | `/api/personnel/{id}` | Jefe de Servicio y Servicio de Alimentacion | Modifica una persona y permite cambiar su tipo según las reglas del rol. |
 | GET | `/api/requests` | Jefe de Servicio | Lista pedidos del sector, con filtros, paginación y resumen. |
 | POST | `/api/requests` | Jefe de Servicio | Crea pedidos diarios nominados para un rango de fechas. |
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
@@ -232,6 +233,23 @@ su propio sector.
 
 **Errores**: 400 si los filtros son inválidos; 401 si el token no es válido;
 403 si el Jefe solicita un sector ajeno; 404 si el sector no existe.
+
+### PUT /api/personnel/{person_id}
+
+Reemplaza los datos de una persona. El body requiere `dni`, `nombre`,
+`apellido`, `tipo_personal_id` y `tipo_menu_id`. Para Personal Fijo también
+requiere `sector_id`; los Residentes deben enviarse sin sector.
+
+Servicio de Alimentacion puede modificar cualquier persona. Un Jefe de
+Servicio solo puede modificar Personal Fijo de su propio sector y no puede
+convertirlo en Residente ni trasladarlo a otro sector. Servicio de
+Alimentacion puede realizar las transiciones Personal Fijo ↔ Residente; al
+pasar a Residente se elimina el sector y al pasar a Personal Fijo el sector
+es obligatorio.
+
+**Errores**: 400 si los datos son inválidos; 401 si el token no es válido;
+403 si la persona o el sector están fuera del alcance del Jefe; 404 si la
+persona no existe; 409 si el DNI ya pertenece a otra persona.
 
 ### GET /api/requests
 

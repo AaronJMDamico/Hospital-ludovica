@@ -219,3 +219,122 @@ def test_alimentacion_crea_residente_y_rechaza_dni_duplicado(
     assert creado.status_code == 201
     assert creado.get_json()["sector"] is None
     assert_error(client.post("/api/personnel", json=cuerpo, headers=headers), 409)
+
+
+def test_alimentacion_actualiza_y_cambia_tipo_de_personal(
+    client, flask_app, api_auth
+):
+    sector = _crear_sector(flask_app, "Sector modificación")
+    residente = _crear_persona(
+        flask_app, None, "Residente", "30966666", "Irene", "Residente"
+    )
+    fijo = _crear_persona(
+        flask_app, sector, "Personal Fijo", "30955555", "Jorge", "Fijo"
+    )
+    with flask_app.app_context():
+        residente_tipo = StaffType.query.filter_by(nombre="Residente").one()
+        fijo_tipo = StaffType.query.filter_by(nombre="Personal Fijo").one()
+        menu = MenuType.query.filter_by(nombre="General").one()
+    headers = api_auth("Servicio de Alimentacion")
+
+    convertido = client.put(
+        f"/api/personnel/{residente}",
+        json={
+            "dni": "30966666",
+            "nombre": "Irene Actualizada",
+            "apellido": "Fija",
+            "tipo_personal_id": fijo_tipo.id,
+            "tipo_menu_id": menu.id,
+            "sector_id": sector,
+        },
+        headers=headers,
+    )
+    assert convertido.status_code == 200
+    assert convertido.get_json()["sector"]["id"] == sector
+
+    vuelto_residente = client.put(
+        f"/api/personnel/{fijo}",
+        json={
+            "dni": "30955555",
+            "nombre": "Jorge",
+            "apellido": "Residente",
+            "tipo_personal_id": residente_tipo.id,
+            "tipo_menu_id": menu.id,
+        },
+        headers=headers,
+    )
+    assert vuelto_residente.status_code == 200
+    assert vuelto_residente.get_json()["sector"] is None
+
+
+def test_jefe_no_puede_modificar_residente_ni_trasladar_personal(
+    client, flask_app, api_auth
+):
+    propio = _crear_sector(flask_app, "Sector propio modificación")
+    ajeno = _crear_sector(flask_app, "Sector ajeno modificación")
+    persona = _crear_persona(
+        flask_app, propio, "Personal Fijo", "30944444", "Laura", "Fija"
+    )
+    with flask_app.app_context():
+        tipo = StaffType.query.filter_by(nombre="Personal Fijo").one()
+        menu = MenuType.query.filter_by(nombre="General").one()
+    headers = api_auth("Jefe de Servicio", sector_id=propio)
+
+    respuesta = client.put(
+        f"/api/personnel/{persona}",
+        json={
+            "dni": "30944444",
+            "nombre": "Laura",
+            "apellido": "Trasladada",
+            "tipo_personal_id": tipo.id,
+            "tipo_menu_id": menu.id,
+            "sector_id": ajeno,
+        },
+        headers=headers,
+    )
+    assert_error(respuesta, 403)
+
+
+def test_modificacion_rechaza_dni_duplicado_y_persona_inexistente(
+    client, flask_app, api_auth
+):
+    sector = _crear_sector(flask_app, "Sector conflicto")
+    primera = _crear_persona(
+        flask_app, sector, "Personal Fijo", "30933333", "Marta", "Una"
+    )
+    segunda = _crear_persona(
+        flask_app, sector, "Personal Fijo", "30922222", "Nora", "Dos"
+    )
+    with flask_app.app_context():
+        tipo = StaffType.query.filter_by(nombre="Personal Fijo").one()
+        menu = MenuType.query.filter_by(nombre="General").one()
+    headers = api_auth("Servicio de Alimentacion")
+
+    respuesta = client.put(
+        f"/api/personnel/{segunda}",
+        json={
+            "dni": "30933333",
+            "nombre": "Nora",
+            "apellido": "Duplicada",
+            "tipo_personal_id": tipo.id,
+            "tipo_menu_id": menu.id,
+            "sector_id": sector,
+        },
+        headers=headers,
+    )
+    assert_error(respuesta, 409)
+    assert_error(
+        client.put(
+            "/api/personnel/999999",
+            json={
+                "dni": "30911111",
+                "nombre": "Persona",
+                "apellido": "Inexistente",
+                "tipo_personal_id": tipo.id,
+                "tipo_menu_id": menu.id,
+                "sector_id": sector,
+            },
+            headers=headers,
+        ),
+        404,
+    )

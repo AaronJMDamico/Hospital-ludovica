@@ -137,3 +137,26 @@ def crear_personal():
     except ErrorPersonal as error:
         return api_error(error.codigo, error.mensaje, error.detalles)
     return jsonify(_serializar_personal(persona)), 201
+
+
+@api_bp.put("/personnel/<int:person_id>")
+@token_required
+@api_permission_required("personal_update")
+def actualizar_personal(person_id):
+    persona = servicio.obtener_personal(person_id)
+    if persona is None:
+        return api_error(404, "El recurso no existe")
+
+    datos, errores = validar_personal(request.get_json(silent=True))
+    if errores:
+        return api_error(400, "Solicitud inválida", detalles=errores)
+    try:
+        persona = servicio.actualizar_personal(
+            g.current_user,
+            persona,
+            datos,
+            sector_jefe=sector_del_jefe(),
+        )
+    except ErrorPersonal as error:
+        return api_error(error.codigo, error.mensaje, error.detalles)
+    return jsonify(_serializar_personal(persona)), 200
