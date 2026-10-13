@@ -25,3 +25,4 @@ from app.controllers.api import requests  # noqa: F401 (registra las rutas de pe
 from app.controllers.api import quotas  # noqa: F401 (registra las rutas de cupos)
 from app.controllers.api import authorized_meals # noqa: F401 (registra las rutas de comidas autorizadas)
 from app.controllers.api import deliveries  # noqa: F401 (registra las rutas de entregas)
+from app.controllers.api import summaries   # noqa: F401 (registra las rutas de resumenes)

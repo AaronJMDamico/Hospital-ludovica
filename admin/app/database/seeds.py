@@ -37,6 +37,12 @@ from app.database.models.catalogues import (
     RequestState,
     StaffType,
 )
+from datetime import date, datetime, time, timedelta
+
+from app.database.models.authorization import Authorization, AuthorizationDetail
+from app.database.models.delivery import Delivery, DeliveryDetail
+from app.database.models.request import Request, RequestDetail
+from app.database.models.staff import Staff
 from app.database.models.configuration import Configuration
 from app.database.models.permission import Permission
 from app.database.models.role import Role, RolePermission
@@ -177,6 +183,48 @@ ADMIN_EMAIL = "admin@hospital-ludovica.gob.ar"
 ADMIN_PASSWORD_INICIAL = "CambiarInmediatamente123"
 ADMIN_DNI = "00000000"
 
+# ---------------------------------------------------------------------------
+# Datos de demostración para los resúmenes
+# ---------------------------------------------------------------------------
+# Solo para desarrollo: generan 10 pedidos, 10 autorizaciones y 10 entregas
+# para poder probar /api/summaries/* y la pantalla de resúmenes.
+
+# Cinco sectores (ya cargados por seed_sectores) con dos personas cada uno.
+SECTORES_DEMO = [
+    "Quirofano",
+    "Laboratorio De Guardia",
+    "Hemoterapia",
+    "Rayos",
+    "Esterilizacion",
+]
+
+PERSONAL_DEMO = [
+    # (sector, dni, nombre, apellido, tipo de menú)
+    ("Quirofano", "90000001", "Lucia", "Fernandez", "General"),
+    ("Quirofano", "90000002", "Martin", "Gomez", "Vegetariano"),
+    ("Laboratorio De Guardia", "90000003", "Sofia", "Ramirez", "General"),
+    ("Laboratorio De Guardia", "90000004", "Diego", "Acosta", "Celiaco"),
+    ("Hemoterapia", "90000005", "Carla", "Benitez", "Vegetariano"),
+    ("Hemoterapia", "90000006", "Pablo", "Sosa", "General"),
+    ("Rayos", "90000007", "Valeria", "Molina", "General"),
+    ("Rayos", "90000008", "Nicolas", "Ibarra", "Celiaco"),
+    ("Esterilizacion", "90000009", "Julieta", "Rios", "Vegetariano"),
+    ("Esterilizacion", "90000010", "Gaston", "Paz", "General"),
+]
+
+# Cada sector pide dos días: uno en septiembre y otro en octubre (así se
+# prueba agrupar por mes y por semana). Los sectores se desfasan un día.
+FECHAS_BASE = (date(2026, 9, 21), date(2026, 10, 5))
+
+# Comidas que se piden en cada uno de los dos días de cada sector.
+COMIDAS_POR_DIA = (("Almuerzo", "Cena"), ("Desayuno", "Almuerzo"))
+
+# Los pedidos se numeran 0..9 (sector * 2 + día). Estos casos hacen que las
+# diferencias de los resúmenes no sean todas cero:
+PEDIDOS_RECHAZADOS = {4, 9}   # ninguna comida autorizada
+PEDIDOS_PARCIALES = {1, 6}    # se autoriza todo menos la última comida
+MOTIVO_RECHAZO_DEMO = "Excede el cupo disponible del sector."
+ENTREGAS_DEMO = 10            # cantidad de operaciones de entrega a crear
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -345,6 +393,138 @@ def seed_usuario_admin():
     )
     db.session.commit()
 
+def seed_datos_demo():
+    """Carga personal, pedidos, autorizaciones y entregas de demostración.
+
+    Resultado: 10 pedidos (40 comidas solicitadas), 10 autorizaciones y 10
+    entregas, repartidos en 5 sectores y 2 meses. Totales esperados en los
+    resúmenes: 40 pedidas, 30 autorizadas y 10 entregadas.
+
+    Es idempotente: cada fila se busca por su clave natural (sector+fecha,
+    pedido+comida+persona, pedido, detalle autorizado, responsable+hora)
+    antes de crearse. Todo se atribuye al usuario Administrador para no
+    depender de otros usuarios. Requiere que ya existan los catálogos,
+    sectores y el usuario Administrador.
+    """
+    admin = User.query.filter_by(email=ADMIN_EMAIL).first()
+    tipo_fijo = StaffType.query.filter_by(nombre="Personal Fijo").first()
+    if admin is None or tipo_fijo is None:
+        raise RuntimeError(
+            "Faltan el usuario Administrador o los catálogos. Ejecutar el "
+            "resto de los seeds antes de seed_datos_demo()."
+        )
+
+    sectores = {s.nombre: s for s in Sector.query.all()}
+    menus = {m.nombre: m for m in MenuType.query.all()}
+    comidas = {c.nombre: c for c in FoodType.query.all()}
+    estados = {e.nombre: e for e in RequestState.query.all()}
+    condiciones = {c.nombre: c for c in RequestCondition.query.all()}
+
+    # 1) Personal: es quien figura en cada solicitud nominada.
+    personal = {nombre: [] for nombre in SECTORES_DEMO}
+    for sector, dni, nombre, apellido, menu in PERSONAL_DEMO:
+        persona, _ = _get_or_create(
+            Staff,
+            dni=dni,
+            defaults={
+                "nombre": nombre,
+                "apellido": apellido,
+                "activo": True,
+                "tipo_personal_id": tipo_fijo.id,
+                "tipo_menu_id": menus[menu].id,
+                "sector_id": sectores[sector].id,
+            },
+        )
+        personal[sector].append(persona)
+
+    # 2) Pedidos, sus solicitudes y la resolución de cada uno.
+    # ``candidatas`` guarda los almuerzos autorizados, que son los que luego
+    # se entregan: el resto queda "autorizado y no entregado" a propósito,
+    # para que el resumen de entregas muestre una diferencia.
+    candidatas = []
+    for i, sector in enumerate(SECTORES_DEMO):
+        for dia in (0, 1):
+            n = i * 2 + dia
+            fecha = FECHAS_BASE[dia] + timedelta(days=i)
+            rechazado = n in PEDIDOS_RECHAZADOS
+
+            pedido, _ = _get_or_create(
+                Request,
+                sector_id=sectores[sector].id,
+                fecha=fecha,
+                defaults={
+                    "estado_pedido_id": estados[
+                        "Rechazado" if rechazado else "Autorizado"].id,
+                    "creado_por_id": admin.id,
+                },
+            )
+
+            # Solicitudes: cada persona pide las comidas del día. La segunda
+            # persona del segundo día se marca como "Excepcion".
+            solicitudes = []
+            for orden, persona in enumerate(personal[sector]):
+                for comida in COMIDAS_POR_DIA[dia]:
+                    condicion = "Excepcion" if (dia == 1 and orden == 1) else "Regular"
+                    detalle, _ = _get_or_create(
+                        RequestDetail,
+                        pedido_id=pedido.id,
+                        tipo_comida_id=comidas[comida].id,
+                        persona_id=persona.id,
+                        defaults={
+                            "tipo_menu_id": persona.tipo_menu_id,
+                            "condicion_id": condiciones[condicion].id,
+                        },
+                    )
+                    solicitudes.append((persona, comida, detalle))
+
+            # Autorización: se resuelve el día anterior a la comida.
+            autorizacion, _ = _get_or_create(
+                Authorization,
+                pedido_id=pedido.id,
+                defaults={
+                    "usuario_id": admin.id,
+                    "fecha_hora": datetime.combine(
+                        fecha - timedelta(days=1), time(15, 0)),
+                    "motivo_rechazo": MOTIVO_RECHAZO_DEMO if rechazado else None,
+                },
+            )
+
+            almuerzos = {}
+            for pos, (persona, comida, detalle) in enumerate(solicitudes):
+                es_ultima = pos == len(solicitudes) - 1
+                autorizada = not rechazado and not (
+                    n in PEDIDOS_PARCIALES and es_ultima)
+                aut_detalle, _ = _get_or_create(
+                    AuthorizationDetail,
+                    autorizacion_id=autorizacion.id,
+                    pedido_detalle_id=detalle.id,
+                    defaults={"autorizada": autorizada},
+                )
+                if autorizada and comida == "Almuerzo":
+                    almuerzos[persona.id] = aut_detalle
+
+            for persona in personal[sector]:
+                if persona.id in almuerzos:
+                    candidatas.append((fecha, persona, almuerzos[persona.id]))
+
+    # 3) Entregas: una operación por persona que retira su almuerzo.
+    for fecha, persona, aut_detalle in candidatas[:ENTREGAS_DEMO]:
+        entrega, _ = _get_or_create(
+            Delivery,
+            responsable_id=persona.id,
+            fecha_hora=datetime.combine(fecha, time(12, 30)),
+            defaults={"usuario_id": admin.id},
+        )
+        _get_or_create(
+            DeliveryDetail,
+            autorizacion_detalle_id=aut_detalle.id,
+            defaults={
+                "entrega_id": entrega.id,
+                "tipo_menu_id": persona.tipo_menu_id,
+            },
+        )
+
+    db.session.commit()
 
 # ---------------------------------------------------------------------------
 # Orquestador
@@ -378,6 +558,9 @@ def run_seeds():
 
     # 5. Usuario administrador inicial (depende del rol Administrador).
     seed_usuario_admin()
+
+    # 6. Datos de demostración para los resúmenes (dependen de todo lo anterior).
+    seed_datos_demo()
 
     print("Seed completado correctamente.")
 
