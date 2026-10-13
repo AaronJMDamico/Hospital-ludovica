@@ -155,7 +155,9 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/quotas/{id}` | Roles autenticados con permiso de consulta | Devuelve un cupo (el Jefe de Servicio, solo de su sector). |
 | POST | `/api/quotas` | Servicio de Alimentación | Crea un cupo. |
 | PUT | `/api/quotas/{id}` | Servicio de Alimentación | Reemplaza sector, comida y cantidad de un cupo. |
-| GET | `/api/personnel` | Jefe de Servicio | Lista personal activo fijo del sector y residentes activos. |
+| GET | `/api/personnel` | Los tres roles operativos | Busca y lista personal con filtros y paginación. |
+| GET | `/api/personnel/{id}` | Los tres roles operativos | Devuelve el detalle de una persona dentro del alcance del usuario. |
+| GET | `/api/sectors/{id}/personnel` | Los tres roles operativos | Lista el personal asignado a un sector. |
 | GET | `/api/requests` | Jefe de Servicio | Lista pedidos del sector, con filtros, paginación y resumen. |
 | POST | `/api/requests` | Jefe de Servicio | Crea pedidos diarios nominados para un rango de fechas. |
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
@@ -171,7 +173,26 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 
 ### GET /api/personnel
 
-Devuelve el personal activo que el Jefe puede nominar: personal fijo de su sector y todo el personal de tipo Residente que no tiene sector. El menú informado es el menú predeterminado de la ficha de cada persona. No acepta un sector como parámetro.
+Busca y lista personal. Por defecto devuelve únicamente personas activas. El
+resultado se pagina con un máximo de 25 elementos por página.
+
+**Parámetros de query**
+
+| Parámetro | Descripción |
+|---|---|
+| `dni` | Coincidencia parcial por DNI. |
+| `nombre` | Filtra por nombre. |
+| `apellido` | Filtra por apellido. |
+| `q` | Búsqueda combinada por nombre y apellido; se conserva para compatibilidad con la pantalla web. |
+| `sector` | Id del sector. |
+| `tipo_personal` | Id o nombre del tipo de personal. |
+| `estado` | `activo` (predeterminado), `inactivo` o `todos`. |
+| `page` | Página solicitada. |
+| `per_page` | Cantidad solicitada, entre 1 y 25. |
+
+Para un Jefe de Servicio el backend fuerza el alcance a personal fijo de su
+sector y residentes sin sector, independientemente de los filtros enviados.
+Servicio de Alimentación y Sector Comedor pueden consultar todos los sectores.
 
 **Respuesta 200**
 
@@ -192,7 +213,25 @@ Devuelve el personal activo que el Jefe puede nominar: personal fijo de su secto
 }
 ```
 
-**Errores**: 401 si el token no es válido; 403 si el rol no es Jefe de Servicio, falta el permiso o el Jefe no tiene sector asignado.
+**Errores**: 400 si los filtros son inválidos; 401 si el token no es válido;
+403 si falta el permiso o el Jefe no tiene sector asignado.
+
+### GET /api/personnel/{person_id}
+
+Devuelve el detalle de una persona. Un Jefe de Servicio solo puede consultar
+personal fijo de su sector o residentes sin sector.
+
+**Errores**: 401 si el token no es válido; 403 si la persona está fuera del
+alcance del Jefe; 404 si no existe.
+
+### GET /api/sectors/{sector_id}/personnel
+
+Lista el personal asignado al sector indicado, con los mismos filtros y
+paginación de `GET /api/personnel`. Un Jefe de Servicio solo puede solicitar
+su propio sector.
+
+**Errores**: 400 si los filtros son inválidos; 401 si el token no es válido;
+403 si el Jefe solicita un sector ajeno; 404 si el sector no existe.
 
 ### GET /api/requests
 

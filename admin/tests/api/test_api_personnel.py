@@ -1,0 +1,221 @@
+"""Pruebas de consulta y alcance de la API de personal."""
+
+from app.database.models import MenuType, Sector, Staff, StaffType
+from app.extensions import db
+from tests.api.api_helpers import api_auth, assert_error
+
+
+def _crear_sector(flask_app, nombre):
+    with flask_app.app_context():
+        sector = Sector(nombre=nombre)
+        db.session.add(sector)
+        db.session.commit()
+        return sector.id
+
+
+def _crear_persona(flask_app, sector_id, tipo, dni, nombre, apellido, activo=True):
+    with flask_app.app_context():
+        tipo_personal = StaffType.query.filter_by(nombre=tipo).one()
+        menu = MenuType.query.filter_by(nombre="General").one()
+        persona = Staff(
+            dni=dni,
+            nombre=nombre,
+            apellido=apellido,
+            activo=activo,
+            tipo_personal_id=tipo_personal.id,
+            tipo_menu_id=menu.id,
+            sector_id=sector_id,
+        )
+        db.session.add(persona)
+        db.session.commit()
+        return persona.id
+
+
+def test_jefe_solo_ve_su_sector_y_residentes(flask_app, client, api_auth):
+    propio = _crear_sector(flask_app, "Sector propio")
+    ajeno = _crear_sector(flask_app, "Sector ajeno")
+    fijo = _crear_persona(
+        flask_app, propio, "Personal Fijo", "30111111", "Ana", "Propia"
+    )
+    _crear_persona(
+        flask_app, ajeno, "Personal Fijo", "30222222", "Bruno", "Ajeno"
+    )
+    residente = _crear_persona(
+        flask_app, None, "Residente", "30333333", "Carla", "Residente"
+    )
+    _crear_persona(
+        flask_app, propio, "Personal Fijo", "30444444", "Diego", "Inactivo", False
+    )
+
+    respuesta = client.get(
+        "/api/personnel",
+        headers=api_auth("Jefe de Servicio", sector_id=propio),
+    )
+
+    assert respuesta.status_code == 200
+    ids = {item["id"] for item in respuesta.get_json()["items"]}
+    assert ids == {fijo, residente}
+
+
+def test_nombre_apellido_y_q_se_aplican_como_filtros(client, flask_app, api_auth):
+    sector = _crear_sector(flask_app, "Sector filtros")
+    ana = _crear_persona(
+        flask_app, sector, "Personal Fijo", "30555555", "Ana María", "Gómez"
+    )
+    _crear_persona(
+        flask_app, sector, "Personal Fijo", "30666666", "Ana", "Pérez"
+    )
+    headers = api_auth("Servicio de Alimentacion")
+
+    respuesta = client.get(
+        "/api/personnel?nombre=Ana&apellido=Gómez&q=María",
+        headers=headers,
+    )
+
+    assert respuesta.status_code == 200
+    assert [item["id"] for item in respuesta.get_json()["items"]] == [ana]
+
+
+def test_personal_global_pagina_como_maximo_25(client, flask_app, api_auth):
+    sector = _crear_sector(flask_app, "Sector paginado")
+    for indice in range(26):
+        _crear_persona(
+            flask_app,
+            sector,
+            "Personal Fijo",
+            f"31{indice:06d}",
+            f"Nombre {indice}",
+            "Paginado",
+        )
+
+    respuesta = client.get(
+        "/api/personnel?per_page=25",
+        headers=api_auth("Sector Comedor"),
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.get_json()["por_pagina"] == 25
+    assert len(respuesta.get_json()["items"]) == 25
+
+
+def test_detalle_y_listado_por_sector_respetan_el_alcance(
+    client, flask_app, api_auth
+):
+    propio = _crear_sector(flask_app, "Sector detalle propio")
+    ajeno = _crear_sector(flask_app, "Sector detalle ajeno")
+    persona = _crear_persona(
+        flask_app, propio, "Personal Fijo", "30777777", "Elena", "Propia"
+    )
+    otra = _crear_persona(
+        flask_app, ajeno, "Personal Fijo", "30888888", "Fabio", "Ajeno"
+    )
+    headers = api_auth("Jefe de Servicio", sector_id=propio)
+
+    assert client.get(f"/api/personnel/{persona}", headers=headers).status_code == 200
+    assert_error(client.get(f"/api/personnel/{otra}", headers=headers), 403)
+    assert client.get(
+        f"/api/sectors/{propio}/personnel", headers=headers
+    ).status_code == 200
+    assert_error(
+        client.get(f"/api/sectors/{ajeno}/personnel", headers=headers), 403
+    )
+
+
+def test_sector_inexistente_devuelve_404(client, api_auth):
+    headers = api_auth("Servicio de Alimentacion")
+    assert_error(client.get("/api/sectors/999999/personnel", headers=headers), 404)
+
+
+def test_filtros_invalidos_devuelven_400(client, api_auth):
+    headers = api_auth("Sector Comedor")
+    assert_error(client.get("/api/personnel?estado=otro", headers=headers), 400)
+    assert_error(client.get("/api/personnel?per_page=26", headers=headers), 400)
+
+
+def test_jefe_crea_personal_fijo_en_su_sector(client, flask_app, api_auth):
+    sector = _crear_sector(flask_app, "Sector alta")
+    with flask_app.app_context():
+        tipo = StaffType.query.filter_by(nombre="Personal Fijo").one()
+        menu = MenuType.query.filter_by(nombre="General").one()
+    headers = api_auth("Jefe de Servicio", sector_id=sector)
+
+    respuesta = client.post(
+        "/api/personnel",
+        json={
+            "dni": "30999999",
+            "nombre": "Gabriela",
+            "apellido": "Alta",
+            "tipo_personal_id": tipo.id,
+            "tipo_menu_id": menu.id,
+            "sector_id": sector,
+        },
+        headers=headers,
+    )
+
+    assert respuesta.status_code == 201
+    persona = respuesta.get_json()
+    assert persona["sector"]["id"] == sector
+    assert persona["activo"] is True
+
+
+def test_jefe_no_puede_crear_personal_fuera_de_su_sector(
+    client, flask_app, api_auth
+):
+    propio = _crear_sector(flask_app, "Sector propio para alta")
+    ajeno = _crear_sector(flask_app, "Sector ajeno para alta")
+    with flask_app.app_context():
+        tipo = StaffType.query.filter_by(nombre="Personal Fijo").one()
+        menu = MenuType.query.filter_by(nombre="General").one()
+    respuesta = client.post(
+        "/api/personnel",
+        json={
+            "dni": "30999998",
+            "nombre": "Gabriela",
+            "apellido": "Ajena",
+            "tipo_personal_id": tipo.id,
+            "tipo_menu_id": menu.id,
+            "sector_id": ajeno,
+        },
+        headers=api_auth("Jefe de Servicio", sector_id=propio),
+    )
+    assert_error(respuesta, 403)
+
+
+def test_jefe_no_puede_crear_residente(client, flask_app, api_auth):
+    sector = _crear_sector(flask_app, "Sector sin residentes")
+    with flask_app.app_context():
+        tipo = StaffType.query.filter_by(nombre="Residente").one()
+        menu = MenuType.query.filter_by(nombre="General").one()
+    respuesta = client.post(
+        "/api/personnel",
+        json={
+            "dni": "30988888",
+            "nombre": "Hugo",
+            "apellido": "Residente",
+            "tipo_personal_id": tipo.id,
+            "tipo_menu_id": menu.id,
+        },
+        headers=api_auth("Jefe de Servicio", sector_id=sector),
+    )
+    assert_error(respuesta, 403)
+
+
+def test_alimentacion_crea_residente_y_rechaza_dni_duplicado(
+    client, flask_app, api_auth
+):
+    with flask_app.app_context():
+        tipo = StaffType.query.filter_by(nombre="Residente").one()
+        menu = MenuType.query.filter_by(nombre="General").one()
+    headers = api_auth("Servicio de Alimentacion")
+    cuerpo = {
+        "dni": "30977777",
+        "nombre": "Irene",
+        "apellido": "Residente",
+        "tipo_personal_id": tipo.id,
+        "tipo_menu_id": menu.id,
+    }
+
+    creado = client.post("/api/personnel", json=cuerpo, headers=headers)
+    assert creado.status_code == 201
+    assert creado.get_json()["sector"] is None
+    assert_error(client.post("/api/personnel", json=cuerpo, headers=headers), 409)
