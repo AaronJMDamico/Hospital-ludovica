@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from flask import render_template
+from flask import flash, redirect, render_template, request, url_for
+from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
 
 from app.utils.api.errors import api_error, es_ruta_api
@@ -28,6 +29,18 @@ def bad_request(e):
     if es_ruta_api():
         return api_error(400, MENSAJES_API[400])
     return e
+
+
+def csrf_error(e):
+    """Renueva el formulario de login si expiró o se perdió su sesión CSRF."""
+    if request.endpoint == "loginController.login":
+        flash(
+            "La sesión del formulario expiró. Volvé a ingresar tus credenciales.",
+            "warning",
+        )
+        return redirect(url_for("loginController.login"))
+    return e
+
 
 def not_found(e):
     if es_ruta_api():
@@ -85,6 +98,7 @@ def http_exception(e):
 
 # Función para registrar los manejadores de errores en la aplicación Flask
 def register_error_handlers(app):
+    app.register_error_handler(CSRFError, csrf_error)
     app.register_error_handler(400, bad_request)
     app.register_error_handler(401, not_auth)
     app.register_error_handler(403, forbidden)

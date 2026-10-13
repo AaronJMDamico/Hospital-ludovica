@@ -1,3 +1,4 @@
+{% set pagination_params = parametros|default({}) %}
 {# Se muestra si hay más de una página, o si hay registros en total
    aunque la página actual esté vacía (fuera de rango), para poder volver. #}
 {% if pagina.pages > 1 or (pagina.total > 0 and not pagina.items) %}
@@ -7,10 +8,10 @@
 	</span>
 	<ul class="inline-flex gap-2">
 		{% if pagina.has_prev %}
-		<li><a class="px-3 py-1 border rounded" href="{{ url_for(request.endpoint, page=pagina.prev_num) }}">Anterior</a></li>
+		<li><a class="px-3 py-1 border rounded" href="{{ url_for(request.endpoint, page=pagina.prev_num, **pagination_params) }}">Anterior</a></li>
 		{% endif %}
 		{% if pagina.has_next %}
-		<li><a class="px-3 py-1 border rounded" href="{{ url_for(request.endpoint, page=pagina.next_num) }}">Siguiente</a></li>
+		<li><a class="px-3 py-1 border rounded" href="{{ url_for(request.endpoint, page=pagina.next_num, **pagination_params) }}">Siguiente</a></li>
 		{% endif %}
 	</ul>
 </nav>

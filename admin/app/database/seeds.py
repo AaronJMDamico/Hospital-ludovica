@@ -122,7 +122,6 @@ MODULOS_CON_CRUD_COMPLETO = [
     "personal",
     "tipo_personal",
     "tipo_menu",
-    "cupo",
     "pedido",
     "entrega",
 ]
@@ -140,6 +139,8 @@ PERMISOS_ADICIONALES = [
     ("comida_autorizada_index", "Consultar comidas autorizadas"),
     ("resumen_index", "Consultar resúmenes de pedidos, autorizaciones y entregas"),
     ("comida_autorizada_show", "Consultar las comidas autorizadas de una persona"),
+    ("cupo_index", "Consultar cupos"),
+    ("cupo_show", "Consultar un cupo"),
 ]
 
 # Diccionario que asigna a cada rol operativo (no Administrador) la lista de permisos. El Administrador recibe todos los permisos en seed_rol_permisos.
@@ -155,7 +156,7 @@ PERMISOS_POR_ROL = {
     ],
     "Servicio de Alimentacion": [
         "pedido_index", "pedido_show", "pedido_autorizar", "pedido_rechazar",
-        "cupo_index", "cupo_show", "cupo_new", "cupo_update",
+        "cupo_index", "cupo_show",
         "personal_index", "personal_show", "personal_new",
         "personal_update", "personal_destroy",
         "sector_index", "sector_show",
@@ -299,7 +300,13 @@ def seed_sectores():
 
 
 def seed_permisos():
-    """Carga los permisos base siguiendo el patrón ``modulo_accion``."""
+    """Carga los permisos base y elimina los permisos obsoletos de gestión de cupos."""
+    permisos_de_escritura_de_cupos = Permission.query.filter(
+        Permission.nombre.in_(("cupo_new", "cupo_update", "cupo_destroy"))
+    ).all()
+    for permiso in permisos_de_escritura_de_cupos:
+        db.session.delete(permiso)
+
     for modulo in MODULOS_CON_CRUD_COMPLETO:
         for accion in ACCIONES_CRUD:
             nombre = f"{modulo}_{accion}"

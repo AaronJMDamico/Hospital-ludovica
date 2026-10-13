@@ -151,10 +151,14 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/menu-types` | Los tres roles | Lista los tipos de menú. |
 | GET | `/api/personnel-types` | Los tres roles | Lista los tipos de personal. |
 | GET | `/api/configuration` | Usuario autenticado | Devuelve los ajustes generales. |
-| GET | `/api/quotas` | Los tres roles | Lista los cupos (el Jefe de Servicio solo ve los de su sector). |
-| POST | `/api/quotas` | Servicio de Alimentación | Crea un cupo. |
-| GET | `/api/quotas/{id}` | Los tres roles | Devuelve un cupo (el Jefe de Servicio, solo de su sector). |
-| PUT | `/api/quotas/{id}` | Servicio de Alimentación | Modifica un cupo. |
+| GET | `/api/quotas` | Roles autenticados con permiso de consulta | Lista los cupos (el Jefe de Servicio solo ve los de su sector). |
+| GET | `/api/quotas/{id}` | Roles autenticados con permiso de consulta | Devuelve un cupo (el Jefe de Servicio, solo de su sector). |
+| GET | `/api/personnel` | Jefe de Servicio | Lista personal activo fijo del sector y residentes activos. |
+| GET | `/api/requests` | Jefe de Servicio | Lista pedidos del sector, con filtros, paginación y resumen. |
+| POST | `/api/requests` | Jefe de Servicio | Crea pedidos diarios nominados para un rango de fechas. |
+| GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
+| PUT | `/api/requests/{id}` | Jefe de Servicio | Reemplaza las nominaciones de un pedido confirmado. |
+| DELETE | `/api/requests/{id}` | Jefe de Servicio | Elimina un pedido confirmado. |
 | GET | `/api/authorized-meals` | Servicio de Alimentación y Sector Comedor | Lista las comidas autorizadas y si ya fueron entregadas. |
 | GET | `/api/authorized-meals/{person_id}` | Servicio de Alimentación y Sector Comedor | Devuelve las comidas autorizadas de una persona en una fecha. |
 | POST | `/api/deliveries` | Sector Comedor | Registra la entrega de una comida a una o varias personas. |
@@ -162,6 +166,137 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/deliveries/{id}` | Servicio de Alimentación y Sector Comedor | Devuelve el detalle de una entrega. |
 
 "Usuario autenticado" es cualquier usuario con token válido y rol con acceso a la API. Con un rol sin permiso para el endpoint, la respuesta es 403.
+
+### GET /api/personnel
+
+Devuelve el personal activo que el Jefe puede nominar: personal fijo de su sector y todo el personal de tipo Residente que no tiene sector. El menú informado es el menú predeterminado de la ficha de cada persona. No acepta un sector como parámetro.
+
+**Respuesta 200**
+
+```json
+{
+  "items": [
+    {
+      "id": 7,
+      "dni": "30111222",
+      "nombre": "Ana",
+      "apellido": "Pérez",
+      "tipo_personal": "Personal Fijo",
+      "tipo_menu": {"id": 1, "nombre": "General"},
+      "sector_id": 3
+    }
+  ],
+  "total": 1
+}
+```
+
+**Errores**: 401 si el token no es válido; 403 si el rol no es Jefe de Servicio, falta el permiso o el Jefe no tiene sector asignado.
+
+### GET /api/requests
+
+Lista únicamente los pedidos del sector asociado al usuario autenticado. El sector no se toma de parámetros del cliente. Los resultados se ordenan por fecha descendente y se paginan con un máximo de 25 pedidos por página.
+
+**Parámetros de query**
+
+| Parámetro | Valores | Descripción |
+|---|---|---|
+| `fecha_inicio` | `AAAA-MM-DD` | Incluye pedidos desde esta fecha. |
+| `fecha_fin` | `AAAA-MM-DD` | Incluye pedidos hasta esta fecha. |
+| `tipo_comida` | `Desayuno`, `Almuerzo`, `Merienda`, `Cena` | Incluye pedidos que tengan esa comida. |
+| `estado` | `Confirmado`, `Autorizado`, `Rechazado` | Filtra por estado. |
+| `page` | Entero | Página solicitada. |
+
+El resumen refleja todos los resultados que coinciden con los filtros, no solo los de la página actual. `por_estado` cuenta pedidos y `por_tipo_comida` cuenta nominaciones.
+
+**Respuesta 200**
+
+```json
+{
+  "items": [
+    {
+      "id": 12,
+      "sector": {"id": 3, "nombre": "Quirofano"},
+      "fecha_pedido": "2026-10-12",
+      "estado": "Confirmado",
+      "fecha_creacion": "2026-10-01T12:00:00Z",
+      "fecha_modificacion": null,
+      "totales": {
+        "solicitadas": 1,
+        "autorizadas": null,
+        "por_tipo_comida": [
+          {
+            "tipo_comida": "Almuerzo",
+            "solicitadas": 1,
+            "regulares": 1,
+            "excepciones": 0,
+            "autorizadas": 0,
+            "no_autorizadas": 0
+          }
+        ]
+      }
+    }
+  ],
+  "total": 1,
+  "resumen": {
+    "pedidos": 1,
+    "por_estado": [{"estado": "Confirmado", "pedidos": 1}],
+    "por_tipo_comida": [{"tipo_comida": "Almuerzo", "solicitadas": 1}]
+  },
+  "pagina": 1,
+  "paginas": 1,
+  "por_pagina": 25
+}
+```
+
+**Errores**: 400 si una fecha, comida o estado no es válida; 401 o 403 por autenticación o permisos.
+
+### POST /api/requests
+
+Crea un pedido diario por cada fecha del rango inclusivo. Se aplica la misma lista de personas y comidas a cada día. El rango puede abarcar hasta 31 días. El servidor obtiene el sector de la cuenta autenticada y completa el menú desde la ficha de cada persona; no se debe enviar `sector_id`, `tipo_menu_id` ni `condicion`.
+
+**Body**
+
+```json
+{
+  "fecha_inicio": "2026-10-12",
+  "fecha_fin": "2026-10-12",
+  "items": [
+    {"persona_id": 7, "tipo_comida": "Almuerzo"}
+  ]
+}
+```
+
+El Jefe puede incluir personal fijo activo de su sector y residentes activos sin sector. El servidor calcula `Regular` hasta cubrir el cupo del sector para esa fecha y comida; los pedidos que exceden el cupo quedan como `Excepcion`. Si no hay cupo configurado, las nominaciones quedan como `Excepcion`. Cada pedido se crea en estado `Confirmado`.
+
+**Respuesta 201**: `{ "items": [<pedido con items nominados>], "total": 1 }`. Para cada ítem se devuelven la persona, comida, menú asignado, condición y `autorizada` / `cantidad_autorizada` (ambas `null` mientras el pedido esté Confirmado).
+
+**Errores**: 400 si faltan campos, el rango o los ítems son inválidos, el sector está inactivo, o una persona no existe, está inactiva o no pertenece al sector permitido; 401 o 403 por autenticación o permisos; 409 si ya existe un pedido para una fecha del rango o una combinación nominada entra en conflicto.
+
+### GET /api/requests/{id}
+
+Devuelve el pedido y su detalle nominado solo si pertenece al sector del Jefe autenticado. Cada ítem incluye persona, tipo de comida, menú, condición y autorización. Si el pedido sigue Confirmado, los campos de autorización son `null`; si fue procesado, `autorizada` indica si se autorizó esa nominación y `cantidad_autorizada` vale `1` o `0`.
+
+**Errores**: 401 o 403 por autenticación o permisos; 404 si el pedido no existe o pertenece a otro sector.
+
+### PUT /api/requests/{id}
+
+Reemplaza la lista completa de ítems de un pedido. El body tiene la misma forma `{"items": [...]}` que el POST, pero no incluye fechas. Menú y condición se vuelven a calcular con la ficha de personal y los cupos vigentes.
+
+**Respuesta 200**: el pedido actualizado con sus ítems.
+
+**Errores**: 400 si el body o el personal no es válido; 401 o 403 por autenticación o permisos; 404 si no existe en el sector; 409 si el pedido ya está Autorizado o Rechazado, o hay un conflicto con otra nominación.
+
+### DELETE /api/requests/{id}
+
+Elimina el pedido y sus detalles únicamente mientras su estado sea Confirmado.
+
+**Respuesta 200**
+
+```json
+{"id": 12, "eliminado": true}
+```
+
+**Errores**: 401 o 403 por autenticación o permisos; 404 si no existe en el sector; 409 si ya está Autorizado o Rechazado.
 
 ### GET /api/health
 
@@ -404,15 +539,14 @@ Devuelve el detalle completo de una entrega, con la misma estructura que cada el
 
 ### Cupos
 
-Un cupo define cuántas personas de un sector pueden pedirse como solicitudes **Regulares** para un tipo de comida. Las personas que excedan ese número quedan como **Excepción**. El módulo de pedidos usa el cupo para marcar cada solicitud; los endpoints de `/api/quotas` solo administran y consultan los cupos.
+Un cupo define cuántas personas de un sector pueden pedirse como solicitudes **Regulares** para un tipo de comida. Las personas que excedan ese número quedan como **Excepción**. El módulo de pedidos usa el cupo para marcar cada solicitud. Los cupos se pueden consultar desde la API, pero la aplicación no ofrece operaciones para crearlos ni modificarlos.
 
 Reglas generales:
 
 - Hay como máximo **un cupo por sector y tipo de comida**.
 - El cupo es independiente del tipo de menú: cada persona ocupa una unidad aunque el menú sea General, Vegetariano o Celiaco.
 - Un sector sin cupo definido equivale a cupo 0 (todas sus solicitudes serían Excepción).
-- Modificar un cupo **no cambia** la condición Regular o Excepción de las solicitudes ya registradas: solo rige para los pedidos que se carguen después.
-- No hay endpoint para borrar cupos: `DELETE /api/quotas/{id}` responde 405.
+- Los cupos existentes y su historial se conservan; no hay operaciones de alta, modificación ni borrado desde la aplicación.
 
 **Formato de un cupo**
 
@@ -427,16 +561,17 @@ Reglas generales:
 }
 ```
 
-- `comida` es el nombre del tipo de comida: `Desayuno`, `Almuerzo`, `Merienda` o `Cena`. Al enviarlo se ignoran espacios y mayúsculas, y la respuesta devuelve siempre el nombre canónico.
+- `comida` es el nombre del tipo de comida: `Desayuno`, `Almuerzo`, `Merienda` o `Cena`. Al filtrar por este campo se ignoran espacios y mayúsculas.
 - `fecha_modificacion` es `null` hasta la primera modificación.
 
 **Permisos**
 
 | Rol | Listar y consultar | Crear y modificar |
 |---|---|---|
-| Servicio de Alimentación | Cupos de todos los sectores | Sí |
-| Jefe de Servicio | Solo los de su propio sector | No (403) |
-| Sector Comedor | Cupos de todos los sectores | No (403) |
+| Administrador | Cupos de todos los sectores | No |
+| Servicio de Alimentación | Cupos de todos los sectores | No |
+| Jefe de Servicio | Solo los de su propio sector | No |
+| Sector Comedor | Cupos de todos los sectores | No |
 
 El sector del Jefe de Servicio se toma siempre del usuario autenticado. Un Jefe sin sector asignado recibe 403 al listar y al consultar un cupo existente.
 
@@ -481,65 +616,13 @@ La cantidad de elementos por página sale de `items_por_pagina` en los ajustes d
 
 **Errores**: 400 (`sector` no es un entero o `comida` no es una comida válida), 401, 403 (rol sin acceso, Jefe sin sector o Jefe que pide el sector de otro).
 
-### POST /api/quotas
-
-Crea un cupo. Solo Servicio de Alimentación.
-
-**Body**
-
-```json
-{"sector_id": 5, "comida": "Almuerzo", "cantidad": 10}
-```
-
-- `sector_id`: entero, sector existente y **activo**.
-- `comida`: una de las cuatro comidas.
-- `cantidad`: entero mayor que 0 (no se aceptan textos, decimales ni booleanos).
-
-**Respuesta 201**: el cupo creado, con el formato de arriba. La operación queda registrada en el historial con el usuario que la realizó.
-
-**Errores**
-
-| Código | Motivo |
-|---|---|
-| 400 | Body que no es un objeto JSON, campos faltantes o inválidos, cantidad menor o igual a 0, sector inexistente o inactivo. `detalles` indica el campo. |
-| 401 | Token ausente o no válido. |
-| 403 | El rol no puede crear cupos. |
-| 409 | Ya existe un cupo para ese sector y esa comida. |
-
 ### GET /api/quotas/{id}
 
 Devuelve un cupo, con el formato de arriba.
 
 **Errores**: 401, 403 (rol sin acceso, Jefe sin sector o Jefe que consulta un cupo de otro sector), 404 (el cupo no existe; también para el Jefe).
 
-### PUT /api/quotas/{id}
-
-Modifica un cupo. Solo Servicio de Alimentación. Reemplaza los tres valores, por lo que el body es el mismo que el del alta:
-
-```json
-{"sector_id": 5, "comida": "Almuerzo", "cantidad": 12}
-```
-
-**Respuesta 200**: el cupo actualizado, con `fecha_modificacion` completa. La operación queda registrada en el historial.
-
-Reglas propias de la modificación:
-
-- Se aplican las mismas validaciones que en el alta (cantidad mayor que 0, sector existente y activo).
-- Si el cupo cambia de sector o de comida, la combinación resultante no puede pertenecer a otro cupo (409). Modificar un cupo sin cambiar su combinación no es conflicto.
-- **La nueva cantidad no puede ser menor a las comidas Regulares ya entregadas hoy** para el sector y la comida resultantes. Las Excepciones no cuentan, ni tampoco las entregas de otras fechas, sectores o comidas. Si la cantidad es igual o mayor, se acepta. "Hoy" es la fecha de Argentina (UTC-3).
-- Esta última regla aplica solo al modificar, no al crear.
-
-**Errores**
-
-| Código | Motivo |
-|---|---|
-| 400 | Datos faltantes o inválidos, sector inexistente o inactivo, o cantidad menor a lo ya entregado hoy (`detalles.cantidad` indica cuántas comidas se entregaron). |
-| 401 | Token ausente o no válido. |
-| 403 | El rol no puede modificar cupos. |
-| 404 | El cupo no existe. |
-| 409 | La combinación de sector y comida ya pertenece a otro cupo. |
-
-El orden de evaluación es el de siempre: 401, 403, 404 y recién después 400 y 409.
+`POST /api/quotas`, `PUT /api/quotas/{id}` y `DELETE /api/quotas/{id}` no están implementados y responden 405. No hay interfaz web para administrar cupos.
 
 
 ## 5. Cómo agregar un endpoint protegido
@@ -584,7 +667,7 @@ poetry run pytest tests/test_api_acceso.py tests/test_api_endpoints.py tests/tes
 |---|---|
 | `test_api_acceso.py` | Tokens (emisión, vencimiento, revocación), login, logout, consulta del usuario autenticado, permisos por rol y alcance por sector. |
 | `test_api_endpoints.py` | Errores en JSON, que la aplicación privada no cambia, datos generales (sectores, tipos de menú, tipos de personal y configuración) y CORS. |
-| `test_api_cupos.py` | Servicio de consulta de cupos y endpoints de cupos: permisos por rol, alcance por sector del Jefe de Servicio, alta, consulta, modificación, listado (orden, filtros y paginación) y reglas de negocio (cantidad, sector activo, cupo único, no retroactividad y validación contra lo entregado). Usa `tests/cupos_helpers.py`. |
+| `test_api_cupos.py` | Consultas de solo lectura de cupos: acceso por rol, alcance por sector del Jefe de Servicio, filtros, orden y paginación; verifica que no haya operaciones de escritura. Usa `tests/cupos_helpers.py`. |
 | `test_api_comidas_autorizadas.py` | Consulta de comidas autorizadas: filtros, estado de entrega, pedidos no autorizados y permisos por rol. |
 | `test_api_entregas.py` | Registro y consulta de entregas: acceso por rol, validación, autorización vigente, duplicados, auditoría y concurrencia (la prueba con PostgreSQL requiere `TEST_DATABASE_URL`). |
 

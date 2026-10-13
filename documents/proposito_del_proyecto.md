@@ -41,8 +41,8 @@ La falta de integración entre las etapas del circuito provoca:
 | Rol | Responsabilidad |
 |---|---|
 | **Jefe de Servicio** | Registra y consulta los pedidos nominados de su sector. Gestiona desayuno/almuerzo/merienda/cena por separado. Usa automáticamente el menú asociado a cada persona. Carga diaria, semanal o mensual. Ve cupos Regular/Excepción. Modifica pedidos solo mientras no estén autorizados o rechazados. Varios jefes pueden gestionar el mismo sector. |
-| **Servicio de Alimentación** | Revisa pedidos de todos los sectores. Autoriza o no autoriza de forma nominada, individual o masiva. Puede rechazar un pedido completo. Administra cupos. No sobrescribe el pedido original: la autorización vive separada. Obtiene totales y exporta listados. |
+| **Servicio de Alimentación** | Revisa pedidos de todos los sectores. Autoriza o no autoriza de forma nominada, individual o masiva. Puede rechazar un pedido completo. Consulta cupos, que son de solo lectura desde la aplicación. No sobrescribe el pedido original: la autorización vive separada. Obtiene totales y exporta listados. |
 | **Sector Comedor** | Busca personas por DNI/nombre/apellido. Consulta comidas autorizadas por fecha. Registra entrega de una o varias comidas en una misma operación, permitiendo retiro en representación de otros. Impide doble entrega de la misma comida. |
-| **Administrador** | (Aplicación privada, Etapa 1). Gestiona usuarios, roles, sectores, personal, tipos de menú y parámetros generales. |
+| **Administrador** | (Aplicación privada, Etapa 1). Gestiona usuarios, roles, sectores, personal, tipos de menú y parámetros generales. No administra cupos. |
 
-Reglas transversales: todos los pedidos son **nominados**; las modificaciones de datos de una persona no alteran pedidos históricos; una persona inactiva no entra en nuevos pedidos pero sigue visible en el historial; todo cambio de cupo solo afecta pedidos futuros.
+Reglas transversales: todos los pedidos son **nominados**; las modificaciones de datos de una persona no alteran pedidos históricos; una persona inactiva no entra en nuevos pedidos pero sigue visible en el historial; los cupos registrados se consultan y se aplican al clasificar nuevos pedidos.

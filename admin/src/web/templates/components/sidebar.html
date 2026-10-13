@@ -1,6 +1,27 @@
 <aside class="w-full shrink-0 bg-gray-900 text-white md:w-64">
     <nav class="p-3" aria-label="Navegación principal">
         <ul class="flex gap-1 overflow-x-auto md:flex-col">
+			{% if g.current_user and g.current_user.rol.nombre == "Jefe de Servicio" %}
+			<li class="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+				Jefatura de Servicio
+			</li>
+			<li class="shrink-0">
+				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint == 'requests.mi_sector' else 'text-gray-300' }}" href="{{ url_for('requests.mi_sector') }}" {% if request.endpoint == 'requests.mi_sector' %}aria-current="page"{% endif %}>
+					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20"><path d="M2 18h16V8L10 2 2 8v10Zm6-2v-5h4v5H8Z"/></svg>
+					<span>Sector</span>
+				</a>
+			</li>
+			<li class="shrink-0">
+				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('requests.') else 'text-gray-300' }}" href="{{ url_for('requests.index') }}" {% if request.endpoint and request.endpoint.startswith('requests.') %}aria-current="page"{% endif %}>
+					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 2.8h6l3 3V17H5V2.8h1Zm5.5 0v3.5H15M7.5 10h5M7.5 13h5"/></svg>
+					<span>Pedidos del sector</span>
+				</a>
+			</li>
+			{% endif %}
+			{% if g.current_user and g.current_user.rol.nombre == "Administrador" %}
+			<li class="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+				Administración
+			</li>
             <li class="shrink-0">
                 <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('users.') else 'text-gray-300' }}"
                    href="{{ url_for('users.index') }}" {% if request.endpoint and request.endpoint.startswith('users.')
@@ -12,6 +33,8 @@
                 <span>Usuarios</span>
                 </a>
             </li>
+			{% endif %}
+			{% if g.current_user and g.current_user.rol.nombre == "Administrador" %}
             <li class="shrink-0">
                 <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('sectors.') else 'text-gray-300' }}"
                    href="{{ url_for('sectors.index') }}" {% if request.endpoint and request.endpoint.startswith('sectors.')
@@ -23,6 +46,8 @@
                 <span>Sectores y servicios</span>
                 </a>
             </li>
+			{% endif %}
+			{% if g.current_user and g.current_user.rol.nombre == "Administrador" %}
             <li class="shrink-0">
                 <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('staff.') else 'text-gray-300' }}"
                    href="{{ url_for('staff.index') }}" {% if request.endpoint and request.endpoint.startswith('staff.')
@@ -34,6 +59,8 @@
                 <span>Personal</span>
                 </a>
             </li>
+			{% endif %}
+			{% if g.current_user and g.current_user.rol.nombre != "Jefe de Servicio" and has_permission("tipo_menu_index") %}
             <li class="shrink-0">
                 <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('menu_types.') else 'text-gray-300' }}"
                    href="{{ url_for('menu_types.index') }}" {% if request.endpoint and request.endpoint.startswith('menu_types.')
@@ -45,6 +72,8 @@
                 <span>Tipos de menú</span>
                 </a>
             </li>
+			{% endif %}
+			{% if g.current_user and g.current_user.rol.nombre != "Jefe de Servicio" and has_permission("tipo_personal_index") %}
             <li class="shrink-0">
                 <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('staff_types.') else 'text-gray-300' }}"
                    href="{{ url_for('staff_types.index') }}" {% if request.endpoint and request.endpoint.startswith('staff_types.')
@@ -56,6 +85,8 @@
                 <span>Tipos de personal</span>
                 </a>
             </li>
+			{% endif %}
+			{% if g.current_user and g.current_user.rol.nombre == "Administrador" and has_permission("configuracion_show") %}
             <li class="shrink-0">
                 <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('settings.') else 'text-gray-300' }}"
                    href="{{ url_for('settings.index') }}" {% if request.endpoint and request.endpoint.startswith('settings.')
@@ -69,6 +100,7 @@
                 <span>Configuración</span>
                 </a>
             </li>
+			{% endif %}
         </ul>
     </nav>
 </aside>
