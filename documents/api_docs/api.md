@@ -158,6 +158,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/personnel` | Los tres roles operativos | Busca y lista personal con filtros y paginación. |
 | GET | `/api/personnel/{id}` | Los tres roles operativos | Devuelve el detalle de una persona dentro del alcance del usuario. |
 | GET | `/api/sectors/{id}/personnel` | Los tres roles operativos | Lista el personal asignado a un sector. |
+| POST | `/api/personnel` | Jefe de Servicio y Servicio de Alimentacion | Crea una persona respetando las reglas de tipo y sector. |
 | PUT | `/api/personnel/{id}` | Jefe de Servicio y Servicio de Alimentacion | Modifica una persona y permite cambiar su tipo según las reglas del rol. |
 | DELETE | `/api/personnel/{id}` | Jefe de Servicio y Servicio de Alimentacion | Elimina físicamente o desactiva una persona según su historial. |
 | GET | `/api/requests` | Jefe de Servicio | Lista pedidos del sector, con filtros, paginación y resumen. |
@@ -206,17 +207,36 @@ Servicio de Alimentación y Sector Comedor pueden consultar todos los sectores.
       "dni": "30111222",
       "nombre": "Ana",
       "apellido": "Pérez",
-      "tipo_personal": "Personal Fijo",
+      "activo": true,
+      "tipo_personal": {"id": 1, "nombre": "Personal Fijo"},
       "tipo_menu": {"id": 1, "nombre": "General"},
-      "sector_id": 3
+      "sector": {"id": 3, "nombre": "Sector Comedor"}
     }
   ],
-  "total": 1
+  "total": 1,
+  "pagina": 1,
+  "paginas": 1,
+  "por_pagina": 25
 }
 ```
 
 **Errores**: 400 si los filtros son inválidos; 401 si el token no es válido;
 403 si falta el permiso o el Jefe no tiene sector asignado.
+
+### POST /api/personnel
+
+Crea una persona y la deja activa. El body requiere `dni`, `nombre`,
+`apellido`, `tipo_personal_id` y `tipo_menu_id`. Para Personal Fijo también
+requiere `sector_id`; los Residentes no deben tener sector.
+
+Servicio de Alimentacion puede crear Personal Fijo de cualquier sector y
+Residentes. Un Jefe de Servicio solo puede crear Personal Fijo en su propio
+sector; si envía un sector ajeno, el backend rechaza la operación. El sector
+del Jefe se toma del usuario autenticado.
+
+**Errores**: 400 si los datos son inválidos; 401 si el token no es válido;
+403 si el Jefe intenta crear un Residente o usar otro sector; 409 si el DNI
+ya existe.
 
 ### GET /api/personnel/{person_id}
 
@@ -271,7 +291,8 @@ Servicio de Alimentacion puede operar sobre cualquier persona.
 se devuelve como `null` porque el registro ya no existe.
 
 **Errores**: 401 si el token no es válido; 403 si la persona está fuera del
-alcance del Jefe; 404 si no existe.
+alcance del Jefe; 404 si no existe; 409 si no se puede eliminar por registros
+asociados.
 
 ### GET /api/requests
 

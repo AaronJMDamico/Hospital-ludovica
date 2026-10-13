@@ -1,6 +1,20 @@
 """Pruebas de consulta y alcance de la API de personal."""
 
-from app.database.models import Delivery, MenuType, Sector, Staff, StaffType, User
+from datetime import date
+
+from app.database.models import (
+    Delivery,
+    FoodType,
+    MenuType,
+    Request,
+    RequestCondition,
+    RequestDetail,
+    RequestState,
+    Sector,
+    Staff,
+    StaffType,
+    User,
+)
 from app.extensions import db
 from tests.api.api_helpers import api_auth, assert_error
 
@@ -372,6 +386,56 @@ def test_eliminar_con_entrega_hace_baja_logica(client, flask_app, api_auth):
     with flask_app.app_context():
         usuario = User.query.filter_by(email="alimentacion-baja@test.com").one()
         db.session.add(Delivery(usuario_id=usuario.id, responsable_id=persona))
+        db.session.commit()
+
+    respuesta = client.delete(f"/api/personnel/{persona}", headers=headers)
+
+    assert respuesta.status_code == 200
+    assert respuesta.get_json() == {
+        "id": persona,
+        "eliminado": False,
+        "activo": False,
+    }
+    with flask_app.app_context():
+        persona_db = db.session.get(Staff, persona)
+        assert persona_db is not None
+        assert persona_db.activo is False
+
+
+def test_eliminar_con_pedido_historico_hace_baja_logica(
+    client, flask_app, api_auth
+):
+    sector = _crear_sector(flask_app, "Sector baja por pedido")
+    persona = _crear_persona(
+        flask_app, sector, "Personal Fijo", "30900005", "Valeria", "Pedido"
+    )
+    headers = api_auth(
+        "Servicio de Alimentacion",
+        email="alimentacion-pedido@test.com",
+    )
+    with flask_app.app_context():
+        usuario = User.query.filter_by(email="alimentacion-pedido@test.com").one()
+        estado = RequestState.query.filter_by(nombre="Confirmado").one()
+        comida = FoodType.query.filter_by(nombre="Almuerzo").one()
+        menu = MenuType.query.filter_by(nombre="General").one()
+        condicion = RequestCondition.query.filter_by(nombre="Regular").one()
+        pedido = Request(
+            fecha=date(2026, 1, 1),
+            sector_id=sector,
+            estado_pedido_id=estado.id,
+            creado_por_id=usuario.id,
+        )
+        db.session.add(pedido)
+        db.session.flush()
+        db.session.add(
+            RequestDetail(
+                pedido_id=pedido.id,
+                tipo_comida_id=comida.id,
+                persona_id=persona,
+                tipo_menu_id=menu.id,
+                condicion_id=condicion.id,
+            )
+        )
         db.session.commit()
 
     respuesta = client.delete(f"/api/personnel/{persona}", headers=headers)
