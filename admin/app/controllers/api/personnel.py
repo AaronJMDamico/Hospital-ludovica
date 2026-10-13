@@ -160,3 +160,27 @@ def actualizar_personal(person_id):
     except ErrorPersonal as error:
         return api_error(error.codigo, error.mensaje, error.detalles)
     return jsonify(_serializar_personal(persona)), 200
+
+
+@api_bp.delete("/personnel/<int:person_id>")
+@token_required
+@api_permission_required("personal_destroy")
+def eliminar_personal(person_id):
+    persona = servicio.obtener_personal(person_id)
+    if persona is None:
+        return api_error(404, "El recurso no existe")
+    try:
+        tenia_historial = servicio.eliminar_personal(
+            g.current_user,
+            persona,
+            sector_jefe=sector_del_jefe(),
+        )
+    except ErrorPersonal as error:
+        return api_error(error.codigo, error.mensaje, error.detalles)
+    return jsonify(
+        {
+            "id": person_id,
+            "eliminado": not tenia_historial,
+            "activo": False if tenia_historial else None,
+        }
+    ), 200

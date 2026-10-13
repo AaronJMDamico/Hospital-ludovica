@@ -4,7 +4,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from app.database.models import MenuType, Sector, Staff, StaffType
+from app.database.models import Delivery, MenuType, RequestDetail, Sector, Staff, StaffType
 from app.extensions import db
 from app.services.audit import registrar_operacion
 
@@ -248,3 +248,46 @@ def actualizar_personal(actor, persona, datos, sector_jefe=None):
         db.session.rollback()
         raise ErrorPersonal(409, "Ya existe una persona con ese DNI.")
     return persona
+
+
+def eliminar_personal(actor, persona, sector_jefe=None):
+    """Elimina o desactiva una persona según sus referencias históricas."""
+    if sector_jefe is not None:
+        if persona.tipo_personal.nombre.casefold() != "personal fijo":
+            raise ErrorPersonal(
+                403, "Un Jefe de Servicio solo puede operar sobre Personal Fijo."
+            )
+        if persona.sector_id != sector_jefe:
+            raise ErrorPersonal(403, "La persona está fuera de su sector.")
+
+    tiene_pedidos = db.session.scalar(
+        db.select(db.exists().where(RequestDetail.persona_id == persona.id))
+    )
+    tiene_entregas = db.session.scalar(
+        db.select(db.exists().where(Delivery.responsable_id == persona.id))
+    )
+    tiene_historial = bool(tiene_pedidos or tiene_entregas)
+    accion = "desactivar" if tiene_historial else "eliminar"
+
+    if tiene_historial:
+        persona.activo = False
+    else:
+        db.session.delete(persona)
+
+    try:
+        db.session.flush()
+        registrar_operacion(
+            actor.id,
+            "personal",
+            persona.id,
+            accion,
+            {"tenia_historial": tiene_historial},
+        )
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise ErrorPersonal(
+            409,
+            "No se puede eliminar la persona porque tiene registros asociados.",
+        )
+    return tiene_historial

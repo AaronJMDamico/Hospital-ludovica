@@ -159,6 +159,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/personnel/{id}` | Los tres roles operativos | Devuelve el detalle de una persona dentro del alcance del usuario. |
 | GET | `/api/sectors/{id}/personnel` | Los tres roles operativos | Lista el personal asignado a un sector. |
 | PUT | `/api/personnel/{id}` | Jefe de Servicio y Servicio de Alimentacion | Modifica una persona y permite cambiar su tipo según las reglas del rol. |
+| DELETE | `/api/personnel/{id}` | Jefe de Servicio y Servicio de Alimentacion | Elimina físicamente o desactiva una persona según su historial. |
 | GET | `/api/requests` | Jefe de Servicio | Lista pedidos del sector, con filtros, paginación y resumen. |
 | POST | `/api/requests` | Jefe de Servicio | Crea pedidos diarios nominados para un rango de fechas. |
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
@@ -250,6 +251,27 @@ es obligatorio.
 **Errores**: 400 si los datos son inválidos; 401 si el token no es válido;
 403 si la persona o el sector están fuera del alcance del Jefe; 404 si la
 persona no existe; 409 si el DNI ya pertenece a otra persona.
+
+### DELETE /api/personnel/{person_id}
+
+Elimina una persona si no tiene solicitudes ni entregas históricas asociadas.
+Si tiene historial, conserva el registro y lo marca como inactivo (`activo =
+false`) para preservar la trazabilidad.
+
+Un Jefe de Servicio solo puede operar sobre Personal Fijo de su propio sector.
+Servicio de Alimentacion puede operar sobre cualquier persona.
+
+**Respuesta 200**
+
+```json
+{"id": 7, "eliminado": false, "activo": false}
+```
+
+`eliminado` es `true` cuando se realizó una baja física. En ese caso `activo`
+se devuelve como `null` porque el registro ya no existe.
+
+**Errores**: 401 si el token no es válido; 403 si la persona está fuera del
+alcance del Jefe; 404 si no existe.
 
 ### GET /api/requests
 

@@ -1,6 +1,6 @@
 """Pruebas de consulta y alcance de la API de personal."""
 
-from app.database.models import MenuType, Sector, Staff, StaffType
+from app.database.models import Delivery, MenuType, Sector, Staff, StaffType, User
 from app.extensions import db
 from tests.api.api_helpers import api_auth, assert_error
 
@@ -299,7 +299,7 @@ def test_modificacion_rechaza_dni_duplicado_y_persona_inexistente(
     client, flask_app, api_auth
 ):
     sector = _crear_sector(flask_app, "Sector conflicto")
-    primera = _crear_persona(
+    _crear_persona(
         flask_app, sector, "Personal Fijo", "30933333", "Marta", "Una"
     )
     segunda = _crear_persona(
@@ -335,6 +335,84 @@ def test_modificacion_rechaza_dni_duplicado_y_persona_inexistente(
                 "sector_id": sector,
             },
             headers=headers,
+        ),
+        404,
+    )
+
+
+def test_eliminar_sin_historial_hace_baja_fisica(client, flask_app, api_auth):
+    sector = _crear_sector(flask_app, "Sector baja física")
+    persona = _crear_persona(
+        flask_app, sector, "Personal Fijo", "30900001", "Rosa", "Sin Historial"
+    )
+    respuesta = client.delete(
+        f"/api/personnel/{persona}",
+        headers=api_auth("Servicio de Alimentacion"),
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.get_json() == {
+        "id": persona,
+        "eliminado": True,
+        "activo": None,
+    }
+    with flask_app.app_context():
+        assert db.session.get(Staff, persona) is None
+
+
+def test_eliminar_con_entrega_hace_baja_logica(client, flask_app, api_auth):
+    sector = _crear_sector(flask_app, "Sector baja lógica")
+    persona = _crear_persona(
+        flask_app, sector, "Personal Fijo", "30900002", "Sonia", "Con Historial"
+    )
+    headers = api_auth(
+        "Servicio de Alimentacion",
+        email="alimentacion-baja@test.com",
+    )
+    with flask_app.app_context():
+        usuario = User.query.filter_by(email="alimentacion-baja@test.com").one()
+        db.session.add(Delivery(usuario_id=usuario.id, responsable_id=persona))
+        db.session.commit()
+
+    respuesta = client.delete(f"/api/personnel/{persona}", headers=headers)
+
+    assert respuesta.status_code == 200
+    assert respuesta.get_json() == {
+        "id": persona,
+        "eliminado": False,
+        "activo": False,
+    }
+    with flask_app.app_context():
+        persona_db = db.session.get(Staff, persona)
+        assert persona_db is not None
+        assert persona_db.activo is False
+
+
+def test_jefe_no_puede_eliminar_residente_ni_personal_ajeno(
+    client, flask_app, api_auth
+):
+    propio = _crear_sector(flask_app, "Sector propio baja")
+    ajeno = _crear_sector(flask_app, "Sector ajeno baja")
+    residente = _crear_persona(
+        flask_app, None, "Residente", "30900003", "Tomas", "Residente"
+    )
+    ajeno_persona = _crear_persona(
+        flask_app, ajeno, "Personal Fijo", "30900004", "Ursula", "Ajena"
+    )
+    headers = api_auth("Jefe de Servicio", sector_id=propio)
+
+    assert_error(client.delete(f"/api/personnel/{residente}", headers=headers), 403)
+    assert_error(
+        client.delete(f"/api/personnel/{ajeno_persona}", headers=headers),
+        403,
+    )
+
+
+def test_eliminar_persona_inexistente_devuelve_404(client, api_auth):
+    assert_error(
+        client.delete(
+            "/api/personnel/999999",
+            headers=api_auth("Servicio de Alimentacion"),
         ),
         404,
     )
