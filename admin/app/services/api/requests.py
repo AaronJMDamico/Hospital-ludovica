@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from app.database.models import (
     FoodType,
+    MenuType,
     Quota,
     Request,
     RequestCondition,
@@ -243,6 +244,7 @@ def consulta_pedidos(sector_id, filtros):
         .options(
             selectinload(Request.detalles).options(
                 selectinload(RequestDetail.tipo_comida),
+                selectinload(RequestDetail.tipo_menu),
                 selectinload(RequestDetail.condicion),
                 selectinload(RequestDetail.autorizacion_detalle),
             ),
@@ -269,6 +271,14 @@ def consulta_pedidos(sector_id, filtros):
                 )
             )
         )
+    if filtros.get("tipo_menu") is not None:
+        stmt = stmt.where(
+            Request.detalles.any(
+                RequestDetail.tipo_menu.has(
+                    MenuType.nombre == filtros["tipo_menu"]
+                )
+            )
+        )
     return stmt
 
 
@@ -290,6 +300,14 @@ def resumen_pedidos(sector_id, filtros):
             Request.detalles.any(
                 RequestDetail.tipo_comida.has(
                     FoodType.nombre == filtros["tipo_comida"]
+                )
+            )
+        )
+    if filtros.get("tipo_menu") is not None:
+        condiciones.append(
+            Request.detalles.any(
+                RequestDetail.tipo_menu.has(
+                    MenuType.nombre == filtros["tipo_menu"]
                 )
             )
         )

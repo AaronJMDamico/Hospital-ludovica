@@ -2,7 +2,7 @@
 from flask import current_app, g, jsonify, request
 
 from app.controllers.api import api_bp
-from app.extensions import db
+from app.utils.paginations import paginate
 from app.services.api import requests as servicio
 from app.services.api.requests import ErrorPedido
 from app.utils.api.decorators import (
@@ -22,15 +22,32 @@ def _fecha_iso(fecha):
     return None if fecha is None else f"{fecha.isoformat()}Z"
 
 
-def _resumen_pedido(pedido):
-    """Resume cantidades por tipo de comida y estado de autorización."""
+def _resumen_pedido(pedido, filtros=None):
+    """Resume cantidades por tipo de comida y de menú, con condición y autorización.
+
+    Si hay filtros de comida o menú, solo cuentan las solicitudes que
+    los cumplen; sin filtros cuenta todas las nominadas.
+    """
+    filtros = filtros or {}
     por_comida = {}
+    por_menu = {}
     for detalle in pedido.detalles:
-        nombre = detalle.tipo_comida.nombre
+        nombre_comida = detalle.tipo_comida.nombre
+        nombre_menu = detalle.tipo_menu.nombre
+        if (
+            filtros.get("tipo_comida") is not None
+            and nombre_comida != filtros["tipo_comida"]
+        ):
+            continue
+        if (
+            filtros.get("tipo_menu") is not None
+            and nombre_menu != filtros["tipo_menu"]
+        ):
+            continue
         fila = por_comida.setdefault(
-            nombre,
+            nombre_comida,
             {
-                "tipo_comida": nombre,
+                "tipo_comida": nombre_comida,
                 "solicitadas": 0,
                 "regulares": 0,
                 "excepciones": 0,
@@ -38,32 +55,49 @@ def _resumen_pedido(pedido):
                 "no_autorizadas": 0,
             },
         )
-        fila["solicitadas"] += 1
-        if detalle.condicion.nombre == "Regular":
-            fila["regulares"] += 1
-        else:
-            fila["excepciones"] += 1
-        if pedido.estado_pedido.nombre != "Confirmado":
-            autorizada = bool(
-                detalle.autorizacion_detalle
-                and detalle.autorizacion_detalle.autorizada
-            )
-            fila["autorizadas" if autorizada else "no_autorizadas"] += 1
+        fila_menu = por_menu.setdefault(
+            nombre_menu,
+            {
+                "tipo_menu": nombre_menu,
+                "solicitadas": 0,
+                "regulares": 0,
+                "excepciones": 0,
+                "autorizadas": 0,
+                "no_autorizadas": 0,
+            },
+        )
+        for actual in (fila, fila_menu):
+            actual["solicitadas"] += 1
+            if detalle.condicion.nombre == "Regular":
+                actual["regulares"] += 1
+            else:
+                actual["excepciones"] += 1
+            if pedido.estado_pedido.nombre != "Confirmado":
+                autorizada = bool(
+                    detalle.autorizacion_detalle
+                    and detalle.autorizacion_detalle.autorizada
+                )
+                actual["autorizadas" if autorizada else "no_autorizadas"] += 1
+            else:
+                actual["no_autorizadas"] += 1
 
     return {
         "solicitadas": sum(fila["solicitadas"] for fila in por_comida.values()),
+        "regulares": sum(fila["regulares"] for fila in por_comida.values()),
+        "excepciones": sum(fila["excepciones"] for fila in por_comida.values()),
         "autorizadas": (
             None
             if pedido.estado_pedido.nombre == "Confirmado"
             else sum(fila["autorizadas"] for fila in por_comida.values())
         ),
-        "por_tipo_comida": sorted(
-            por_comida.values(), key=lambda fila: fila["tipo_comida"]
+        "por_tipo_comida": list(por_comida.values()),
+        "por_tipo_menu": sorted(
+            por_menu.values(), key=lambda fila: fila["tipo_menu"]
         ),
     }
 
 
-def _serializar_pedido(pedido, incluir_detalles=False):
+def _serializar_pedido(pedido, incluir_detalles=False, filtros=None):
     """Serializa datos comunes del pedido y, opcionalmente, sus ítems."""
     datos = {
         "id": pedido.id,
@@ -72,7 +106,7 @@ def _serializar_pedido(pedido, incluir_detalles=False):
         "estado": pedido.estado_pedido.nombre,
         "fecha_creacion": _fecha_iso(pedido.fecha_creacion),
         "fecha_modificacion": _fecha_iso(pedido.fecha_modificacion),
-        "totales": _resumen_pedido(pedido),
+        "totales": _resumen_pedido(pedido, filtros),
     }
     if incluir_detalles:
         datos["items"] = [
@@ -144,12 +178,10 @@ def listar_pedidos():
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
 
-    paginacion = db.paginate(
-        servicio.consulta_pedidos(sector_id, filtros),
-        per_page=25,
-        error_out=False,
-    )
-    items = [_serializar_pedido(pedido) for pedido in paginacion.items]
+    paginacion = paginate(servicio.consulta_pedidos(sector_id, filtros))
+    items = [
+        _serializar_pedido(pedido, filtros=filtros) for pedido in paginacion.items
+    ]
     return jsonify(
         {
             "items": items,
