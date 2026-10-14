@@ -2,8 +2,8 @@ from flask import request, render_template
 
 from app.controllers.staff import staff_bp, _PARAMS_FILTRO
 from app.forms.staff.filters import validate_staff_filters
-from app.services.site_settings import get_items_per_page
-from app.services.staff_listing import list_staff, get_filter_catalogs
+from app.services.settings.site import get_items_per_page
+from app.services.staff.listing import list_staff, get_filter_catalogs
 from app.utils.decorators import permission_required
 
 
