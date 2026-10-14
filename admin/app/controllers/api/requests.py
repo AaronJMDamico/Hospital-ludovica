@@ -251,15 +251,30 @@ def editar_pedido(request_id):
     sector_id, error = _sector_jefe()
     if error is not None:
         return error
+    try:
+        existente = servicio.exigir_pedido_modificable(sector_id, request_id)
+    except ErrorPedido as error:
+        return _traducir_error(error)
     datos, errores = validar_actualizacion_pedido(request.get_json(silent=True))
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
+    if datos["fecha"] is not None and datos["fecha"] != existente.fecha:
+        return api_error(
+            400,
+            "La fecha enviada no coincide con la del pedido.",
+            detalles={"fecha": "La fecha enviada no coincide con la del pedido."},
+        )
     try:
         pedido = servicio.actualizar_pedido(
             g.current_user, sector_id, request_id, datos["items"]
         )
     except ErrorPedido as error:
         return _traducir_error(error)
+    current_app.logger.info(
+        "Pedido modificado (usuario_id=%s, pedido_id=%s).",
+        g.current_user.id,
+        pedido.id,
+    )
     return jsonify(_serializar_pedido(pedido, incluir_detalles=True)), 200
 
 
@@ -272,9 +287,18 @@ def borrar_pedido(request_id):
     if error is not None:
         return error
     try:
+        servicio.exigir_pedido_modificable(sector_id, request_id)
+    except ErrorPedido as error:
+        return _traducir_error(error)
+    try:
         servicio.eliminar_pedido(g.current_user, sector_id, request_id)
     except ErrorPedido as error:
         return _traducir_error(error)
+    current_app.logger.info(
+        "Pedido eliminado (usuario_id=%s, pedido_id=%s).",
+        g.current_user.id,
+        request_id,
+    )
     return jsonify({"id": request_id, "eliminado": True}), 200
 
 

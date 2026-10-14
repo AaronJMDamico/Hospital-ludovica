@@ -175,22 +175,52 @@ def validar_creacion_pedidos(cuerpo):
 
 
 def validar_actualizacion_pedido(cuerpo):
-    """Valida los ítems que reemplazan el detalle de un pedido diario."""
+    """Valida los ítems que reemplazan el detalle de un pedido diario.
+
+    Acepta los mismos campos que la creación; la fecha, si llega, debe
+    resolver una única fecha y la periodicidad, si llega, debe ser válida.
+    """
     if not isinstance(cuerpo, dict):
         return {}, {"cuerpo": "El cuerpo debe ser un objeto JSON."}
     errores = {}
     if "sector_id" in cuerpo:
         errores["sector_id"] = "El sector se obtiene del usuario autenticado."
-    campos_desconocidos = set(cuerpo) - {"items"}
+    permitidos = {"items", "detalle", "periodicidad", "fecha_inicio", "fecha_fin"}
+    campos_desconocidos = set(cuerpo) - permitidos
     if campos_desconocidos:
         errores["cuerpo"] = (
             "El cuerpo contiene campos no permitidos: "
             + ", ".join(sorted(campos_desconocidos))
             + "."
         )
-    items, errores_items = _validar_items(cuerpo.get("items"))
+    if "periodicidad" in cuerpo:
+        periodicidad = _canonizar_opcion(cuerpo.get("periodicidad"), PERIODICIDADES)
+        if periodicidad is None:
+            errores["periodicidad"] = "Debe ser diaria, semanal o mensual."
+    inicio = fin = None
+    if "fecha_inicio" in cuerpo or "fecha_fin" in cuerpo:
+        inicio = _fecha_iso(cuerpo.get("fecha_inicio"))
+        fin = _fecha_iso(cuerpo.get("fecha_fin"))
+        if inicio is None:
+            errores["fecha_inicio"] = "Debe ser una fecha válida con formato AAAA-MM-DD."
+        if fin is None:
+            errores["fecha_fin"] = "Debe ser una fecha válida con formato AAAA-MM-DD."
+        if inicio is not None and fin is not None:
+            if fin < inicio:
+                errores["fecha_fin"] = "No puede ser anterior a fecha_inicio."
+            elif fin != inicio:
+                errores["fecha_fin"] = "El pedido tiene una única fecha."
+    crudos = []
+    if isinstance(cuerpo.get("items"), list):
+        crudos.extend(cuerpo.get("items"))
+    elif "items" in cuerpo:
+        errores["items"] = "Debe incluir al menos una persona y comida."
+    convertidos, errores_detalle = _validar_detalle_comidas(cuerpo.get("detalle"))
+    errores.update(errores_detalle)
+    crudos.extend(convertidos)
+    items, errores_items = _validar_items(crudos)
     errores.update(errores_items)
-    return {"items": items}, errores
+    return {"items": items, "fecha": inicio or fin}, errores
 
 
 def validar_filtros_pedidos(args):

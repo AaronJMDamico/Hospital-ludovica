@@ -158,7 +158,8 @@ def _expandir_fechas(periodicidad, fecha_inicio, fecha_fin):
     ]
 
 
-def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
+def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None,
+                  menus_guardados=None):
     """Crea los detalles con condición según el cupo vigente ya bloqueado.
 
     Recorre los ítems en orden de llegada: por cada tipo de comida, las
@@ -207,7 +208,11 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
                 pedido=pedido,
                 persona_id=persona.id,
                 tipo_comida_id=comida.id,
-                tipo_menu_id=persona.tipo_menu_id,
+                tipo_menu_id=(
+                    menus_guardados.get((persona.id, comida.id), persona.tipo_menu_id)
+                    if menus_guardados is not None
+                    else persona.tipo_menu_id
+                ),
                 condicion_id=condicion.id,
             )
         )
@@ -444,6 +449,28 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
     return [_pedido_cargado(sector_id, pedido.id) for pedido in pedidos]
 
 
+def exigir_pedido_modificable(sector_id, pedido_id):
+    """Carga el pedido con bloqueo para PUT/DELETE: 404, 403 ajeno o 409.
+
+    El bloqueo se toma antes de comprobar el estado para que una
+    autorización concurrente no se pierda. La misma transacción sigue
+    en actualizar/eliminar, que vuelven a verificar. Solo lo usan las
+    vistas de la API; la web mantiene su 404.
+    """
+    pedido = db.session.execute(
+        db.select(Request)
+        .where(Request.id == pedido_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if pedido is None:
+        raise ErrorPedido(404, "El pedido no existe.")
+    if pedido.sector_id != sector_id:
+        raise ErrorPedido(403, MENSAJE_PERMISO)
+    if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
+        raise ErrorPedido(409, "El pedido ya fue autorizado o rechazado.")
+    return pedido
+
+
 def actualizar_pedido(actor, sector_id, pedido_id, items):
     """Reemplaza ítems de un pedido confirmado y recalcula sus condiciones."""
     _exigir_sector_activo(sector_id)
@@ -468,11 +495,16 @@ def actualizar_pedido(actor, sector_id, pedido_id, items):
         }
         for detalle in pedido.detalles
     ]
+    menus_guardados = {
+        (detalle.persona_id, detalle.tipo_comida_id): detalle.tipo_menu_id
+        for detalle in pedido.detalles
+    }
     try:
         pedido.detalles.clear()
         db.session.flush()
         _crear_detalles(
-            pedido, items, personal, comidas, excluye_pedido_id=pedido.id
+            pedido, items, personal, comidas, excluye_pedido_id=pedido.id,
+            menus_guardados=menus_guardados,
         )
         pedido.modificado_por_id = actor.id
         registrar_operacion(
