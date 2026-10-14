@@ -2,7 +2,7 @@
 from app.database.models import Configuration
 from app.extensions import db
 from app.services.audit import registrar_operacion
-from app.services.user_admin import ReglaError
+from app.services.users.management import ReglaError
 
 PERMISO_ACTUALIZAR = "configuracion_update"
 MAX_ITEMS_POR_PAGINA = 100

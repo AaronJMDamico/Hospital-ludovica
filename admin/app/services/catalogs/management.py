@@ -15,7 +15,7 @@ from app.database.models import (
 )
 from app.extensions import db
 from app.services.audit import registrar_operacion
-from app.services.user_admin import ReglaError
+from app.services.users.management import ReglaError
 
 PERMISO_MENU_NEW = "tipo_menu_new"
 PERMISO_MENU_UPDATE = "tipo_menu_update"
