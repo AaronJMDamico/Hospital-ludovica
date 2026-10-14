@@ -3,7 +3,7 @@
 from app.database.models import MenuType, Role, StaffType, User
 from app.database.models.staff import Staff
 from app.extensions import db
-from app.services.settings import actualizar_ajustes
+from app.services.settings.configuration import actualizar_ajustes
 from tests.constantes import PASSWORD
 
 

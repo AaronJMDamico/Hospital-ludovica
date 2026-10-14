@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 from app.database.models import Role, User
 from app.database.models.sector import Sector
 from app.extensions import db
-from app.services.sector_admin import (
+from app.services.sectors.management import (
     SectorError,
     actualizar_sector,
     crear_sector,

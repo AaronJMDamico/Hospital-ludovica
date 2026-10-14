@@ -4,8 +4,8 @@ from flask import flash, redirect, request, url_for
 from app.controllers.user import user_bp
 from app.database.models import User
 from app.extensions import db
-from app.services import user_admin
-from app.services.user_admin import ReglaError
+from app.services.users import management
+from app.services.users.management import ReglaError
 from app.utils.decorators import permission_required
 
 

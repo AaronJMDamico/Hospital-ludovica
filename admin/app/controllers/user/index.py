@@ -5,7 +5,7 @@ from app.database.models.role import Role
 from app.database.models.sector import Sector
 from app.database.models.user import User
 from app.extensions import db
-from app.services.site_settings import get_items_per_page
+from app.services.settings.site import get_items_per_page
 from app.utils.decorators import permission_required
 
 FILTER_KEYS = ("email", "nombre", "dni", "activo", "rol_id", "sector_id")

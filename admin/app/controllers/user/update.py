@@ -5,8 +5,8 @@ from app.extensions import db
 from app.database.models.user import User
 from app.forms.user.update import UserUpdateForm
 from app.forms.user.choices import load_choices
-from app.services import user_admin
-from app.services.user_admin import ReglaError
+from app.services.users import management
+from app.services.users.management import ReglaError
 from app.utils.decorators import permission_required
 
 

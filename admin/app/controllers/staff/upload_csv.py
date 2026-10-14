@@ -1,7 +1,7 @@
 from flask import request, flash, g, render_template
 
 from app.controllers.staff import staff_bp
-from app.services.staff_service import MAX_CSV_BYTES, import_staff_csv
+from app.services.staff.management import MAX_CSV_BYTES, import_staff_csv
 from app.utils.decorators import permission_required
 
 

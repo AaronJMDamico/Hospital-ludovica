@@ -2,7 +2,7 @@ from flask import request, g, flash, redirect, url_for, render_template
 
 from app.controllers.staff import staff_bp
 
-from app.services.staff_service import create_staff, get_form_catalogs
+from app.services.staff.management import create_staff, get_form_catalogs
 from app.utils.decorators import permission_required
 
 

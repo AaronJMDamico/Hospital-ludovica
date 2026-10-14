@@ -2,7 +2,7 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, IntegerField, TextAreaField
 from wtforms.validators import DataRequired, Length, NumberRange
 
-from app.services.settings import MAX_ITEMS_POR_PAGINA, MAX_MENSAJE
+from app.services.settings.configuration import MAX_ITEMS_POR_PAGINA, MAX_MENSAJE
 
 
 class SettingsForm(FlaskForm):

@@ -7,14 +7,14 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, url_for
 
 from app.database.models import DeliveryDetail, MenuType, RequestDetail, Staff
 from app.extensions import db
-from app.forms.catalogs import MenuTypeForm
-from app.services.catalogs import (
+from app.forms.catalogs.menu_types import MenuTypeForm
+from app.services.catalogs.management import (
     CatalogosPermisoError,
     actualizar_tipo_menu,
     crear_tipo_menu,
     eliminar_tipo_menu,
 )
-from app.services.user_admin import ReglaError
+from app.services.users.management import ReglaError
 from app.utils.decorators import permission_required
 from app.utils.paginations import paginate
 

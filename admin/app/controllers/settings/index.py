@@ -1,16 +1,15 @@
 """Controller de parámetros del sistema: ver y editar ajustes."""
-from flask import Blueprint, abort, flash, g, redirect, render_template, url_for
+from flask import abort, flash, g, redirect, render_template, url_for
 
-from app.forms.settings import SettingsForm
-from app.services.settings import (
+from app.controllers.settings import settings_bp
+from app.forms.settings.configuration import SettingsForm
+from app.services.settings.configuration import (
     AjustesError,
     AjustesPermisoError,
     actualizar_ajustes,
     obtener_ajustes,
 )
 from app.utils.decorators import permission_required
-
-settings_bp = Blueprint("settings", __name__, url_prefix="/configuracion")
 
 
 @settings_bp.route("/", methods=["GET", "POST"])
