@@ -112,6 +112,17 @@ def crear_sector(nombre, descripcion, activo, jefe_ids):
 def actualizar_sector(sector, nombre, descripcion, activo, jefe_ids):
     """Actualiza datos y asignaciones de un sector."""
     datos = validar_datos(nombre, descripcion, activo, sector.id)
+    if sector.activo and not activo:
+        usuarios_activos = db.session.scalar(
+            db.select(db.func.count(User.id)).where(
+                User.sector_id == sector.id,
+                User.activo.is_(True),
+            )
+        )
+        if usuarios_activos:
+            raise SectorError(
+                "No se puede desactivar un sector con usuarios activos asignados."
+            )
     jefes = validar_jefes(jefe_ids, sector.id, sector_activo=activo)
 
     asignados = [

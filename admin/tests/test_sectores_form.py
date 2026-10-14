@@ -192,6 +192,38 @@ def test_editar_sector_actualiza_datos_y_reasigna_jefes(
         assert db.session.get(User, jefe_nuevo).sector_id == sector_id
 
 
+def test_no_desactiva_sector_con_usuarios_activos_asignados(
+    flask_app, client, make_user
+):
+    jefe_id = make_user("Jefe de Servicio")
+    with flask_app.app_context():
+        sector = Sector(nombre="Sector con usuario activo")
+        db.session.add(sector)
+        db.session.commit()
+        sector_id = sector.id
+        db.session.get(User, jefe_id).sector_id = sector_id
+        db.session.commit()
+        admin_id = _admin_id()
+    _login_as(client, admin_id)
+    token = _csrf_token(client, f"/sectores/{sector_id}/editar")
+
+    response = client.post(
+        f"/sectores/{sector_id}/editar",
+        data={
+            "csrf_token": token,
+            "nombre": "Sector con usuario activo",
+            "descripcion": "",
+            "activo": "false",
+        },
+    )
+
+    assert response.status_code == 400
+    assert b"No se puede desactivar un sector con usuarios activos asignados" in response.data
+    with flask_app.app_context():
+        assert db.session.get(Sector, sector_id).activo is True
+        assert db.session.get(User, jefe_id).sector_id == sector_id
+
+
 def test_edicion_rechaza_jefe_asignado_a_otro_sector(
     flask_app, client, make_user
 ):
