@@ -89,10 +89,7 @@ def _cargar_personal(items, sector_id):
                 errores[campo] = (
                     "El personal fijo debe pertenecer al sector del usuario."
                 )
-        elif (
-            persona.tipo_personal.nombre.casefold() != "residente"
-            or persona.sector_id is not None
-        ):
+        elif persona.tipo_personal.nombre.casefold() != "residente":
             errores[campo] = (
                 "Solo el personal Residente puede incluirse sin sector fijo."
             )
@@ -550,7 +547,11 @@ def eliminar_pedido(actor, sector_id, pedido_id):
             "pedido",
             pedido.id,
             "eliminar",
-            {"fecha": fecha, "cantidad_detalles": len(pedido.detalles)},
+            {
+                "sector_id": pedido.sector_id,
+                "fecha": fecha,
+                "cantidad_detalles": len(pedido.detalles),
+            },
         )
         db.session.delete(pedido)
         db.session.commit()
