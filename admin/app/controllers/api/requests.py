@@ -300,30 +300,3 @@ def borrar_pedido(request_id):
         request_id,
     )
     return "", 204
-
-
-@api_bp.get("/personnel")
-@token_required
-@api_permission_required("personal_index")
-def personal_disponible():
-    """Lista personal activo fijo del sector y residentes activos."""
-    sector_id, error = _sector_jefe()
-    if error is not None:
-        return error
-    personas = servicio.personal_disponible(sector_id)
-    items = [
-        {
-            "id": persona.id,
-            "dni": persona.dni,
-            "nombre": persona.nombre,
-            "apellido": persona.apellido,
-            "tipo_personal": persona.tipo_personal.nombre,
-            "tipo_menu": {
-                "id": persona.tipo_menu_id,
-                "nombre": persona.tipo_menu.nombre,
-            },
-            "sector_id": persona.sector_id,
-        }
-        for persona in personas
-    ]
-    return jsonify({"items": items, "total": len(items)}), 200

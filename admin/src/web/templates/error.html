@@ -7,6 +7,6 @@
         <p class="mb-2 text-sm font-semibold uppercase tracking-wide text-red-600">Error {{ error.code }}</p>
         <h1 class="mb-3 text-2xl font-bold text-gray-900">{{ error.message }}</h1>
         <p class="mb-6 text-gray-600">{{ error.description }}</p>
-        <a href="{{ url_for('home') }}" class="inline-flex items-center rounded-lg bg-blue-700 px-5 py-2.5 text-center text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300">Volver al inicio</a>
+        <a href="{{ url_for('home.index') }}" class="inline-flex items-center rounded-lg bg-blue-700 px-5 py-2.5 text-center text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300">Volver al inicio</a>
     </div>
 {% endblock %}

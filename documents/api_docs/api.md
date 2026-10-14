@@ -155,7 +155,12 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/quotas/{id}` | Roles autenticados con permiso de consulta | Devuelve un cupo (el Jefe de Servicio, solo de su sector). |
 | POST | `/api/quotas` | Servicio de Alimentación | Crea un cupo. |
 | PUT | `/api/quotas/{id}` | Servicio de Alimentación | Reemplaza sector, comida y cantidad de un cupo. |
-| GET | `/api/personnel` | Jefe de Servicio | Lista personal activo fijo del sector y residentes activos. |
+| GET | `/api/personnel` | Los tres roles operativos | Busca y lista personal con filtros y paginación. |
+| GET | `/api/personnel/{id}` | Los tres roles operativos | Devuelve el detalle de una persona dentro del alcance del usuario. |
+| GET | `/api/sectors/{id}/personnel` | Los tres roles operativos | Lista el personal asignado a un sector. |
+| POST | `/api/personnel` | Jefe de Servicio y Servicio de Alimentacion | Crea una persona respetando las reglas de tipo y sector. |
+| PUT | `/api/personnel/{id}` | Jefe de Servicio y Servicio de Alimentacion | Modifica una persona y permite cambiar su tipo según las reglas del rol. |
+| DELETE | `/api/personnel/{id}` | Jefe de Servicio y Servicio de Alimentacion | Elimina físicamente o desactiva una persona según su historial. |
 | GET | `/api/requests` | Jefe de Servicio | Lista pedidos del sector, con filtros, paginación y resumen. |
 | POST | `/api/requests` | Jefe de Servicio | Crea pedidos diarios nominados para un rango de fechas. |
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
@@ -171,7 +176,26 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 
 ### GET /api/personnel
 
-Devuelve el personal activo que el Jefe puede nominar: personal fijo de su sector y todo el personal de tipo Residente que no tiene sector. El menú informado es el menú predeterminado de la ficha de cada persona. No acepta un sector como parámetro.
+Busca y lista personal. Por defecto devuelve únicamente personas activas. El
+resultado se pagina con un máximo de 25 elementos por página.
+
+**Parámetros de query**
+
+| Parámetro | Descripción |
+|---|---|
+| `dni` | Coincidencia parcial por DNI. |
+| `nombre` | Filtra por nombre. |
+| `apellido` | Filtra por apellido. |
+| `q` | Búsqueda combinada por nombre y apellido; se conserva para compatibilidad con la pantalla web. |
+| `sector` | Id del sector. |
+| `tipo_personal` | Id o nombre del tipo de personal. |
+| `estado` | `activo` (predeterminado), `inactivo` o `todos`. |
+| `page` | Página solicitada. |
+| `per_page` | Cantidad solicitada, entre 1 y 25. |
+
+Para un Jefe de Servicio el backend fuerza el alcance a personal fijo de su
+sector y residentes sin sector, independientemente de los filtros enviados.
+Servicio de Alimentación y Sector Comedor pueden consultar todos los sectores.
 
 **Respuesta 200**
 
@@ -183,16 +207,92 @@ Devuelve el personal activo que el Jefe puede nominar: personal fijo de su secto
       "dni": "30111222",
       "nombre": "Ana",
       "apellido": "Pérez",
-      "tipo_personal": "Personal Fijo",
+      "activo": true,
+      "tipo_personal": {"id": 1, "nombre": "Personal Fijo"},
       "tipo_menu": {"id": 1, "nombre": "General"},
-      "sector_id": 3
+      "sector": {"id": 3, "nombre": "Sector Comedor"}
     }
   ],
-  "total": 1
+  "total": 1,
+  "pagina": 1,
+  "paginas": 1,
+  "por_pagina": 25
 }
 ```
 
-**Errores**: 401 si el token no es válido; 403 si el rol no es Jefe de Servicio, falta el permiso o el Jefe no tiene sector asignado.
+**Errores**: 400 si los filtros son inválidos; 401 si el token no es válido;
+403 si falta el permiso o el Jefe no tiene sector asignado.
+
+### POST /api/personnel
+
+Crea una persona y la deja activa. El body requiere `dni`, `nombre`,
+`apellido`, `tipo_personal_id` y `tipo_menu_id`. Para Personal Fijo también
+requiere `sector_id`; los Residentes no deben tener sector.
+
+Servicio de Alimentacion puede crear Personal Fijo de cualquier sector y
+Residentes. Un Jefe de Servicio solo puede crear Personal Fijo en su propio
+sector; si envía un sector ajeno, el backend rechaza la operación. El sector
+del Jefe se toma del usuario autenticado.
+
+**Errores**: 400 si los datos son inválidos; 401 si el token no es válido;
+403 si el Jefe intenta crear un Residente o usar otro sector; 409 si el DNI
+ya existe.
+
+### GET /api/personnel/{person_id}
+
+Devuelve el detalle de una persona. Un Jefe de Servicio solo puede consultar
+personal fijo de su sector o residentes sin sector.
+
+**Errores**: 401 si el token no es válido; 403 si la persona está fuera del
+alcance del Jefe; 404 si no existe.
+
+### GET /api/sectors/{sector_id}/personnel
+
+Lista el personal asignado al sector indicado, con los mismos filtros y
+paginación de `GET /api/personnel`. Un Jefe de Servicio solo puede solicitar
+su propio sector.
+
+**Errores**: 400 si los filtros son inválidos; 401 si el token no es válido;
+403 si el Jefe solicita un sector ajeno; 404 si el sector no existe.
+
+### PUT /api/personnel/{person_id}
+
+Reemplaza los datos de una persona. El body requiere `dni`, `nombre`,
+`apellido`, `tipo_personal_id` y `tipo_menu_id`. Para Personal Fijo también
+requiere `sector_id`; los Residentes deben enviarse sin sector.
+
+Servicio de Alimentacion puede modificar cualquier persona. Un Jefe de
+Servicio solo puede modificar Personal Fijo de su propio sector y no puede
+convertirlo en Residente ni trasladarlo a otro sector. Servicio de
+Alimentacion puede realizar las transiciones Personal Fijo ↔ Residente; al
+pasar a Residente se elimina el sector y al pasar a Personal Fijo el sector
+es obligatorio.
+
+**Errores**: 400 si los datos son inválidos; 401 si el token no es válido;
+403 si la persona o el sector están fuera del alcance del Jefe; 404 si la
+persona no existe; 409 si el DNI ya pertenece a otra persona.
+
+### DELETE /api/personnel/{person_id}
+
+Elimina una persona si no tiene solicitudes ni entregas históricas asociadas.
+Si tiene historial, conserva el registro y lo marca como inactivo (`activo =
+false`) para preservar la trazabilidad.
+
+Un Jefe de Servicio solo puede operar sobre Personal Fijo de su propio sector.
+Servicio de Alimentacion puede operar sobre cualquier persona.
+
+**Respuesta 200**
+
+```json
+{"id": 7, "eliminado": false, "activo": false}
+```
+
+`eliminado` es `true` cuando se realizó una baja física. En ese caso `activo`
+se devuelve como `null` porque el registro ya no existe.
+
+**Errores**: 401 si el token no es válido; 403 si la persona está fuera del
+alcance del Jefe; 404 si no existe; 409 si no se puede eliminar por registros
+asociados.
 
 ### GET /api/requests
 
