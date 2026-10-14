@@ -101,11 +101,18 @@ def test_personal_pagina(flask_app, client, make_user, login, email_de):
 
     login(email_de(admin_id))
     # Listado del equipo en /admin/personal/ (filtros + orden apellido asc).
+    # El seed demo ya trae personal: el esperado se calcula desde la base
+    # con el mismo orden de la vista, igual que en el test de usuarios.
     resp = client.get("/admin/personal/?page=2")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "Zapata" in html
-    assert "Alvarez" not in html
+    with flask_app.app_context():
+        ordenados = Staff.query.order_by(
+            Staff.apellido, Staff.nombre, Staff.id).all()
+        esperado = ordenados[1]
+        assert esperado.apellido in html
+        for otro in [s for s in ordenados if s.id != esperado.id][:2]:
+            assert otro.apellido not in html
 
 
 def test_tipos_menu_paginan_y_fuera_de_rango_mantiene_nav(
