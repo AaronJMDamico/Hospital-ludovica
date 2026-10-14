@@ -35,6 +35,23 @@ def test_admin_can_delete_user_without_operations(flask_app, client, make_user):
         assert db.session.get(User, user_id) is None
 
 
+def test_user_list_has_styled_delete_modal(flask_app, client, make_user):
+    user_id = make_user("Sector Comedor")
+    _authenticate(flask_app, client)
+
+    response = client.get("/usuarios/")
+
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert 'id="user-delete-modal"' in html
+    assert 'id="user-delete-title" tabindex="-1"' in html
+    assert 'data-delete-url="/usuarios/' + str(user_id) + '/eliminar"' in html
+    assert "js/user/user_delete_modal.js" in html
+    assert "Esta acción no se puede deshacer" in html
+    assert "bg-red-700" in html
+    assert "onsubmit=\"return confirm(" not in html
+
+
 def test_delete_is_blocked_when_user_has_operational_records(
     flask_app, client, make_user
 ):

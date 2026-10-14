@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from app.database.models import (
     FoodType,
+    MenuType,
     Quota,
     Request,
     RequestCondition,
@@ -18,10 +19,12 @@ from app.database.models import (
 )
 from app.extensions import db
 from app.services.audit import registrar_operacion
+from app.utils.api.decorators import MENSAJE_PERMISO
 
 ESTADO_CONFIRMADO = "Confirmado"
 CONDICION_REGULAR = "Regular"
 CONDICION_EXCEPCION = "Excepcion"
+ORDEN_COMIDAS = ("Desayuno", "Almuerzo", "Merienda", "Cena")
 
 
 class ErrorPedido(Exception):
@@ -86,10 +89,7 @@ def _cargar_personal(items, sector_id):
                 errores[campo] = (
                     "El personal fijo debe pertenecer al sector del usuario."
                 )
-        elif (
-            persona.tipo_personal.nombre.casefold() != "residente"
-            or persona.sector_id is not None
-        ):
+        elif persona.tipo_personal.nombre.casefold() != "residente":
             errores[campo] = (
                 "Solo el personal Residente puede incluirse sin sector fijo."
             )
@@ -118,21 +118,57 @@ def _cargar_comidas(items):
     }
 
 
-def _capacidad(sector_id, comida_id):
-    cantidad = db.session.scalar(
-        db.select(Quota.cantidad).where(
-            Quota.sector_id == sector_id,
-            Quota.tipo_comida_id == comida_id,
+def _capacidades_bloqueadas(sector_id, comidas):
+    """Lee y bloquea los cupos del sector y devuelve ``{comida_id: cantidad}``.
+
+    Toma un bloqueo por fila de cupo para que dos operaciones sobre el
+    mismo sector y comida no clasifiquen a la vez y superen el cupo.
+    Los bloqueos se toman siempre en el mismo orden (el fijo de las
+    comidas) para evitar deadlocks. Sin fila de cupo no hay nada que
+    bloquear y la capacidad es 0, que equivale a todo Excepción.
+    """
+    capacidades = {}
+    ordenadas = sorted(comidas.values(), key=lambda c: ORDEN_COMIDAS.index(c.nombre))
+    for comida in ordenadas:
+        cupo = db.session.scalar(
+            db.select(Quota)
+            .where(
+                Quota.sector_id == sector_id,
+                Quota.tipo_comida_id == comida.id,
+            )
+            .with_for_update()
         )
-    )
-    return cantidad or 0
+        capacidades[comida.id] = cupo.cantidad if cupo is not None else 0
+    return capacidades
 
 
-def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
+def _expandir_fechas(periodicidad, fecha_inicio, fecha_fin):
+    """Genera una fecha por cada día del rango, de forma inclusiva.
+
+    Las tres periodicidades crean un pedido por día: lo que cambia es
+    el rango máximo admitido para cada una, que se valida antes de
+    llegar acá.
+    """
+    return [
+        fecha_inicio + timedelta(days=offset)
+        for offset in range((fecha_fin - fecha_inicio).days + 1)
+    ]
+
+
+def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None,
+                  menus_guardados=None):
+    """Crea los detalles con condición según el cupo vigente ya bloqueado.
+
+    Recorre los ítems en orden de llegada: por cada tipo de comida, las
+    primeras personas hasta cubrir el cupo quedan Regular y el resto
+    Excepción. Cada persona ocupa una unidad sin mirar el menú, y el
+    menú se toma de su ficha y queda guardado en el detalle.
+    """
     condiciones = {
         CONDICION_REGULAR: _condicion(CONDICION_REGULAR),
         CONDICION_EXCEPCION: _condicion(CONDICION_EXCEPCION),
     }
+    capacidades = _capacidades_bloqueadas(pedido.sector_id, comidas)
     fechas_sector_comida = {}
     for item in items:
         persona = personal[item["persona_id"]]
@@ -158,7 +194,7 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
             fechas_sector_comida[clave] = int(db.session.scalar(stmt) or 0)
 
         usados = fechas_sector_comida[clave]
-        regular = usados < _capacidad(pedido.sector_id, comida.id)
+        regular = usados < capacidades[comida.id]
         condicion = (
             condiciones[CONDICION_REGULAR]
             if regular
@@ -169,7 +205,11 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
                 pedido=pedido,
                 persona_id=persona.id,
                 tipo_comida_id=comida.id,
-                tipo_menu_id=persona.tipo_menu_id,
+                tipo_menu_id=(
+                    menus_guardados.get((persona.id, comida.id), persona.tipo_menu_id)
+                    if menus_guardados is not None
+                    else persona.tipo_menu_id
+                ),
                 condicion_id=condicion.id,
             )
         )
@@ -177,7 +217,12 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
             fechas_sector_comida[clave] += 1
 
 
-def _pedido_cargado(sector_id, pedido_id):
+def _pedido_cargado(sector_id, pedido_id, ajeno_403=False):
+    """Carga el pedido con sus relaciones; 404 si no existe.
+
+    Con ajeno_403, un pedido existente de otro sector da 403 en vez
+    de 404. Solo lo usa el GET de detalle; el resto sigue en 404.
+    """
     stmt = (
         db.select(Request)
         .where(Request.id == pedido_id, Request.sector_id == sector_id)
@@ -194,6 +239,9 @@ def _pedido_cargado(sector_id, pedido_id):
         )
     )
     pedido = db.session.scalar(stmt)
+    if pedido is None and ajeno_403:
+        if db.session.get(Request, pedido_id) is not None:
+            raise ErrorPedido(403, MENSAJE_PERMISO)
     if pedido is None:
         raise ErrorPedido(404, "El pedido no existe.")
     return pedido
@@ -207,6 +255,7 @@ def consulta_pedidos(sector_id, filtros):
         .options(
             selectinload(Request.detalles).options(
                 selectinload(RequestDetail.tipo_comida),
+                selectinload(RequestDetail.tipo_menu),
                 selectinload(RequestDetail.condicion),
                 selectinload(RequestDetail.autorizacion_detalle),
             ),
@@ -233,6 +282,14 @@ def consulta_pedidos(sector_id, filtros):
                 )
             )
         )
+    if filtros.get("tipo_menu") is not None:
+        stmt = stmt.where(
+            Request.detalles.any(
+                RequestDetail.tipo_menu.has(
+                    MenuType.nombre == filtros["tipo_menu"]
+                )
+            )
+        )
     return stmt
 
 
@@ -254,6 +311,14 @@ def resumen_pedidos(sector_id, filtros):
             Request.detalles.any(
                 RequestDetail.tipo_comida.has(
                     FoodType.nombre == filtros["tipo_comida"]
+                )
+            )
+        )
+    if filtros.get("tipo_menu") is not None:
+        condiciones.append(
+            Request.detalles.any(
+                RequestDetail.tipo_menu.has(
+                    MenuType.nombre == filtros["tipo_menu"]
                 )
             )
         )
@@ -321,15 +386,18 @@ def obtener_pedido(sector_id, pedido_id):
     return _pedido_cargado(sector_id, pedido_id)
 
 
-def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items):
-    """Crea un pedido diario por fecha, compartiendo los ítems del rango."""
+def obtener_pedido_detalle(sector_id, pedido_id):
+    """Obtiene el pedido para el GET de detalle: 403 si es de otro sector."""
+    return _pedido_cargado(sector_id, pedido_id, ajeno_403=True)
+
+
+def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
+                  periodicidad="diaria"):
+    """Crea un pedido por fecha según la periodicidad, en una sola transacción."""
     _exigir_sector_activo(sector_id)
     personal = _cargar_personal(items, sector_id)
     comidas = _cargar_comidas(items)
-    dias = [
-        fecha_inicio + timedelta(days=offset)
-        for offset in range((fecha_fin - fecha_inicio).days + 1)
-    ]
+    dias = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
 
     existentes = db.session.scalars(
         db.select(Request.fecha).where(
@@ -378,6 +446,28 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items):
     return [_pedido_cargado(sector_id, pedido.id) for pedido in pedidos]
 
 
+def exigir_pedido_modificable(sector_id, pedido_id):
+    """Carga el pedido con bloqueo para PUT/DELETE: 404, 403 ajeno o 409.
+
+    El bloqueo se toma antes de comprobar el estado para que una
+    autorización concurrente no se pierda. La misma transacción sigue
+    en actualizar/eliminar, que vuelven a verificar. Solo lo usan las
+    vistas de la API; la web mantiene su 404.
+    """
+    pedido = db.session.execute(
+        db.select(Request)
+        .where(Request.id == pedido_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if pedido is None:
+        raise ErrorPedido(404, "El pedido no existe.")
+    if pedido.sector_id != sector_id:
+        raise ErrorPedido(403, MENSAJE_PERMISO)
+    if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
+        raise ErrorPedido(409, "El pedido ya fue autorizado o rechazado.")
+    return pedido
+
+
 def actualizar_pedido(actor, sector_id, pedido_id, items):
     """Reemplaza ítems de un pedido confirmado y recalcula sus condiciones."""
     _exigir_sector_activo(sector_id)
@@ -402,11 +492,16 @@ def actualizar_pedido(actor, sector_id, pedido_id, items):
         }
         for detalle in pedido.detalles
     ]
+    menus_guardados = {
+        (detalle.persona_id, detalle.tipo_comida_id): detalle.tipo_menu_id
+        for detalle in pedido.detalles
+    }
     try:
         pedido.detalles.clear()
         db.session.flush()
         _crear_detalles(
-            pedido, items, personal, comidas, excluye_pedido_id=pedido.id
+            pedido, items, personal, comidas, excluye_pedido_id=pedido.id,
+            menus_guardados=menus_guardados,
         )
         pedido.modificado_por_id = actor.id
         registrar_operacion(
@@ -452,7 +547,11 @@ def eliminar_pedido(actor, sector_id, pedido_id):
             "pedido",
             pedido.id,
             "eliminar",
-            {"fecha": fecha, "cantidad_detalles": len(pedido.detalles)},
+            {
+                "sector_id": pedido.sector_id,
+                "fecha": fecha,
+                "cantidad_detalles": len(pedido.detalles),
+            },
         )
         db.session.delete(pedido)
         db.session.commit()
