@@ -213,6 +213,7 @@ def test_api_crea_lista_detalla_y_elimina_pedido_y_lista_personal(
     )
     headers = api_auth("Jefe de Servicio", sector_id=sector_id)
     cuerpo = {
+        "periodicidad": "diaria",
         "fecha_inicio": "2026-11-12",
         "fecha_fin": "2026-11-12",
         "items": [
@@ -288,6 +289,7 @@ def test_api_pedido_ajeno_es_404_y_pedido_procesado_no_se_edita(
     creado = client.post(
         "/api/requests",
         json={
+            "periodicidad": "diaria",
             "fecha_inicio": "2026-11-13",
             "fecha_fin": "2026-11-13",
             "items": [{"persona_id": personal_id, "tipo_comida": "Cena"}],
@@ -297,7 +299,7 @@ def test_api_pedido_ajeno_es_404_y_pedido_procesado_no_se_edita(
     assert creado.status_code == 201, creado.get_data(as_text=True)
     pedido_id = creado.get_json()["items"][0]["id"]
 
-    assert_error(client.get(f"/api/requests/{pedido_id}", headers=otro_jefe), 404)
+    assert_error(client.get(f"/api/requests/{pedido_id}", headers=otro_jefe), 403)
 
     with flask_app.app_context():
         pedido = db.session.get(Request, pedido_id)

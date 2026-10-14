@@ -88,6 +88,7 @@ def _render_formulario(
 def _crear_pedido_desde_formulario(sector_id):
     items, errores_items = _items_formulario(request.form)
     cuerpo = {
+        "periodicidad": request.form.get("periodicidad", "diaria"),
         "fecha_inicio": request.form.get("fecha_inicio", ""),
         "fecha_fin": request.form.get("fecha_fin", ""),
         "items": items,
