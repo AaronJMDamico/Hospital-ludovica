@@ -4,13 +4,21 @@
 
 {% block content %}
 <div class="mb-6">
-	<h1 class="text-2xl font-bold tracking-tight text-gray-900">Tipos de menú</h1>
-	<p class="mt-1 text-gray-600">Consulta y administra los tipos de menú disponibles.</p>
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+		<div>
+			<h1 class="text-2xl font-bold tracking-tight text-gray-900">Tipos de menú</h1>
+			<p class="mt-1 text-gray-600">Consulta y administra los tipos de menú disponibles.</p>
+		</div>
+		{% if has_permission("tipo_menu_new") %}
+		<div class="flex flex-col gap-3 sm:flex-row">
+			<a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('menu_types.nuevo') }}">
+				<svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 18 18"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 1v16M1 9h16"/></svg>
+				Crear nuevo tipo de menú
+			</a>
+		</div>
+		{% endif %}
+	</div>
 </div>
-
-{% if has_permission("tipo_menu_new") %}
-<p class="mb-4"><a class="font-medium text-blue-600 hover:underline" href="{{ url_for('menu_types.nuevo') }}">Nuevo tipo de menú</a></p>
-{% endif %}
 
 {% if pagina.total > 0 %}
 <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
