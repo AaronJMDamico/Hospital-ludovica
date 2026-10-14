@@ -299,7 +299,7 @@ def borrar_pedido(request_id):
         g.current_user.id,
         request_id,
     )
-    return jsonify({"id": request_id, "eliminado": True}), 200
+    return "", 204
 
 
 @api_bp.get("/personnel")
