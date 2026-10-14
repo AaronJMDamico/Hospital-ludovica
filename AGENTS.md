@@ -61,7 +61,7 @@ poetry run flask --app web:create_app db upgrade
 
 # Pruebas
 poetry run pytest                                 # todas
-poetry run pytest tests/test_api_acceso.py        # un archivo
+poetry run pytest tests/api/test_api_acceso.py    # un archivo
 poetry run pytest -k "login"                      # por nombre
 ```
 
@@ -75,24 +75,37 @@ por test con `DATABASE_URL=sqlite://`, CSRF desactivado y sesiones en un tmpdir.
 ```
 admin/
 ├── app/                      # lógica de la aplicación
+│   ├── __init__.py
 │   ├── config.py             # Config (ver §5, nota sobre su uso)
 │   ├── extensions.py         # instancias de db, migrate, csrf, session (evitar imports circulares)
-│   ├── controllers/          # blueprints (HTTP)
-│   │   ├── api/              # API JSON (api_bp, prefijo /api): auth.py, general.py
-│   │   ├── auth/ user/ staff/ menu_types.py staff_types.py
-│   ├── services/             # lógica de negocio (api_token, settings, staff_service, user_admin, ...)
-│   ├── forms/                # WTForms (validación server-side)
+│   ├── controllers/          # blueprints (HTTP), un paquete por módulo
+│   │   ├── api/              # API JSON (api_bp, prefijo /api): auth, requests, authorizations,
+│   │   │                     # authorized_meals, deliveries, quotas, personnel, summaries, general
+│   │   ├── auth/ home/ profile/ sectors/ settings/ staff/ user/
+│   │   ├── catalogs/         # menu_types.py, staff_types.py
+│   │   └── requests.py       # requests_bp (prefijo /pedidos)
+│   ├── services/             # lógica de negocio, un paquete por módulo
+│   │   ├── api/              # api_token, requests, authorizations, deliveries, quotas, personnel, ...
+│   │   ├── catalogs/ sectors/ settings/ staff/ users/
+│   │   └── audit.py summaries.py
+│   ├── forms/                # WTForms (validación server-side): auth/ user/ staff/ catalogs/ settings/
 │   ├── database/
 │   │   ├── models/           # SQLAlchemy (un archivo por agregado)
 │   │   └── seeds.py          # datos iniciales, idempotente
-│   └── utils/                # decorators.py (web), api_decorators.py, api_errors.py, api_cors.py, paginations.py
+│   └── utils/
+│       ├── decorators.py     # @permission_required (vistas web), paginations.py
+│       └── api/              # decorators.py (token_required, api_permission_required, sector_del_jefe),
+│                             # errors.py (api_error), cors.py, validators/ (por endpoint)
 ├── src/web/                  # entrypoint Flask
 │   ├── __init__.py           # create_app() — application factory
 │   ├── handler/errores.py    # manejadores de error
-│   └── templates/            # Jinja2
-├── static/                   # input.css (fuente), dist/output.css (generado), js/
-├── migrations/               # Alembic
-└── tests/                    # pytest (ver §6)
+│   └── templates/            # Jinja2 (components/, macros/, un dir. por módulo)
+├── static/
+│   ├── src/input.css         # fuente de Tailwind (no editar dist a mano)
+│   ├── dist/                 # output.css + flowbite.min.js (generado, gitignored)
+│   └── js/                   # JS de páginas (user/)
+├── migrations/versions/      # Alembic
+└── tests/                    # pytest (ver §6): archivos sueltos + subcarpetas por módulo
 ```
 
 ### Reglas clave
@@ -110,7 +123,7 @@ admin/
    - Usuario en `g.current_user`; token en `g.api_token`.
    - El alcance por sector del Jefe de Servicio **siempre** sale de `sector_del_jefe()`, nunca de un
      parámetro del cliente.
-   - Errores solo con `api_error(codigo, mensaje, detalles=None)` (`app/utils/api_errors.py`) para
+   - Errores solo con `api_error(codigo, mensaje, detalles=None)` (`app/utils/api/errors.py`) para
      mantener el formato `{"error": {"codigo", "mensaje", "detalles?"}}` documentado en `documents/api.md`.
    - CSRF está exento en `api_bp`; las rutas web sí lo usan.
    - Al agregar un endpoint: documentarlo en `documents/api.md` y sumar tests (§6).
@@ -149,13 +162,15 @@ Notas importantes:
 ## 6. Pruebas
 
 - Ubicación: `admin/tests/`. Organización mixta: archivos sueltos por tema
-  (`test_catalogs.py`, `test_permisos.py`, ...) y subcarpetas por módulo (`login/`, `users/`).
-  Los tests de la API están en `test_api_acceso.py` (quién puede acceder) y `test_api_endpoints.py`
-  (qué devuelven).
+  (`test_catalogs.py`, `test_constraints.py`, `test_listados_paginacion.py`, `test_models_smoke.py`)
+  y subcarpetas por módulo (`api/`, `login/`, `permissions/`, `quotas/`, `requests/`, `sectors/`,
+  `settings/`, `users/`; `meals/` y `staff/` existen pero están vacías).
+  Los tests de la API están en `tests/api/test_api_acceso.py` (quién puede acceder) y
+  `tests/api/test_api_endpoints.py` (qué devuelven).
 - Convención: nombres de test en español describiendo el comportamiento
   (ej.: `test_un_usuario_bloqueado_no_puede_iniciar_sesion`).
 - Fixtures compartidos en `tests/conftest.py`: `flask_app`, `client`, `make_user`, `login`, `email_de`.
-- Helpers de API en `tests/api_helpers.py`: `api_auth("Sector Comedor")` crea el usuario, hace login
+- Helpers de API en `tests/api/api_helpers.py`: `api_auth("Sector Comedor")` crea el usuario, hace login
   y devuelve el header `Authorization`; también `bearer()`, `obtener_token()`, `assert_error()`, etc.
 - Constantes compartidas en `tests/constantes.py` (`PASSWORD`, credenciales admin).
 - **Al cambiar comportamiento existente, correr la suite completa** (`poetry run pytest`) antes de
@@ -185,7 +200,7 @@ Cuando se pida arreglar un bug o investigar un comportamiento, seguir este orden
 2. **Leer la especificación antes que el código**: para dudas de comportamiento de la API, la fuente
    de verdad es `documents/api.md`; para reglas de negocio, `documents/proposito_del_proyecto.md`.
 3. **Rastrear la petición completa**: ruta (blueprint en `app/controllers/`) → permiso
-   (`decorators.py` / `api_decorators.py` + `seeds.py`) → service (`app/services/`) → modelo
+   (`app/utils/decorators.py` / `app/utils/api/decorators.py` + `seeds.py`) → service (`app/services/`) → modelo
    (`app/database/models/`). Muchos "bugs" son permisos mal asignados en seeds o un decorador
    olvidado.
 4. **Errores de arranque / configuración**: casi siempre son `SECRET_KEY`, `DATABASE_URL`,
