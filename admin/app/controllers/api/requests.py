@@ -203,7 +203,7 @@ def detalle_pedido(request_id):
     if error is not None:
         return error
     try:
-        pedido = servicio.obtener_pedido(sector_id, request_id)
+        pedido = servicio.obtener_pedido_detalle(sector_id, request_id)
     except ErrorPedido as error:
         return _traducir_error(error)
     return jsonify(_serializar_pedido(pedido, incluir_detalles=True)), 200

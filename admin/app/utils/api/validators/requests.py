@@ -124,12 +124,11 @@ def validar_creacion_pedidos(cuerpo):
             + "."
         )
 
-    if "periodicidad" not in cuerpo:
-        periodicidad = "diaria"
-    else:
-        periodicidad = _canonizar_opcion(cuerpo.get("periodicidad"), PERIODICIDADES)
-        if periodicidad is None:
-            errores["periodicidad"] = "Debe ser diaria, semanal o mensual."
+    periodicidad = _canonizar_opcion(cuerpo.get("periodicidad"), PERIODICIDADES)
+    if periodicidad is None:
+        errores["periodicidad"] = (
+            "La periodicidad es obligatoria: debe ser diaria, semanal o mensual."
+        )
 
     inicio = _fecha_iso(cuerpo.get("fecha_inicio"))
     fin = _fecha_iso(cuerpo.get("fecha_fin"))
@@ -168,7 +167,7 @@ def validar_creacion_pedidos(cuerpo):
     items, errores_items = _validar_items(crudos)
     errores.update(errores_items)
     return {
-        "periodicidad": periodicidad if periodicidad is not None else "diaria",
+        "periodicidad": periodicidad,
         "fecha_inicio": inicio,
         "fecha_fin": fin,
         "items": items,

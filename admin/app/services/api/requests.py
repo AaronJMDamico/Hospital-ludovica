@@ -19,6 +19,7 @@ from app.database.models import (
 )
 from app.extensions import db
 from app.services.audit import registrar_operacion
+from app.utils.api.decorators import MENSAJE_PERMISO
 
 ESTADO_CONFIRMADO = "Confirmado"
 CONDICION_REGULAR = "Regular"
@@ -214,7 +215,12 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None):
             fechas_sector_comida[clave] += 1
 
 
-def _pedido_cargado(sector_id, pedido_id):
+def _pedido_cargado(sector_id, pedido_id, ajeno_403=False):
+    """Carga el pedido con sus relaciones; 404 si no existe.
+
+    Con ajeno_403, un pedido existente de otro sector da 403 en vez
+    de 404. Solo lo usa el GET de detalle; el resto sigue en 404.
+    """
     stmt = (
         db.select(Request)
         .where(Request.id == pedido_id, Request.sector_id == sector_id)
@@ -231,6 +237,9 @@ def _pedido_cargado(sector_id, pedido_id):
         )
     )
     pedido = db.session.scalar(stmt)
+    if pedido is None and ajeno_403:
+        if db.session.get(Request, pedido_id) is not None:
+            raise ErrorPedido(403, MENSAJE_PERMISO)
     if pedido is None:
         raise ErrorPedido(404, "El pedido no existe.")
     return pedido
@@ -373,6 +382,11 @@ def personal_disponible(sector_id):
 def obtener_pedido(sector_id, pedido_id):
     """Obtiene el pedido y detalle solo si pertenece al sector autenticado."""
     return _pedido_cargado(sector_id, pedido_id)
+
+
+def obtener_pedido_detalle(sector_id, pedido_id):
+    """Obtiene el pedido para el GET de detalle: 403 si es de otro sector."""
+    return _pedido_cargado(sector_id, pedido_id, ajeno_403=True)
 
 
 def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
