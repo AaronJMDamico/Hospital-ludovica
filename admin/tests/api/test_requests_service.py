@@ -268,8 +268,8 @@ def test_api_crea_lista_detalla_y_elimina_pedido_y_lista_personal(
     eliminado = client.delete(
         f"/api/requests/{pedido['id']}", headers=headers
     )
-    assert eliminado.status_code == 200
-    assert eliminado.get_json()["eliminado"] is True
+    assert eliminado.status_code == 204
+    assert eliminado.get_data(as_text=True) == ""
 
 
 def test_api_pedido_ajeno_es_404_y_pedido_procesado_no_se_edita(
