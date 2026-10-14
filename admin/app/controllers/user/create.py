@@ -6,8 +6,8 @@ from app.database.models.user import User
 from app.database.models.role import Role
 from app.forms.user.create import UserCreateForm
 from app.forms.user.choices import load_choices
-from app.services import user_admin
-from app.services.user_admin import ReglaError
+from app.services.users import management
+from app.services.users.management import ReglaError
 from app.utils.decorators import permission_required
 
 @user_bp.route('/nuevo', methods=['GET', 'POST'])

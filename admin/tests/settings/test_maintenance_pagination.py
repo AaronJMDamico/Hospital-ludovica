@@ -1,7 +1,7 @@
 """10.2: modo mantenimiento y paginación según ajustes."""
 from app.database.models import Sector, User
 from app.extensions import db
-from app.services.settings import actualizar_ajustes
+from app.services.settings.configuration import actualizar_ajustes
 from app.utils.paginations import paginate
 
 

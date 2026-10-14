@@ -1,7 +1,7 @@
 from flask import Response
 
 from app.controllers.staff import staff_bp
-from app.services.staff_service import build_csv_template
+from app.services.staff.management import build_csv_template
 from app.utils.decorators import permission_required
 
 

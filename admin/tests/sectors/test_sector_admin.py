@@ -3,7 +3,7 @@ import pytest
 
 from app.database.models import Role, Sector, User
 from app.extensions import db
-from app.services.sector_admin import (
+from app.services.sectors.management import (
     SectorError,
     obtener_sector_activo,
     validar_datos,

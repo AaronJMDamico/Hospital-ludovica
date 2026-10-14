@@ -1,6 +1,6 @@
 """Lectura de los parámetros generales del sistema."""
 from app.database.models.configuration import Configuration
-from app.services.settings import MAX_ITEMS_POR_PAGINA
+from app.services.settings.configuration import MAX_ITEMS_POR_PAGINA
 
 DEFAULT_ITEMS_POR_PAGINA = 25
 # El tope lo define el servicio de ajustes (valor de /configuracion/,

@@ -32,7 +32,7 @@ from app.database.models.delivery import DeliveryDetail
 from app.database.models.request import Request, RequestDetail
 from app.database.models.sector import Sector
 from app.extensions import db
-from app.services.user_admin import ReglaError
+from app.services.users.management import ReglaError
 
 # --------------------------------------------------------------------------
 # Constantes

@@ -9,7 +9,7 @@ from app.database.models import (
     User,
 )
 from app.extensions import db
-from app.services.catalogs import (
+from app.services.catalogs.management import (
     CatalogosError,
     CatalogosPermisoError,
     actualizar_tipo_menu,
