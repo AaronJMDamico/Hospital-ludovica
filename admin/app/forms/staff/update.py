@@ -5,6 +5,9 @@ from wtforms import SelectField, StringField
 from wtforms.validators import DataRequired, Length, Regexp
 
 from app.database.models import MenuType, Sector, Staff, StaffType, User
+from app.forms.staff.validators import (  # ajustá la ruta al módulo real de validators.py
+    NOMBRE_MAX, NOMBRE_MIN, NOMBRE_REGEX, clean_text,
+)
 from app.extensions import db
 
 SIN_VALOR = 0  # Valor del <select> para "sin sector" / "sin usuario".
@@ -14,11 +17,26 @@ class StaffUpdateForm(FlaskForm):
     """Permite modificar cualquier atributo del personal salvo id y fecha de creación."""
 
     nombre = StringField(
-        "Nombre", validators=[DataRequired(message="El nombre es obligatorio."),
-                              Length(max=80)])
+        "Nombre",
+        filters=[clean_text],
+        validators=[
+            DataRequired(message="El nombre es obligatorio."),
+            Length(min=NOMBRE_MIN, max=NOMBRE_MAX,
+                   message=f"El nombre debe tener entre {NOMBRE_MIN} y {NOMBRE_MAX} caracteres."),
+            Regexp(NOMBRE_REGEX,
+                   message="El nombre solo puede contener letras, espacios, guiones y apóstrofes."),
+        ])
     apellido = StringField(
-        "Apellido", validators=[DataRequired(message="El apellido es obligatorio."),
-                                Length(max=80)])
+        "Apellido",
+        filters=[clean_text],
+        validators=[
+            DataRequired(message="El apellido es obligatorio."),
+            Length(min=NOMBRE_MIN, max=NOMBRE_MAX,
+                   message=f"El apellido debe tener entre {NOMBRE_MIN} y {NOMBRE_MAX} caracteres."),
+            Regexp(NOMBRE_REGEX,
+                   message="El apellido solo puede contener letras, espacios, guiones y apóstrofes."),
+        ])
+
     dni = StringField(
         "DNI", validators=[DataRequired(message="El DNI es obligatorio."),
                            Regexp(r"^\d{7,8}$",
