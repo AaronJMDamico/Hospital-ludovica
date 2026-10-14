@@ -10,7 +10,7 @@ from app.database.models.history import OperationHistory
 from app.database.models.sector import Sector
 from app.database.models.staff import Staff
 from app.extensions import db
-from app.forms.staff_form import clean_text, validate_staff_data
+from app.forms.staff.validators import clean_text, validate_staff_data
 
 logger = logging.getLogger(__name__)
 

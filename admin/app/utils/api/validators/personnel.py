@@ -1,6 +1,6 @@
 """Validación de filtros para la API de personal."""
 
-from app.forms.staff_form import validate_staff_data
+from app.forms.staff.validators import validate_staff_data
 
 ESTADOS = ("activo", "inactivo", "todos")
 
