@@ -3,9 +3,9 @@ import pytest
 
 from app.database.models import Role, Sector, User
 from app.extensions import db
-from app.services import user_admin
-from app.services.user_admin import ReglaError
-from tests.constantes import ADMIN_EMAIL, ADMIN_PASSWORD, PASSWORD
+from app.services.users import management
+from app.services.users.management import ReglaError
+from tests.constantes import ADMIN_EMAIL, ADMIN_PASSWORD
 
 
 def _usuario(flask_app, uid):

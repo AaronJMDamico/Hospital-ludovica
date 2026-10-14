@@ -3,7 +3,7 @@ import pytest
 
 from app.database.models import Configuration, OperationHistory, User
 from app.extensions import db
-from app.services.settings import (
+from app.services.settings.configuration import (
     DEFAULTS, AjustesError, AjustesPermisoError,
     actualizar_ajustes, obtener_ajustes,
 )
