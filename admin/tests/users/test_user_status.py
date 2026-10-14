@@ -24,7 +24,6 @@ def test_create_user_can_start_inactive(flask_app, client):
             "apellido": "Inactivo",
             "dni": "12345678",
             "rol_id": str(rol_id),
-            "sector_id": "0",
             "activo": "0",
             "password": "Clave-de-test-123",
             "confirm_password": "Clave-de-test-123",

@@ -59,6 +59,31 @@ def test_usuarios_paginan_y_no_exponen_hash(flask_app, client, login, email_de):
         assert h not in html
 
 
+def test_usuarios_no_superan_25_registros_aunque_ajustes_permitan_mas(
+    flask_app, client, login, email_de
+):
+    admin = _admin_actor(flask_app)
+    with flask_app.app_context():
+        rol = Role.query.filter_by(nombre="Administrador").one()
+        for numero in range(26):
+            User.create(
+                email=f"limite-{numero}@test.com",
+                nombre="Usuario",
+                apellido=f"Limite {numero:02}",
+                dni=f"300000{numero:04}",
+                password=PASSWORD,
+                rol_id=rol.id,
+            )
+        total = User.query.count()
+    _ajustar(flask_app, admin, items_por_pagina=100)
+
+    login(email_de(admin.id))
+    resp = client.get("/usuarios/")
+
+    assert resp.status_code == 200
+    assert f"Mostrando 1–25 de {total}" in resp.get_data(as_text=True)
+
+
 def test_personal_pagina(flask_app, client, make_user, login, email_de):
     admin_id = make_user("Administrador")
     with flask_app.app_context():

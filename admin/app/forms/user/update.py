@@ -2,6 +2,8 @@ from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, EmailField, SelectField
 from wtforms.validators import DataRequired, InputRequired, Length, Email, EqualTo, Optional, Regexp
 
+from app.forms.user.validators import validar_sector_condicional
+
 
 class UserUpdateForm(FlaskForm):
     email = EmailField('Email',
@@ -50,8 +52,8 @@ class UserUpdateForm(FlaskForm):
                            validators=[DataRequired("Debe seleccionar un rol")])
 
     sector_id = SelectField('Sector',
-                           choices=[], coerce=int,
-                           validators=[InputRequired("Debe seleccionar un sector")])
+                           choices=[], coerce=int, default=0,
+                           validators=[validar_sector_condicional])
 
     activo = SelectField('Estado',
                          choices=[(1, 'Activo'), (0, 'Inactivo')],
