@@ -9,7 +9,6 @@ from app.database.models import User
 from app.database.models.configuration import Configuration
 from app.controllers.api import api_bp
 from app.controllers.auth.login import login_bp
-from app.controllers.deliveries_page import bp as deliveries_page_bp
 from app.controllers.home import home_bp, profile_bp
 from app.controllers.menu_types import menu_types_bp
 from app.controllers.requests import requests_bp
@@ -187,7 +186,6 @@ def create_app(env="development", static_folder="../../static", test_config=None
     csrf.exempt(api_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(staff_bp)
-    app.register_blueprint(deliveries_page_bp)
     app.register_blueprint(requests_bp)
 
     # Registrar manejadores de errores
