@@ -6,7 +6,7 @@ defecto y se informan en el diccionario de errores.
 """
 import re
 
-from app.forms.staff_form import clean_text
+from app.forms.staff.validators import clean_text
 
 ESTADOS = ("activo", "inactivo", "todos")
 ORDENES = ("apellido", "dni", "fecha")
