@@ -3,11 +3,11 @@ from flask import abort, render_template
 
 from app.controllers.user import user_bp
 from app.database.models import User
-from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 
 
 @user_bp.get("/<int:user_id>")
-@permission_required("usuario_show")
+@admin_permission_required("usuario_show")
 def show(user_id):
     """Muestra los datos no sensibles de un usuario."""
     usuario = User.find_by_id(user_id)
