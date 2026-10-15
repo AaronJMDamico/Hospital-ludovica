@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from flask import Flask, g, redirect, render_template, request, session, url_for
 
-from app.config import config as app_configs, obtener_secret_key_produccion
+from app.config import config as app_configs
 from app.extensions import db, migrate, csrf, session as server_session
 from app.database.models import User
 from app.database.models.configuration import Configuration
@@ -48,50 +48,11 @@ def _ttl_token_horas():
     return ttl
 
 
-def create_app(env="development", static_folder="../../static", test_config=None):
+def create_app(env="development", static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
-    try:
-        app.config.from_object(app_configs[env])
-    except KeyError:
-        raise ValueError(f"Entorno de configuración desconocido: {env!r}.") from None
 
-    secret_key = (
-        os.environ.get("SECRET_KEY")
-        or (
-            obtener_secret_key_produccion()
-            if env == "production"
-            else app.config.get("SECRET_KEY")
-        )
-    )
-    if not secret_key:
-        raise ValueError(
-            "No se encontró SECRET_KEY. Inyecta la variable SECRET_KEY o define "
-            "SECRET_KEY_FILE con la ruta al archivo renderizado por Vault Agent."
-        )
+    app.config.from_object(app_configs[env])
 
-    database_url = (
-        os.environ.get("DATABASE_URL")
-        or os.environ.get("URL")
-        or app.config.get("SQLALCHEMY_DATABASE_URI")
-    )
-    if not database_url:
-        raise RuntimeError("Falta definir DATABASE_URL en esta terminal.")
-
-    ttl_horas = _ttl_token_horas()
-
-    app.config.update(
-        SECRET_KEY=secret_key,
-        SQLALCHEMY_DATABASE_URI=database_url,
-        SQLALCHEMY_TRACK_MODIFICATIONS=False,
-        API_TOKEN_TTL_HOURS=ttl_horas,
-        SESSION_TYPE="filesystem",
-        SESSION_PERMANENT=True,
-        PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
-        SESSION_COOKIE_HTTPONLY=True,
-        SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_SECURE=app.config["SESSION_COOKIE_SECURE"],
-    )
-    app.config.update(test_config or {})
     db.init_app(app)
     migrate.init_app(app, db)
     server_session.init_app(app)
