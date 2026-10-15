@@ -32,7 +32,7 @@ def _responder(tipo):
         return jsonify(error=str(exc)), 400
 
 
-@api_bp.get("/requests")
+@api_bp.get("/summaries/requests")
 @permission_required(PERMISO_RESUMEN)
 def requests_summary():
     """Resumen de pedidos: comidas pedidas según el agrupamiento.
@@ -42,7 +42,7 @@ def requests_summary():
     return _responder("pedidos")
 
 
-@api_bp.get("/authorizations")
+@api_bp.get("/summaries/authorizations")
 @permission_required(PERMISO_RESUMEN)
 def authorizations_summary():
     """Resumen de autorizaciones: pedidas vs. autorizadas y su diferencia.
@@ -52,7 +52,7 @@ def authorizations_summary():
     return _responder("autorizaciones")
 
 
-@api_bp.get("/deliveries")
+@api_bp.get("/summaries/deliveries")
 @permission_required(PERMISO_RESUMEN)
 def deliveries_summary():
     """Resumen de entregas: autorizadas vs. entregadas y su diferencia.
