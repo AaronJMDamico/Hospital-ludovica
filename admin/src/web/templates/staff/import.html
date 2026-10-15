@@ -1,0 +1,100 @@
+{% extends "layout.html" %}
+
+{% block title %}Importar personal | Gestión Hospitalaria{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-4xl">
+    <nav class="mb-5 text-sm text-gray-600" aria-label="Ruta de navegación">
+        <ol class="inline-flex items-center gap-2">
+            <li><a class="rounded text-blue-700 underline hover:text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-600" href="{{ url_for('staff.index') }}">Personal</a></li>
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" class="font-medium text-gray-900">Importar CSV</li>
+        </ol>
+    </nav>
+
+    <section aria-labelledby="import-title">
+        <header class="mb-6 border-b border-gray-200 pb-5">
+            <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-blue-700">Gestión de personal</p>
+            <h1 id="import-title" class="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">Importar personal desde CSV</h1>
+            <p class="mt-2 text-sm leading-6 text-gray-600">
+                Columnas:
+                <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-900">dni, nombre, apellido, tipo_personal, tipo_menu, sector</code>.
+                Si <code class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-900">tipo_menu</code> queda vacío se usa General; los residentes van sin sector.
+            </p>
+            <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+                <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.download_csv_template') }}">
+                    <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 1v12m0 0 4-4m-4 4L6 9M1 13v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
+                    Descargar plantilla
+                </a>
+                <a class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.new') }}">Cargar una persona manualmente</a>
+            </div>
+        </header>
+
+        <form class="rounded-lg border border-gray-200 bg-white shadow-sm" method="post" enctype="multipart/form-data" action="{{ url_for('staff.import_csv') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="p-4 sm:p-6">
+                <label for="archivo" class="mb-2 block text-sm font-medium text-gray-900">Archivo CSV <span class="text-red-700">(obligatorio)</span></label>
+                <input type="file" id="archivo" name="archivo" accept=".csv,text/csv" required aria-describedby="archivo-help"
+                       class="block w-full cursor-pointer rounded-lg border border-gray-300 bg-gray-50 text-sm text-gray-900 file:mr-4 file:cursor-pointer file:border-0 file:bg-gray-200 file:px-4 file:py-2.5 file:text-sm file:font-medium file:text-gray-900 hover:file:bg-gray-300 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                <p id="archivo-help" class="mt-1.5 text-sm text-gray-600">Formato UTF-8, hasta 2 MB.</p>
+            </div>
+            <div class="flex flex-col-reverse gap-3 border-t border-gray-200 bg-gray-50 p-4 sm:flex-row sm:justify-end sm:px-6">
+                <a class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.index') }}">Cancelar</a>
+                <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300">Importar</button>
+            </div>
+        </form>
+    </section>
+
+    {% if report %}
+    <section class="mt-8" aria-labelledby="resultado-titulo">
+        <h2 id="resultado-titulo" class="mb-3 text-lg font-semibold text-gray-900">Resultado de la importación</h2>
+
+        {% if report.error_archivo %}
+        <div class="mb-4 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900" role="alert" aria-live="assertive">
+            <p class="font-semibold">No se pudo procesar el archivo</p>
+            <p class="mt-1">{{ report.error_archivo }}</p>
+        </div>
+        {% endif %}
+
+        <dl class="grid gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-200 shadow-sm sm:grid-cols-3">
+            <div class="bg-white p-5 sm:p-6">
+                <dt class="text-sm font-medium text-gray-600">Procesadas</dt>
+                <dd class="mt-1 text-2xl font-bold text-gray-900">{{ report.procesados }}</dd>
+            </div>
+            <div class="bg-white p-5 sm:p-6">
+                <dt class="text-sm font-medium text-gray-600">Importadas</dt>
+                <dd class="mt-1 text-2xl font-bold text-green-800">{{ report.importados }}</dd>
+            </div>
+            <div class="bg-white p-5 sm:p-6">
+                <dt class="text-sm font-medium text-gray-600">Rechazadas</dt>
+                <dd class="mt-1 text-2xl font-bold {{ 'text-red-800' if report.rechazados else 'text-gray-900' }}">{{ report.rechazados }}</dd>
+            </div>
+        </dl>
+
+        {% if report.errores %}
+        <div class="mt-6 overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+            <table class="w-full text-left text-sm text-gray-900">
+                <caption class="border-b border-gray-200 p-4 text-left text-base font-semibold text-gray-900 sm:px-6">Filas rechazadas</caption>
+                <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-700">
+                    <tr>
+                        <th scope="col" class="px-4 py-3 sm:px-6">Fila</th>
+                        <th scope="col" class="px-4 py-3">DNI</th>
+                        <th scope="col" class="px-4 py-3 sm:px-6">Motivo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in report.errores %}
+                    <tr class="border-t border-gray-100 align-top">
+                        <td class="whitespace-nowrap px-4 py-3 font-medium sm:px-6">{{ e.fila }}</td>
+                        <td class="whitespace-nowrap px-4 py-3">{{ e.dni or '—' }}</td>
+                        <td class="min-w-64 break-words px-4 py-3 sm:px-6">{{ e.motivos | join(' ') }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,230 @@
+{% extends "layout.html" %}
+
+{% block title %}Personal | Gestión Hospitalaria{% endblock %}
+
+{% block content %}
+<section aria-labelledby="staff-title">
+    {# Encabezado del módulo. #}
+    <header class="mb-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h1 id="staff-title" class="text-2xl font-bold tracking-tight text-gray-900">Gestión de personal</h1>
+                <p class="mt-1 text-gray-600">Consulta y administra el personal registrado.</p>
+            </div>
+            <div class="flex flex-col gap-3 sm:flex-row">
+                <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.import_csv') }}">
+                    <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 13V1m0 0L6 5m4-4 4 4M1 13v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
+                    Importar CSV
+                </a>
+                <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('staff.new') }}">
+                    <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 18 18"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 1v16M1 9h16"/></svg>
+                    Nuevo personal
+                </a>
+            </div>
+        </div>
+    </header>
+
+    {# Los errores de validación de filtros se informan sin romper el listado. #}
+    {% if errors %}
+    <div class="mb-6 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900" role="alert" aria-live="assertive">
+        <p class="font-semibold">Revisa los filtros indicados</p>
+        <ul class="mt-1 list-inside list-disc space-y-1">
+            {% for mensaje in errors.values() %}
+            <li>{{ mensaje }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {# Filtros combinables. Es un GET, por lo que no lleva token CSRF. #}
+    <section aria-labelledby="filters-title" class="mb-6 rounded-lg border border-gray-200 bg-white shadow-sm">
+        <div class="border-b border-gray-200 px-4 py-4 sm:px-6">
+            <h2 id="filters-title" class="text-base font-semibold text-gray-900">Buscar y ordenar</h2>
+            <p class="mt-1 text-sm text-gray-600">Combina los filtros para acotar los resultados.</p>
+        </div>
+        <form class="p-4 sm:p-6" method="get" action="{{ url_for('staff.index') }}" role="search" aria-label="Buscar personal">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div>
+                    <label for="dni" class="mb-2 block text-sm font-medium text-gray-900">DNI</label>
+                    <input id="dni" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 placeholder:text-gray-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" type="text" name="dni" value="{{ filters.dni }}" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" autocomplete="off" placeholder="Solo números">
+                </div>
+                <div>
+                    <label for="q" class="mb-2 block text-sm font-medium text-gray-900">Nombre o apellido</label>
+                    <input id="q" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 placeholder:text-gray-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" type="search" name="q" value="{{ filters.q }}" maxlength="80" autocomplete="off" placeholder="Buscar por nombre o apellido">
+                </div>
+                <div>
+                    <label for="sector_id" class="mb-2 block text-sm font-medium text-gray-900">Sector</label>
+                    <select id="sector_id" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="sector_id">
+                        <option value="">Todos</option>
+                        {% for s in sectores %}
+                        <option value="{{ s.id }}" {% if filters.sector_id == s.id %}selected{% endif %}>
+                            {{ s.nombre }}{% if not s.activo %} (inactivo){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="tipo_personal_id" class="mb-2 block text-sm font-medium text-gray-900">Tipo de personal</label>
+                    <select id="tipo_personal_id" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="tipo_personal_id">
+                        <option value="">Todos</option>
+                        {% for t in tipos_personal %}
+                        <option value="{{ t.id }}" {% if filters.tipo_personal_id == t.id %}selected{% endif %}>{{ t.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="estado" class="mb-2 block text-sm font-medium text-gray-900">Estado</label>
+                    <select id="estado" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="estado">
+                        <option value="activo" {% if filters.estado == 'activo' %}selected{% endif %}>Activo</option>
+                        <option value="inactivo" {% if filters.estado == 'inactivo' %}selected{% endif %}>Inactivo</option>
+                        <option value="todos" {% if filters.estado == 'todos' %}selected{% endif %}>Todos</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="sort" class="mb-2 block text-sm font-medium text-gray-900">Ordenar por</label>
+                    <select id="sort" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="sort">
+                        <option value="apellido" {% if filters.sort == 'apellido' %}selected{% endif %}>Apellido y nombre</option>
+                        <option value="dni" {% if filters.sort == 'dni' %}selected{% endif %}>DNI</option>
+                        <option value="fecha" {% if filters.sort == 'fecha' %}selected{% endif %}>Fecha de creación</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="dir" class="mb-2 block text-sm font-medium text-gray-900">Sentido</label>
+                    <select id="dir" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="dir">
+                        <option value="asc" {% if filters.dir == 'asc' %}selected{% endif %}>Ascendente</option>
+                        <option value="desc" {% if filters.dir == 'desc' %}selected{% endif %}>Descendente</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mt-5 flex flex-col gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center">
+                <button class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" type="submit">
+                    <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/></svg>
+                    Buscar
+                </button>
+                <a class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.index') }}">Limpiar filtros</a>
+            </div>
+        </form>
+    </section>
+
+    <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <h2 class="text-lg font-semibold text-gray-900">Resultados</h2>
+        <p class="text-sm text-gray-600" role="status" aria-live="polite" aria-atomic="true">
+            {% if pagination.items %}
+            Mostrando {{ pagination.first }}–{{ pagination.last }} de {{ pagination.total }} personas
+            {% else %}
+            0 personas
+            {% endif %}
+        </p>
+    </div>
+
+    {# Muestra las tarjetas cuando hay datos y un mensaje cuando la lista está vacía. #}
+    {% if pagination.items %}
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Personal registrado">
+        {% for persona in pagination.items %}
+        <article class="min-w-0 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+            <div class="flex min-w-0 flex-col gap-3 border-b border-gray-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                <h3 class="min-w-0 break-words text-lg font-semibold text-gray-900">{{ persona.apellido }}, {{ persona.nombre }}</h3>
+                {% if persona.activo %}
+                <span class="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-900">
+                    <span class="size-1.5 rounded-full bg-green-700" aria-hidden="true"></span>
+                    Activo
+                </span>
+                {% else %}
+                <span class="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-gray-200 px-2.5 py-1 text-xs font-medium text-gray-900">
+                    <span class="size-1.5 rounded-full bg-gray-600" aria-hidden="true"></span>
+                    Inactivo
+                </span>
+                {% endif %}
+            </div>
+
+            <dl class="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 pt-4 sm:grid-cols-2">
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">DNI</dt>
+                    <dd class="mt-1 break-words text-sm leading-5 text-gray-900">{{ persona.dni }}</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Creación</dt>
+                    <dd class="mt-1 break-words text-sm leading-5 text-gray-900">
+                        {% if persona.fecha_creacion %}
+                        <time datetime="{{ persona.fecha_creacion.isoformat() }}">{{ persona.fecha_creacion.strftime("%d/%m/%Y %H:%M") }}</time>
+                        {% else %}-{% endif %}
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Tipo de personal</dt>
+                    <dd class="mt-1 break-words text-sm leading-5 text-gray-900">{{ persona.tipo_personal.nombre }}</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Sector</dt>
+                    <dd class="mt-1 break-words text-sm leading-5 text-gray-900">
+                        {% if persona.sector %}{{ persona.sector.nombre }}{% else %}<span class="text-gray-600">No aplica</span>{% endif %}
+                    </dd>
+                </div>
+                <div class="min-w-0 sm:col-span-2">
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Menú</dt>
+                    <dd class="mt-1 break-words text-sm leading-5 text-gray-900">{{ persona.tipo_menu.nombre }}</dd>
+                </div>
+            </dl>
+
+            {# Acciones sobre el miembro del personal. #}
+            <div class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
+                <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200"
+                   href="{{ url_for('staff.update', staff_id=persona.id) }}"
+                   aria-label="Editar a {{ persona.nombre }} {{ persona.apellido }}">
+                    <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m13.5 3.5 3 3M2 18l3.5-.5L16.5 6.5l-3-3L2.5 14.5 2 18Z"/></svg>
+                    Editar
+                </a>
+                {% if persona.activo %}
+                <form method="post" action="{{ url_for('staff.delete', staff_id=persona.id) }}"
+                      onsubmit="return confirm('¿Eliminar a este miembro del personal? Quedará como inactivo.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit"
+                            class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-300 sm:w-auto"
+                            aria-label="Eliminar a {{ persona.nombre }} {{ persona.apellido }}">
+                        <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 18 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M1 5h16M7 1h4M2 5l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M7 9v6m4-6v6"/></svg>
+                        Eliminar
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    {% if pagination.pages > 1 %}
+    <nav class="mt-6" aria-label="Paginación del listado">
+        <ul class="flex flex-wrap items-center justify-center gap-1 text-sm">
+            {% if pagination.has_prev %}
+            <li>
+                <a class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.index', page=pagination.prev_num, **params) }}">Anterior</a>
+            </li>
+            {% endif %}
+            {% for p in pagination.iter_pages() %}
+            <li>
+                {% if p is none %}
+                <span class="inline-flex min-h-10 items-center justify-center px-2 text-gray-600" aria-hidden="true">…</span>
+                {% elif p == pagination.page %}
+                <span class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-blue-700 bg-blue-700 px-3 py-2 font-medium text-white" aria-current="page">{{ p }}</span>
+                {% else %}
+                <a class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.index', page=p, **params) }}" aria-label="Ir a la página {{ p }}">{{ p }}</a>
+                {% endif %}
+            </li>
+            {% endfor %}
+            {% if pagination.has_next %}
+            <li>
+                <a class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.index', page=pagination.next_num, **params) }}">Siguiente</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="rounded-lg border border-gray-200 bg-white px-6 py-10 text-center shadow-sm" role="status">
+        <svg class="mx-auto size-10 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"/></svg>
+        <h3 class="mt-3 text-base font-semibold text-gray-900">No se encontró personal con los filtros indicados.</h3>
+        <p class="mt-1 text-sm text-gray-600">Prueba cambiar o limpiar los filtros de búsqueda.</p>
+        <a class="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.index') }}">Limpiar filtros</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

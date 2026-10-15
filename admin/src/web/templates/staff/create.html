@@ -1,0 +1,136 @@
+{% extends "layout.html" %}
+
+{% block title %}Nuevo personal | Gestión Hospitalaria{% endblock %}
+
+{% block content %}
+<section class="mx-auto max-w-3xl" aria-labelledby="staff-form-title">
+    <nav class="mb-5 text-sm text-gray-600" aria-label="Ruta de navegación">
+        <ol class="inline-flex items-center gap-2">
+            <li><a class="rounded text-blue-700 underline hover:text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-600" href="{{ url_for('staff.index') }}">Personal</a></li>
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" class="font-medium text-gray-900">Nuevo</li>
+        </ol>
+    </nav>
+
+    <header class="mb-6 border-b border-gray-200 pb-5">
+        <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-blue-700">Gestión de personal</p>
+        <h1 id="staff-form-title" class="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">Nuevo miembro del personal</h1>
+        <p class="mt-2 text-sm leading-6 text-gray-600">
+            Registrá a una persona que podrá incluirse en los pedidos de comida.
+            También podés <a class="rounded text-blue-700 underline hover:text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-600" href="{{ url_for('staff.import_csv') }}">importar personal desde un CSV</a>.
+        </p>
+    </header>
+
+    <form class="rounded-lg border border-gray-200 bg-white shadow-sm" method="post" action="{{ url_for('staff.new') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="space-y-6 p-4 sm:p-6">
+            {% if errors %}
+            <div class="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900" role="alert" aria-live="assertive">
+                <p class="font-semibold">No se pudo registrar a la persona</p>
+                <p class="mt-1">Revisa los campos marcados y vuelve a intentarlo.</p>
+            </div>
+            {% endif %}
+
+            <div>
+                <label for="dni" class="mb-2 block text-sm font-medium text-gray-900">DNI <span class="text-red-700">(obligatorio)</span></label>
+                <input type="text" id="dni" name="dni" value="{{ form.get('dni', '') }}"
+                       class="block min-h-11 w-full rounded-lg border p-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 {% if errors.dni %}border-red-600 bg-red-50 focus:border-red-600 focus:ring-red-600{% else %}border-gray-300 bg-gray-50 focus:border-blue-600 focus:ring-blue-600{% endif %}"
+                       required inputmode="numeric" pattern="[0-9]{7,8}" maxlength="8" autocomplete="off"
+                       aria-describedby="dni-help{% if errors.dni %} dni-error{% endif %}"
+                       {% if errors.dni %}aria-invalid="true"{% endif %}>
+                <p id="dni-help" class="mt-1.5 text-sm text-gray-600">Solo números, sin puntos (7 u 8 dígitos).</p>
+                {% if errors.dni %}<p class="mt-1.5 text-sm font-medium text-red-700" id="dni-error">{{ errors.dni }}</p>{% endif %}
+            </div>
+
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div>
+                    <label for="nombre" class="mb-2 block text-sm font-medium text-gray-900">Nombre <span class="text-red-700">(obligatorio)</span></label>
+                    <input type="text" id="nombre" name="nombre" value="{{ form.get('nombre', '') }}"
+                           class="block min-h-11 w-full rounded-lg border p-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 {% if errors.nombre %}border-red-600 bg-red-50 focus:border-red-600 focus:ring-red-600{% else %}border-gray-300 bg-gray-50 focus:border-blue-600 focus:ring-blue-600{% endif %}"
+                           required minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' \-]+"
+                           {% if errors.nombre %}aria-invalid="true" aria-describedby="nombre-error"{% endif %}>
+                    {% if errors.nombre %}<p class="mt-1.5 text-sm font-medium text-red-700" id="nombre-error">{{ errors.nombre }}</p>{% endif %}
+                </div>
+
+                <div>
+                    <label for="apellido" class="mb-2 block text-sm font-medium text-gray-900">Apellido <span class="text-red-700">(obligatorio)</span></label>
+                    <input type="text" id="apellido" name="apellido" value="{{ form.get('apellido', '') }}"
+                           class="block min-h-11 w-full rounded-lg border p-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 {% if errors.apellido %}border-red-600 bg-red-50 focus:border-red-600 focus:ring-red-600{% else %}border-gray-300 bg-gray-50 focus:border-blue-600 focus:ring-blue-600{% endif %}"
+                           required minlength="2" maxlength="80" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' \-]+"
+                           {% if errors.apellido %}aria-invalid="true" aria-describedby="apellido-error"{% endif %}>
+                    {% if errors.apellido %}<p class="mt-1.5 text-sm font-medium text-red-700" id="apellido-error">{{ errors.apellido }}</p>{% endif %}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div>
+                    <label for="tipo_personal_id" class="mb-2 block text-sm font-medium text-gray-900">Tipo de personal <span class="text-red-700">(obligatorio)</span></label>
+                    <select id="tipo_personal_id" name="tipo_personal_id" required
+                            class="block min-h-11 w-full rounded-lg border p-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 {% if errors.tipo_personal_id %}border-red-600 bg-red-50 focus:border-red-600 focus:ring-red-600{% else %}border-gray-300 bg-gray-50 focus:border-blue-600 focus:ring-blue-600{% endif %}"
+                            {% if errors.tipo_personal_id %}aria-invalid="true" aria-describedby="tipo-personal-error"{% endif %}>
+                        <option value="">Seleccionar…</option>
+                        {% for t in tipos_personal %}
+                        <option value="{{ t.id }}" data-requiere-sector="{{ 1 if t.requiere_sector else 0 }}"
+                                {% if form.get('tipo_personal_id') == t.id|string %}selected{% endif %}>{{ t.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if errors.tipo_personal_id %}<p class="mt-1.5 text-sm font-medium text-red-700" id="tipo-personal-error">{{ errors.tipo_personal_id }}</p>{% endif %}
+                </div>
+
+                <div>
+                    <label for="tipo_menu_id" class="mb-2 block text-sm font-medium text-gray-900">Tipo de menú <span class="text-red-700">(obligatorio)</span></label>
+                    <select id="tipo_menu_id" name="tipo_menu_id" required
+                            class="block min-h-11 w-full rounded-lg border p-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 {% if errors.tipo_menu_id %}border-red-600 bg-red-50 focus:border-red-600 focus:ring-red-600{% else %}border-gray-300 bg-gray-50 focus:border-blue-600 focus:ring-blue-600{% endif %}"
+                            {% if errors.tipo_menu_id %}aria-invalid="true" aria-describedby="tipo-menu-error"{% endif %}>
+                        <option value="">Seleccionar…</option>
+                        {% for m in tipos_menu %}
+                        <option value="{{ m.id }}" {% if form.get('tipo_menu_id') == m.id|string %}selected{% endif %}>{{ m.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if errors.tipo_menu_id %}<p class="mt-1.5 text-sm font-medium text-red-700" id="tipo-menu-error">{{ errors.tipo_menu_id }}</p>{% endif %}
+                </div>
+            </div>
+
+            <div>
+                <label for="sector_id" class="mb-2 block text-sm font-medium text-gray-900">Sector <span id="sector-required" class="hidden text-red-700">(obligatorio)</span></label>
+                <select id="sector_id" name="sector_id"
+                        class="block min-h-11 w-full rounded-lg border p-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 {% if errors.sector_id %}border-red-600 bg-red-50 focus:border-red-600 focus:ring-red-600{% else %}border-gray-300 bg-gray-50 focus:border-blue-600 focus:ring-blue-600{% endif %}"
+                        aria-describedby="sector-help{% if errors.sector_id %} sector-error{% endif %}"
+                        {% if errors.sector_id %}aria-invalid="true"{% endif %}>
+                    <option value="">Seleccionar…</option>
+                    {% for s in sectores %}
+                    <option value="{{ s.id }}" {% if form.get('sector_id') == s.id|string %}selected{% endif %}>{{ s.nombre }}</option>
+                    {% endfor %}
+                </select>
+                <p id="sector-help" class="mt-1.5 text-sm text-gray-600">Obligatorio para personal fijo; no aplica a residentes.</p>
+                {% if errors.sector_id %}<p class="mt-1.5 text-sm font-medium text-red-700" id="sector-error">{{ errors.sector_id }}</p>{% endif %}
+            </div>
+        </div>
+
+        <div class="flex flex-col-reverse gap-3 border-t border-gray-200 bg-gray-50 p-4 sm:flex-row sm:justify-end sm:px-6">
+            <a class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.index') }}">Cancelar</a>
+            <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300">Registrar persona</button>
+        </div>
+    </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var tipo = document.getElementById('tipo_personal_id');
+    var sector = document.getElementById('sector_id');
+    var marca = document.getElementById('sector-required');
+    function sync() {
+      var opt = tipo.options[tipo.selectedIndex];
+      var requiere = !!opt && opt.dataset.requiereSector === '1';
+      sector.disabled = !requiere;
+      sector.required = requiere;
+      marca.classList.toggle('hidden', !requiere);
+      if (!requiere) { sector.value = ''; }
+    }
+    tipo.addEventListener('change', sync);
+    sync();
+  })();
+</script>
+{% endblock %}

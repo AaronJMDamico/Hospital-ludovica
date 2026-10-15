@@ -1,0 +1,57 @@
+{% extends "layout.html" %}
+{% block title %}Crear usuario | Gestión Hospitalaria{% endblock %}
+
+{% block content %}
+{% from 'macros/input.html' import render_field %}
+<section class="mx-auto max-w-3xl">
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold tracking-tight text-gray-900">Crear usuario</h1>
+        <p class="mt-1 text-gray-600">Completa los datos para crear una cuenta del sistema.</p>
+    </div>
+
+    <div class="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+        <form method="POST" novalidate>
+            {{ form.hidden_tag() }}
+
+            {% for error in form.form_errors %}
+            <div class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">
+                {{ error }}
+            </div>
+            {% endfor %}
+
+            <div class="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+                {{ render_field(form.nombre) }}
+                {{ render_field(form.apellido) }}
+            </div>
+
+            {{ render_field(form.email) }}
+            {{ render_field(form.dni) }}
+
+            <div class="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+                {{ render_field(form.rol_id) }}
+                {{ render_field(form.activo) }}
+            </div>
+
+            <div id="sector-wrapper">
+                {{ render_field(form.sector_id) }}
+            </div>
+
+            {{ render_field(form.password) }}
+            {{ render_field(form.confirm_password) }}
+
+            <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <a href="{{ url_for('users.index') }}"
+                   class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200">
+                    Cancelar
+                </a>
+                <button type="submit"
+                        class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300">
+                    Crear usuario
+                </button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<script src="{{ url_for('static', filename='js/user/user_form.js', v=2) }}" defer></script>
+{% endblock %}

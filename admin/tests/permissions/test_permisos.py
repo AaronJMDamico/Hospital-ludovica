@@ -1,0 +1,62 @@
+"""Matriz rol x permiso, a nivel de datos y a nivel HTTP."""
+import pytest
+
+from app.database.models import Permission, User
+from app.database.seeds import PERMISOS_POR_ROL
+from app.extensions import db
+
+ROLES = ["Administrador", *PERMISOS_POR_ROL]
+SOLO_ADMIN = [
+    "rol_asignar", "usuario_bloquear", "usuario_index", "usuario_new",
+    "usuario_update", "usuario_destroy", "configuracion_update",
+]
+RUTAS = {
+    "/usuarios/": "usuario_index",
+    "/sectores/": "sector_index",
+    "/admin/personal/": "personal_index",
+    "/tipos-menu/": "tipo_menu_index",
+    "/configuracion/": "configuracion_show",
+}
+
+
+def _permisos_esperados(rol, catalogo):
+    return catalogo if rol == "Administrador" else set(PERMISOS_POR_ROL[rol])
+
+
+@pytest.mark.parametrize("rol", ROLES)
+def test_matriz_rol_permiso(flask_app, make_user, rol):
+    """Cada rol tiene exactamente los permisos definidos, ni más ni menos."""
+    uid = make_user(rol)
+    with flask_app.app_context():
+        catalogo = {p.nombre for p in Permission.query.all()}
+        esperados = _permisos_esperados(rol, catalogo)
+        user = db.session.get(User, uid)
+        for permiso in catalogo:
+            assert user.has_permission(permiso) == (permiso in esperados), (rol, permiso)
+
+
+@pytest.mark.parametrize("rol", list(PERMISOS_POR_ROL))
+@pytest.mark.parametrize("permiso", SOLO_ADMIN)
+def test_permisos_exclusivos_del_administrador(flask_app, make_user, rol, permiso):
+    """Ningún rol operativo recibe permisos de administración."""
+    uid = make_user(rol)
+    with flask_app.app_context():
+        assert not db.session.get(User, uid).has_permission(permiso)
+
+
+@pytest.mark.parametrize("rol", ROLES)
+@pytest.mark.parametrize("ruta,permiso", RUTAS.items())
+def test_rutas_http_segun_rol(flask_app, client, make_user, login, email_de, rol, ruta, permiso):
+    """La ruta responde 200 con el permiso y 403 sin él."""
+    uid = make_user(rol)
+    login(email_de(uid))
+    with flask_app.app_context():
+        catalogo = {p.nombre for p in Permission.query.all()}
+    esperado = 200 if permiso in _permisos_esperados(rol, catalogo) else 403
+    assert client.get(ruta).status_code == esperado
+
+
+def test_jefe_no_entra_a_usuarios(client, make_user, login, email_de):
+    """Caso fijo, independiente de los seeds."""
+    login(email_de(make_user("Jefe de Servicio")))
+    assert client.get("/usuarios/").status_code == 403

@@ -1,0 +1,61 @@
+"""Modelo de parámetros generales configurables del sistema.
+
+A diferencia de un esquema clave/valor, esta tabla se diseña para
+contener una única fila con una columna por parámetro. Esto permite
+que cada valor tenga su tipo real en la base de datos (entero,
+booleano, texto), evitando el casteo manual que exige un modelo
+clave/valor genérico.
+"""
+from datetime import datetime
+
+from app.extensions import db
+
+
+class Configuration(db.Model):
+    """Parámetros generales del sistema, administrados por el rol Administrador.
+
+    Se espera que exista una única fila en esta tabla durante toda la
+    vida del sistema. La creación de esa fila inicial es responsabilidad
+    exclusiva del script de seeding (``seeds.py``), no del modelo: el
+    modelo no debe decidir cuándo persistir cambios en la base de datos.
+    El acceso de lectura debe hacerse siempre mediante
+    ``Configuracion.obtener()`` en lugar de una consulta arbitraria.
+    """
+
+    __tablename__ = "configuracion"
+    __table_args__ = (
+        db.CheckConstraint("items_por_pagina > 0",
+                           name="ck_configuracion_items_positivos"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    items_por_pagina = db.Column(db.Integer, nullable=False, default=25)
+    sitio_en_mantenimiento = db.Column(
+        db.Boolean, nullable=False, default=False)
+    mensaje_mantenimiento = db.Column(
+        db.String(255),
+        nullable=False,
+        default="El sitio se encuentra en mantenimiento. Intente nuevamente más tarde.",
+    )
+    fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
+
+    @classmethod
+    def obtener(cls):
+        """Devuelve la única fila de configuración existente.
+
+        No crea la fila si todavía no existe: esa responsabilidad es
+        del script de seeding (``seeds.py``), que debe ejecutarse antes
+        de levantar la aplicación. Este método se limita a consultar,
+        sin abrir ni cerrar transacciones.
+
+        Returns:
+            Configuracion | None: la instancia única de configuración
+            del sistema, o ``None`` si el seed todavía no fue ejecutado.
+        """
+        return cls.query.first()
+
+    def __repr__(self):
+        return (
+            f"<Configuracion items_por_pagina={self.items_por_pagina} "
+            f"sitio_en_mantenimiento={self.sitio_en_mantenimiento}>"
+        )

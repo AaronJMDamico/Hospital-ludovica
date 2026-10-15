@@ -1,0 +1,163 @@
+{# Macro para botón Default #}
+{% macro button_default(text="", type="button", link=None, icon_left="", icon_right="", alt="", width="") %}
+    {% set content %}
+        {%- if icon_left -%}<i class="{{ icon_left }}"></i>{%- endif -%}
+        {%- if text -%}
+            {%- if icon_left %} {% endif -%}{{ text }}{%- if icon_right %} {% endif -%}
+        {%- endif -%}
+        {%- if icon_right -%}<i class="{{ icon_right }}"></i>{%- endif -%}
+    {% endset %}
+    {% if link %}
+        <a href="{{ link }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 focus:outline-none text-center"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</a>
+    {% else %}
+        <button type="{{ type }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 focus:outline-none"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+    {% endif %}
+{% endmacro %}
+
+{# Macro para botón Alternative #}
+{% macro button_alternative(text="", type="button", link=None, icon_left="", icon_right="", alt="", width="") %}
+    {% set content %}
+        {%- if icon_left -%}<i class="{{ icon_left }}"></i>{%- endif -%}
+        {%- if text -%}
+            {%- if icon_left %} {% endif -%}{{ text }}{%- if icon_right %} {% endif -%}
+        {%- endif -%}
+        {%- if icon_right -%}<i class="{{ icon_right }}"></i>{%- endif -%}
+    {% endset %}
+    {% if link %}
+        <a href="{{ link }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} py-2.5 px-5 me-2 mb-2 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100 text-center"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</a>
+    {% else %}
+        <button type="{{ type }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} py-2.5 px-5 me-2 mb-2 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+    {% endif %}
+{% endmacro %}
+
+{# Macro para botón Dark #}
+{% macro button_dark(text="", type="button", link=None, icon_left="", icon_right="", alt="", width="") %}
+    {% set content %}
+        {%- if icon_left -%}<i class="{{ icon_left }}"></i>{%- endif -%}
+        {%- if text -%}
+            {%- if icon_left %} {% endif -%}{{ text }}{%- if icon_right %} {% endif -%}
+        {%- endif -%}
+        {%- if icon_right -%}<i class="{{ icon_right }}"></i>{%- endif -%}
+    {% endset %}
+    {% if link %}
+        <a href="{{ link }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} text-white bg-gray-800 hover:bg-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 text-center"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</a>
+    {% else %}
+        <button type="{{ type }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} text-white bg-gray-800 hover:bg-gray-900 focus:outline-none focus:ring-4 focus:ring-gray-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+    {% endif %}
+{% endmacro %}
+
+{# Macro para botón Light #}
+{% macro button_light(text="", type="button", link=None, icon_left="", icon_right="", alt="", width="") %}
+    {% set content %}
+        {%- if icon_left -%}<i class="{{ icon_left }}"></i>{%- endif -%}
+        {%- if text -%}
+            {%- if icon_left %} {% endif -%}{{ text }}{%- if icon_right %} {% endif -%}
+        {%- endif -%}
+        {%- if icon_right -%}<i class="{{ icon_right }}"></i>{%- endif -%}
+    {% endset %}
+    {% if link %}
+        <a href="{{ link }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} text-gray-900 bg-white border border-gray-300 focus:outline-none hover:bg-gray-100 focus:ring-4 focus:ring-gray-100 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 text-center"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</a>
+    {% else %}
+        <button type="{{ type }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} text-gray-900 bg-white border border-gray-300 focus:outline-none hover:bg-gray-100 focus:ring-4 focus:ring-gray-100 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+    {% endif %}
+{% endmacro %}
+
+{# Macro para botón Green #}
+{% macro button_green(text="", type="button", link=None, icon_left="", icon_right="", alt="", width="") %}
+    {% set content %}
+        {%- if icon_left -%}<i class="{{ icon_left }}"></i>{%- endif -%}
+        {%- if text -%}
+            {%- if icon_left %} {% endif -%}{{ text }}{%- if icon_right %} {% endif -%}
+        {%- endif -%}
+        {%- if icon_right -%}<i class="{{ icon_right }}"></i>{%- endif -%}
+    {% endset %}
+    {% if link %}
+        <a href="{{ link }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} focus:outline-none text-white bg-green-700 hover:bg-green-800 focus:ring-4 focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 text-center"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</a>
+    {% else %}
+        <button type="{{ type }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} focus:outline-none text-white bg-green-700 hover:bg-green-800 focus:ring-4 focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+    {% endif %}
+{% endmacro %}
+
+{# Macro para botón Red #}
+{% macro button_red(text="", type="button", link=None, icon_left="", icon_right="", alt="", width="") %}
+    {% set content %}
+        {%- if icon_left -%}<i class="{{ icon_left }}"></i>{%- endif -%}
+        {%- if text -%}
+            {%- if icon_left %} {% endif -%}{{ text }}{%- if icon_right %} {% endif -%}
+        {%- endif -%}
+        {%- if icon_right -%}<i class="{{ icon_right }}"></i>{%- endif -%}
+    {% endset %}
+    {% if link %}
+        <a href="{{ link }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} focus:outline-none text-white bg-red-700 hover:bg-red-800 focus:ring-4 focus:ring-red-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 text-center"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</a>
+    {% else %}
+        <button type="{{ type }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} focus:outline-none text-white bg-red-700 hover:bg-red-800 focus:ring-4 focus:ring-red-300 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+    {% endif %}
+{% endmacro %}
+
+{# Macro para boton Red con link para modals #}
+{% macro button_red_with_link(text="", type="button", link=None, icon_left="", icon_right="", alt="", width="", attrs="") %}
+  {% set classes -%}
+    {{ width or 'inline-flex items-center justify-center px-5 py-2.5 text-sm' }}
+    focus:outline-none text-white bg-red-700 hover:bg-red-800
+    focus:ring-4 focus:ring-red-300 font-medium rounded-lg
+  {%- endset %}
+
+  {% set content -%}
+    {%- if icon_left %}<i class="{{ icon_left }}"></i>{% endif -%}
+    {%- if text %}{% if icon_left %} {% endif %}{{ text }}{% if icon_right %} {% endif %}{% endif -%}
+    {%- if icon_right %}<i class="{{ icon_right }}"></i>{% endif -%}
+  {%- endset %}
+
+  {% if link %}
+    <a href="{{ link }}" {{ attrs|safe }}
+       class="{{ classes }}"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</a>
+  {% else %}
+    <button type="{{ type }}" {{ attrs|safe }}
+            class="{{ classes }}"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+  {% endif %}
+{% endmacro %}
+
+
+{# Macro para botón Yellow #}
+{% macro button_yellow(text="", type="button", link=None, icon_left="", icon_right="", alt="", width="") %}
+    {% set content %}
+        {%- if icon_left -%}<i class="{{ icon_left }}"></i>{%- endif -%}
+        {%- if text -%}
+            {%- if icon_left %} {% endif -%}{{ text }}{%- if icon_right %} {% endif -%}
+        {%- endif -%}
+        {%- if icon_right -%}<i class="{{ icon_right }}"></i>{%- endif -%}
+    {% endset %}
+    {% if link %}
+        <a href="{{ link }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} focus:outline-none text-gray-900 bg-amber-300 hover:bg-amber-400 focus:ring-4 focus:ring-amber-200 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2 text-center"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</a>
+    {% else %}
+        <button type="{{ type }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} focus:outline-none text-gray-900 bg-amber-300 hover:bg-amber-400 focus:ring-4 focus:ring-amber-200 font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+    {% endif %}
+{% endmacro %}
+
+{# Macro para botón Purple #}
+{% macro button_purple(text="", type="button", link=None, icon_left="", icon_right="", alt="", width="") %}
+    {% set content %}
+        {%- if icon_left -%}<i class="{{ icon_left }}"></i>{%- endif -%}
+        {%- if text -%}
+            {%- if icon_left %} {% endif -%}{{ text }}{%- if icon_right %} {% endif -%}
+        {%- endif -%}
+        {%- if icon_right -%}<i class="{{ icon_right }}"></i>{%- endif -%}
+    {% endset %}
+    {% if link %}
+        <a href="{{ link }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} focus:outline-none text-white bg-purple-700 hover:bg-purple-800 focus:ring-4 focus:ring-purple-300 font-medium rounded-lg text-sm px-5 py-2.5 mb-2 text-center"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</a>
+    {% else %}
+        <button type="{{ type }}" class="{% if width %}{{ width }}{% else %}inline-block{% endif %} focus:outline-none text-white bg-purple-700 hover:bg-purple-800 focus:ring-4 focus:ring-purple-300 font-medium rounded-lg text-sm px-5 py-2.5 mb-2"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+    {% endif %}
+{% endmacro %}
+
+{# Macro para botón Disabled #}
+{% macro button_disabled(text="", icon_left="", icon_right="", alt="", width="") %}
+    {% set content %}
+        {%- if icon_left -%}<i class="{{ icon_left }}"></i>{%- endif -%}
+        {%- if text -%}
+            {%- if icon_left %} {% endif -%}{{ text }}{%- if icon_right %} {% endif -%}
+        {%- endif -%}
+        {%- if icon_right -%}<i class="{{ icon_right }}"></i>{%- endif -%}
+    {% endset %}
+    <button type="button" disabled class="{% if width %}{{ width }}{% else %}inline-block{% endif %} text-gray-400 bg-gray-300 cursor-not-allowed font-medium rounded-lg text-sm px-5 py-2.5 me-2 mb-2"{% if alt %} aria-label="{{ alt }}"{% endif %}>{{ content }}</button>
+{% endmacro %}
