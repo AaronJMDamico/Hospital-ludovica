@@ -6,8 +6,8 @@ Actividad 2, primera app con poetry.
 ## Instalación
 Paso 1. Primero instalar poetry con "pip install poetry" en su python o en el entorno virtual en el que esten.
 
-Paso 2. Cuando se traigan los cambios, ejecuten el comando "poetry install" parados dentro de la carpeta "admin"
-eso instalará las dependencias que esten subidas en los archivos "pyproject.toml" y "poetry.lock"
+Paso 2. Para desarrollo y pruebas, desde la carpeta `admin`, ejecutar `poetry install --with test`.
+Esto instala las dependencias de la aplicación y el grupo opcional de pruebas.
 
 Paso 3. Para activar el entorno virtual de poetry: `poetry shell` (o `poetry env activate` según la versión).
     Este paso es solo necesario si no tenés un entorno virtual propio activado de antemano. Si poetry detecta 
@@ -41,7 +41,8 @@ La variable `DATABASE_URL` solo permanece definida en esa sesión de PowerShell.
 ### Desarrollo
 
 ```bash
-# 1. Instalar dependencias de Python (poetry install)
+# 1. Instalar dependencias de Python para desarrollo y pruebas
+poetry install --with test
 
 # 2. Instalar dependencias de Node.js
 npm install
@@ -57,7 +58,7 @@ poetry run flask --app web:create_app:create_app --debug run
 
 ```bash
 # 1. Instalar dependencias
-poetry install
+poetry install --only main
 npm install
 
 # 2. Compilar CSS minificado
@@ -66,3 +67,7 @@ npm run build:css
 # 3. Ejecutar Flask
 poetry run flask --app web run
 ```
+
+El grupo de dependencias de pruebas es opcional, por lo que la instalación estándar de producción
+no instala `pytest` ni las dependencias exclusivas de tests. Para desarrollo y ejecución local de
+pruebas, instalarlo explícitamente con `poetry install --with test`.

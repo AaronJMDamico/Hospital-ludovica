@@ -29,7 +29,8 @@ packages = [{include = "web", from = "src"},
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
-[dependency-groups]
-test = [
-    "pytest (>=9.1.1,<10.0.0)"
-]
+[tool.poetry.group.test]
+optional = true
+
+[tool.poetry.group.test.dependencies]
+pytest = ">=9.1.1,<10.0.0"
