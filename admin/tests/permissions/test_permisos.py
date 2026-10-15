@@ -1,14 +1,23 @@
 """Matriz rol x permiso, a nivel de datos y a nivel HTTP."""
 import pytest
 
-from app.database.models import Permission, User
+from app.database.models import Permission, RolePermission, User
 from app.database.seeds import PERMISOS_POR_ROL
 from app.extensions import db
 
 ROLES = ["Administrador", *PERMISOS_POR_ROL]
 SOLO_ADMIN = [
-    "rol_asignar", "usuario_bloquear", "usuario_index", "usuario_new",
-    "usuario_update", "usuario_destroy", "configuracion_update",
+    "rol_asignar", "usuario_bloquear", "usuario_index", "usuario_show",
+    "usuario_new", "usuario_update", "usuario_destroy", "configuracion_update",
+]
+RUTAS_USUARIOS = [
+    ("GET", "/usuarios/", "usuario_index"),
+    ("GET", "/usuarios/nuevo", "usuario_new"),
+    ("GET", "/usuarios/{id}", "usuario_show"),
+    ("GET", "/usuarios/editar/{id}", "usuario_update"),
+    ("POST", "/usuarios/{id}/eliminar", "usuario_destroy"),
+    ("POST", "/usuarios/{id}/rol", "rol_asignar"),
+    ("POST", "/usuarios/{id}/bloqueo", "usuario_bloquear"),
 ]
 RUTAS = {
     "/usuarios/": "usuario_index",
@@ -67,3 +76,25 @@ def test_jefe_no_entra_a_usuarios(client, make_user, login, email_de):
     """Caso fijo, independiente de los seeds."""
     login(email_de(make_user("Jefe de Servicio")))
     assert client.get("/usuarios/").status_code == 403
+
+
+@pytest.mark.parametrize("rol", list(PERMISOS_POR_ROL))
+@pytest.mark.parametrize("metodo,ruta,permiso", RUTAS_USUARIOS)
+def test_rutas_usuarios_exigen_rol_administrador_aunque_tengan_permiso(
+    flask_app, client, make_user, login, email_de, rol, metodo, ruta, permiso
+):
+    """Un permiso asignado por error no habilita el módulo a otro rol."""
+    user_id = make_user(rol)
+    with flask_app.app_context():
+        user = db.session.get(User, user_id)
+        permission = Permission.query.filter_by(nombre=permiso).one()
+        db.session.add(
+            RolePermission(rol_id=user.rol_id, permiso_id=permission.id)
+        )
+        db.session.commit()
+
+    login(email_de(user_id))
+    path = ruta.format(id=user_id)
+    response = client.open(path, method=metodo)
+
+    assert response.status_code == 403
