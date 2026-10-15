@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from flask import Flask, g, redirect, render_template, request, session, url_for
 
+from app.config import config as app_configs
 from app.extensions import db, migrate, csrf, session as server_session
 from app.database.models import User
 from app.database.models.configuration import Configuration
@@ -49,11 +50,20 @@ def _ttl_token_horas():
 
 def create_app(env="development", static_folder="../../static", test_config=None):
     app = Flask(__name__, static_folder=static_folder)
-    secret_key = os.environ.get("SECRET_KEY")
+    try:
+        app.config.from_object(app_configs[env])
+    except KeyError:
+        raise ValueError(f"Entorno de configuración desconocido: {env!r}.") from None
+
+    secret_key = os.environ.get("SECRET_KEY") or app.config.get("SECRET_KEY")
     if not secret_key:
         raise ValueError("No se ha definido la variable de entorno SECRET_KEY")
 
-    database_url = os.environ.get("DATABASE_URL")
+    database_url = (
+        os.environ.get("DATABASE_URL")
+        or os.environ.get("URL")
+        or app.config.get("SQLALCHEMY_DATABASE_URI")
+    )
     if not database_url:
         raise RuntimeError("Falta definir DATABASE_URL en esta terminal.")
 
@@ -69,7 +79,7 @@ def create_app(env="development", static_folder="../../static", test_config=None
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_SECURE=(env == "production"),
+        SESSION_COOKIE_SECURE=app.config["SESSION_COOKIE_SECURE"],
     )
     app.config.update(test_config or {})
     db.init_app(app)
