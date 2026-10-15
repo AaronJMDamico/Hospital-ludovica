@@ -7,7 +7,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import load_dotenv, dotenv_values
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -43,8 +43,8 @@ class Config:
     """Configuración base de la aplicación privada de administración."""
 
     DEBUG = False
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
-
+    values = dotenv_values('.env')
+    SECRET_KEY = values.get("SECRET_KEY") or 'PRODUCTION_SECRET'
     SQLALCHEMY_DATABASE_URI = os.environ.get(
         "DATABASE_URL",
         "postgresql+psycopg://postgres:postgres@localhost:5432/alimentacion",
