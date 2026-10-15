@@ -3,6 +3,7 @@ import os
 from datetime import timedelta
 
 from flask import Flask, g, redirect, render_template, request, session, url_for
+from sqlalchemy import inspect
 
 from app.config import config as app_configs
 from app.extensions import db, migrate, csrf, session as server_session
@@ -23,6 +24,24 @@ from app.utils.api.cors import init_cors
 from app.utils.api.errors import es_ruta_api
 
 from src.web.handler.errores import register_error_handlers
+
+
+def _inicializar_base_de_datos(app):
+    """Aplica el esquema disponible y carga los datos iniciales idempotentes."""
+    from flask_migrate import stamp, upgrade
+
+    with app.app_context():
+        tablas = set(inspect(db.engine).get_table_names())
+        if "alembic_version" in tablas or not tablas:
+            upgrade()
+        else:
+            # Adopta bases creadas previamente con init-db y completa tablas faltantes.
+            db.create_all()
+            stamp()
+
+        from app.database.seeds import run_seeds
+
+        run_seeds()
 
 
 # Endpoints accesibles sin sesión. Lo que no figure acá queda protegido.
@@ -58,6 +77,7 @@ def create_app(env="development", static_folder="../../static"):
     server_session.init_app(app)
     init_cors(app)
     csrf.init_app(app)
+    _inicializar_base_de_datos(app)
 
     @app.cli.command("init-db")
     def init_db_command():

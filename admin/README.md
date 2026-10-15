@@ -64,9 +64,18 @@ npm install
 # 2. Compilar CSS minificado
 npm run build:css
 
-# 3. Ejecutar Flask
+# 3. Ejecutar Flask (la factory prepara el esquema y carga el seed automáticamente)
 poetry run flask --app web run
 ```
+
+Al crear la aplicación, se aplican las migraciones pendientes y se ejecuta el seed
+idempotente. En una base previa inicializada con `init-db`, se completan las tablas
+faltantes y se registra el esquema actual antes del seed. Por eso, la instancia que
+ejecuta la aplicación necesita permisos para modificar el esquema.
+
+El seed completo también carga datos de demostración y crea el usuario Administrador
+inicial si no existe. Cambiá la contraseña inicial inmediatamente después del primer
+acceso y no uses esos datos de demostración en un entorno con información real.
 
 El grupo de dependencias de pruebas es opcional, por lo que la instalación estándar de producción
 no instala `pytest` ni las dependencias exclusivas de tests. Para desarrollo y ejecución local de
