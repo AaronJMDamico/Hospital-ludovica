@@ -47,14 +47,14 @@ def create():
         if rol is None:
             form.rol_id.errors.append("El rol seleccionado no existe.")
             return render_template("users/create.html", form=form)
-        if rol.nombre == user_admin.ROL_JEFE:
+        if rol.nombre == management.ROL_JEFE:
             if not sector_id:
                 flash("Un Jefe de Servicio debe tener un sector.", "error")
                 return render_template("users/create.html", form=form)
         else:
             sector_id = None
         try:
-            user_admin.validar_estado(rol, activo)
+            management.validar_estado(rol, activo)
         except ReglaError as e:
             flash(str(e), "error")
             return render_template("users/create.html", form=form)

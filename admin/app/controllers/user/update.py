@@ -64,8 +64,8 @@ def update_user(user_id):
         activo = bool(form.activo.data)
 
         try:
-            rol = user_admin.aplicar_rol(user, rol_id, sector_id)
-            user_admin.validar_estado(rol, activo)
+            rol = management.aplicar_rol(user, rol_id, sector_id)
+            management.validar_estado(rol, activo)
 
             user.email = email
             user.nombre = nombre
