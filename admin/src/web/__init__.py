@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from flask import Flask, g, redirect, render_template, request, session, url_for
 
-from app.config import config as app_configs
+from app.config import config as app_configs, obtener_secret_key_produccion
 from app.extensions import db, migrate, csrf, session as server_session
 from app.database.models import User
 from app.database.models.configuration import Configuration
@@ -55,9 +55,19 @@ def create_app(env="development", static_folder="../../static", test_config=None
     except KeyError:
         raise ValueError(f"Entorno de configuración desconocido: {env!r}.") from None
 
-    secret_key = os.environ.get("SECRET_KEY") or app.config.get("SECRET_KEY")
+    secret_key = (
+        os.environ.get("SECRET_KEY")
+        or (
+            obtener_secret_key_produccion()
+            if env == "production"
+            else app.config.get("SECRET_KEY")
+        )
+    )
     if not secret_key:
-        raise ValueError("No se ha definido la variable de entorno SECRET_KEY")
+        raise ValueError(
+            "No se encontró SECRET_KEY. Inyecta la variable SECRET_KEY o define "
+            "SECRET_KEY_FILE con la ruta al archivo renderizado por Vault Agent."
+        )
 
     database_url = (
         os.environ.get("DATABASE_URL")

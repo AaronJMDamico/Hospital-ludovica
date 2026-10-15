@@ -19,7 +19,7 @@ def _env_bool(name, default=False):
     return value.strip().lower() in {"1", "true", "yes", "si"}
 
 
-def _secret_key_produccion():
+def obtener_secret_key_produccion():
     """Lee la clave de entorno o del archivo materializado por Vault Agent."""
     clave = os.environ.get("SECRET_KEY")
     if clave:
@@ -73,7 +73,7 @@ class DevelopmentConfig(Config):
 class ProductionConfig(Config):
     """Configuración de despliegue: secretos externos y cookies HTTPS."""
 
-    SECRET_KEY = _secret_key_produccion()
+    SECRET_KEY = obtener_secret_key_produccion()
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
     SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", True)
 
