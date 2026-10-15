@@ -34,7 +34,7 @@ def test_servicio_no_bloquea_administrador(flask_app, make_user):
     uid = make_user("Administrador")
     with flask_app.app_context():
         with pytest.raises(ReglaError):
-            user_admin.bloquear(_usuario(flask_app, uid))
+            management.bloquear(_usuario(flask_app, uid))
         assert _usuario(flask_app, uid).activo is True
 
 
@@ -42,9 +42,9 @@ def test_servicio_bloquea_y_desbloquea(flask_app, make_user):
     uid = make_user("Jefe de Servicio")
     with flask_app.app_context():
         user = _usuario(flask_app, uid)
-        user_admin.bloquear(user)
+        management.bloquear(user)
         assert user.activo is False
-        user_admin.desbloquear(user)
+        management.desbloquear(user)
         assert user.activo is True
 
 
@@ -78,7 +78,7 @@ def test_jefe_requiere_sector(flask_app, make_user):
     with flask_app.app_context():
         jefe = Role.query.filter_by(nombre="Jefe de Servicio").one()
         with pytest.raises(ReglaError):
-            user_admin.asignar_rol(_usuario(flask_app, uid), jefe.id, None)
+            management.asignar_rol(_usuario(flask_app, uid), jefe.id, None)
 
 
 def test_jefe_no_acepta_sector_inactivo(flask_app, make_user):
@@ -89,7 +89,7 @@ def test_jefe_no_acepta_sector_inactivo(flask_app, make_user):
         db.session.commit()
         jefe = Role.query.filter_by(nombre="Jefe de Servicio").one()
         with pytest.raises(ReglaError):
-            user_admin.asignar_rol(_usuario(flask_app, uid), jefe.id, sector.id)
+            management.asignar_rol(_usuario(flask_app, uid), jefe.id, sector.id)
 
 
 def test_cambiar_de_jefe_a_otro_rol_borra_sector(flask_app, make_user):
@@ -100,7 +100,7 @@ def test_cambiar_de_jefe_a_otro_rol_borra_sector(flask_app, make_user):
     with flask_app.app_context():
         comedor = Role.query.filter_by(nombre="Sector Comedor").one()
         user = _usuario(flask_app, uid)
-        user_admin.asignar_rol(user, comedor.id)
+        management.asignar_rol(user, comedor.id)
         assert user.sector_id is None
 
 
@@ -109,4 +109,4 @@ def test_no_se_quita_rol_al_ultimo_admin(flask_app):
         admin = User.find_by_email(ADMIN_EMAIL)
         comedor = Role.query.filter_by(nombre="Sector Comedor").one()
         with pytest.raises(ReglaError):
-            user_admin.asignar_rol(admin, comedor.id)
+            management.asignar_rol(admin, comedor.id)

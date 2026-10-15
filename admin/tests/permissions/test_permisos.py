@@ -47,12 +47,19 @@ def test_permisos_exclusivos_del_administrador(flask_app, make_user, rol, permis
 @pytest.mark.parametrize("rol", ROLES)
 @pytest.mark.parametrize("ruta,permiso", RUTAS.items())
 def test_rutas_http_segun_rol(flask_app, client, make_user, login, email_de, rol, ruta, permiso):
-    """La ruta responde 200 con el permiso y 403 sin él."""
+    """La ruta responde 200 con el permiso y 403 sin él.
+
+    Excepción: el módulo web de sectores exige además rol Administrador
+    (módulo 5 del enunciado), así que los operativos reciben 403 aunque
+    tengan ``sector_index`` (lo usan solo en la API).
+    """
     uid = make_user(rol)
     login(email_de(uid))
     with flask_app.app_context():
         catalogo = {p.nombre for p in Permission.query.all()}
     esperado = 200 if permiso in _permisos_esperados(rol, catalogo) else 403
+    if ruta == "/sectores/" and rol != "Administrador":
+        esperado = 403
     assert client.get(ruta).status_code == esperado
 
 

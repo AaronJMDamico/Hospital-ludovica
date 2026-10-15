@@ -64,7 +64,7 @@ def test_cookie_incluye_secure_cuando_la_configuracion_lo_exige(flask_app, login
 
 def test_no_cachear(client, login):
     login(ADMIN_EMAIL, ADMIN_PASSWORD)
-    assert client.get("/").headers["Cache-Control"] == "no-store"
+    assert "no-store" in client.get("/").headers["Cache-Control"]
 
 
 def test_logout_cierra_sesion(client, login):

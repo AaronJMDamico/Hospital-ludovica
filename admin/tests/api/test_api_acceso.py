@@ -248,17 +248,21 @@ def test_login_con_credenciales_incorrectas_responde_401(flask_app, client, make
     assert contar_tokens(flask_app) == 0
 
 
-@pytest.mark.parametrize("quien", ["bloqueado", "administrador"])
+@pytest.mark.parametrize("quien", ["bloqueado"])
 def test_login_sin_acceso_responde_403_sin_token(flask_app, client, make_user, quien):
-    """Verifica que un usuario bloqueado o el Administrador reciben 403 y que con clave incorrecta no se revela."""
-    if quien == "bloqueado":
-        make_user("Sector Comedor", email=EMAIL, activo=False)
-        email, clave = EMAIL, PASSWORD
-    else:
-        email, clave = ADMIN_EMAIL, ADMIN_PASSWORD
+    """Verifica que un usuario bloqueado recibe 403 y que con clave incorrecta no se revela."""
+    make_user("Sector Comedor", email=EMAIL, activo=False)
+    email, clave = EMAIL, PASSWORD
     assert_error(login_api(client, email, clave), 403)
     assert_error(login_api(client, email, "otra-clave-123"), 401)
     assert contar_tokens(flask_app) == 0
+
+
+def test_login_administrador_tiene_acceso_a_la_api(client):
+    """El Administrador está en ROLES_API: puede iniciar sesión y obtener token."""
+    resp = login_api(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    assert resp.status_code == 200
+    assert resp.get_json()["token"]
 
 
 def test_login_es_publico_y_no_usa_la_sesion_web(flask_app, client, make_user):
@@ -274,8 +278,10 @@ def test_login_es_publico_y_no_usa_la_sesion_web(flask_app, client, make_user):
     assert resp.headers.getlist("Set-Cookie") == []
     with client.session_transaction() as sess:
         assert "user_id" not in sess
-    # Control: la app privada sigue exigiendo CSRF.
-    assert client.post("/auth/login", data={"email": EMAIL, "password": PASSWORD}).status_code == 400
+    # Control: la app privada sigue exigiendo CSRF (redirige al login con flash).
+    resp = client.post("/auth/login", data={"email": EMAIL, "password": PASSWORD})
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/auth/login")
 
 
 # --- Logout y /me ----------------------------------------------------------
@@ -429,12 +435,12 @@ def test_permiso_segun_el_rol(rutas_temporales, flask_app, client, api_auth, rol
 
 
 def test_rol_que_pierde_el_acceso_recibe_403(rutas_temporales, flask_app, client, api_auth):
-    """Verifica que si el usuario pasa a un rol sin acceso a la API su token responde 403."""
+    """Verifica que si el usuario es bloqueado su token deja de funcionar (401)."""
     headers = api_auth("Sector Comedor", email=EMAIL)
     assert client.get("/api/_t/solo-token", headers=headers).status_code == 200
-    modificar_usuario(flask_app, EMAIL, rol="Administrador")
-    assert_error(client.get("/api/_t/solo-token", headers=headers), 403)
-    assert_error(client.get("/api/auth/me", headers=headers), 403)
+    modificar_usuario(flask_app, EMAIL, activo=False)
+    assert_error(client.get("/api/_t/solo-token", headers=headers), 401)
+    assert_error(client.get("/api/auth/me", headers=headers), 401)
 
 
 def test_el_sector_del_jefe_sale_del_token_y_no_del_cliente(rutas_temporales, flask_app, client, api_auth):

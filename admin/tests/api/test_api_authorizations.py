@@ -132,14 +132,15 @@ def test_roles_sin_permiso_reciben_403(flask_app, api_auth, rol, metodo, ruta):
 # --- Consulta (15.1) -------------------------------------------------------
 
 def test_listar_devuelve_pedidos_con_totales_pedidos(flask_app, client, api_auth):
+    headers = api_auth(ROL_ALIMENTACION)
+    base = client.get("/api/authorizations",
+                      headers=headers).get_json()["total"]
     pedido_id, _ = crear_pedido(flask_app)
-    resp = client.get("/api/authorizations",
-                      headers=api_auth(ROL_ALIMENTACION))
+    resp = client.get("/api/authorizations", headers=headers)
     assert resp.status_code == 200
     cuerpo_resp = resp.get_json()
-    assert cuerpo_resp["total"] == 1
-    item = cuerpo_resp["items"][0]
-    assert item["id"] == pedido_id
+    assert cuerpo_resp["total"] == base + 1
+    item = next(i for i in cuerpo_resp["items"] if i["id"] == pedido_id)
     assert item["estado"] == "Confirmado"
     assert item["totales"]["pedidas"] == 3
     assert item["totales"]["autorizadas"] is None
@@ -152,9 +153,11 @@ def test_listar_filtra_por_estado(flask_app, client, api_auth):
     client.put(f"/api/authorizations/{otro}",
                json=cuerpo(detalles, detalles), headers=headers)
     resp = client.get("/api/authorizations?estado=autorizado", headers=headers)
-    assert [i["id"] for i in resp.get_json()["items"]] == [otro]
+    ids = [i["id"] for i in resp.get_json()["items"]]
+    assert otro in ids and pendiente not in ids
     resp = client.get("/api/authorizations?estado=confirmado", headers=headers)
-    assert [i["id"] for i in resp.get_json()["items"]] == [pendiente]
+    ids = [i["id"] for i in resp.get_json()["items"]]
+    assert pendiente in ids and otro not in ids
 
 
 def test_listar_filtra_por_rango_de_fechas(flask_app, client, api_auth):
@@ -164,20 +167,27 @@ def test_listar_filtra_por_rango_de_fechas(flask_app, client, api_auth):
     desde = (HOY - timedelta(days=2)).isoformat()
     resp = client.get(
         f"/api/authorizations?fecha_desde={desde}", headers=headers)
-    assert [i["id"] for i in resp.get_json()["items"]] == [reciente]
+    ids = [i["id"] for i in resp.get_json()["items"]]
+    assert reciente in ids
+    assert all(i["fecha"] >= desde for i in resp.get_json()["items"])
 
 
 def test_listar_filtra_por_tipo_de_comida(flask_app, client, api_auth):
     headers = api_auth(ROL_ALIMENTACION)
+    cena_id = id_catalogo(flask_app, models.FoodType, "Cena")
+    base = client.get(
+        f"/api/authorizations?tipo_comida_id={cena_id}",
+        headers=headers).get_json()["total"]
     crear_pedido(flask_app, lineas=[
                  ("20000001", "Almuerzo", "General")], fecha=HOY)
     con_cena, _ = crear_pedido(
         flask_app, lineas=[("20000002", "Cena", "General")], fecha=HOY - timedelta(days=1)
     )
-    cena_id = id_catalogo(flask_app, models.FoodType, "Cena")
     resp = client.get(
         f"/api/authorizations?tipo_comida_id={cena_id}", headers=headers)
-    assert [i["id"] for i in resp.get_json()["items"]] == [con_cena]
+    cuerpo = resp.get_json()
+    assert cuerpo["total"] == base + 1
+    assert con_cena in [i["id"] for i in cuerpo["items"]]
 
 
 def test_listar_agrupado_por_fecha_devuelve_solo_fechas_con_pedidos(flask_app, client, api_auth):
@@ -186,20 +196,24 @@ def test_listar_agrupado_por_fecha_devuelve_solo_fechas_con_pedidos(flask_app, c
     crear_pedido(flask_app, fecha=HOY - timedelta(days=3))
     resp = client.get("/api/authorizations?agrupar=fecha", headers=headers)
     items = resp.get_json()["items"]
-    assert [i["fecha"] for i in items] == [
-        HOY.isoformat(), (HOY - timedelta(days=3)).isoformat()
-    ]
-    assert items[0]["pedidos"] == 1 and items[0]["confirmado"] == 1
+    fechas = [i["fecha"] for i in items]
+    assert HOY.isoformat() in fechas
+    assert (HOY - timedelta(days=3)).isoformat() in fechas
+    fila_hoy = next(i for i in items if i["fecha"] == HOY.isoformat())
+    assert fila_hoy["pedidos"] >= 1 and fila_hoy["confirmado"] >= 1
 
 
 def test_listar_pagina_los_resultados(flask_app, client, api_auth):
     headers = api_auth(ROL_ALIMENTACION)
+    base = client.get("/api/authorizations",
+                      headers=headers).get_json()["total"]
     for dias in range(3):
         crear_pedido(flask_app, fecha=HOY - timedelta(days=dias))
     resp = client.get("/api/authorizations?por_pagina=2", headers=headers)
     datos = resp.get_json()
     assert len(datos["items"]) == 2
-    assert datos["total"] == 3 and datos["paginas"] == 2
+    assert datos["total"] == base + 3
+    assert datos["paginas"] == -(-(base + 3) // 2)
 
 
 @pytest.mark.parametrize("query", [

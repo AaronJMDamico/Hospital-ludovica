@@ -107,7 +107,8 @@ def test_personal_pagina(flask_app, client, make_user, login, email_de):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     with flask_app.app_context():
-        ordenados = Staff.query.order_by(
+        # Mismo filtro y orden que la vista (estado activo por defecto).
+        ordenados = Staff.query.filter_by(activo=True).order_by(
             Staff.apellido, Staff.nombre, Staff.id).all()
         esperado = ordenados[1]
         assert esperado.apellido in html
