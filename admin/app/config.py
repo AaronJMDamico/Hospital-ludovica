@@ -13,11 +13,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("URL")
 
-def _env_bool(name, default=False):
-    """Lee una variable de entorno booleana (1/true/yes/si)."""
-    value = os.environ.get(name, str(default))
-    return value.strip().lower() in {"1", "true", "yes", "si"}
-
 
 class Config:
     """Configuración base de la aplicación privada de administración."""
@@ -40,7 +35,6 @@ class Config:
     # False en desarrollo local y activarlo (=true) en el servidor.
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
-    SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", False)
 
 
 class DevelopmentConfig(Config):
@@ -54,7 +48,7 @@ class ProductionConfig(Config):
     """Configuración de despliegue: secretos externos y cookies HTTPS."""
 
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
-    SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", True)
+    SESSION_COOKIE_SECURE = True
 
 
 config = {
