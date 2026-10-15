@@ -117,6 +117,12 @@ def _contar_entregados(flask_app):
         return db.session.scalar(db.select(db.func.count(DeliveryDetail.id)))
 
 
+def _total_listado(client, headers, query=""):
+    """Total de entregas del listado, con query opcional (para línea base)."""
+    return client.get(f"/api/deliveries{query}",
+                      headers=headers).get_json()["total"]
+
+
 def _preparar(flask_app, dnis, **kwargs):
     """Crea el pedido dentro de un contexto de aplicación."""
     with flask_app.app_context():
@@ -184,12 +190,13 @@ def test_registrar_una_entrega_devuelve_201_con_usuario_y_hora_del_servidor(
 
 def test_registrar_varias_personas_en_una_misma_operacion(client, flask_app, api_auth):
     headers = api_auth("Sector Comedor")
+    base = _contar_entregados(flask_app)
     ids = _preparar(flask_app, ["30111222", "30111223", "30111224"])
     respuesta = client.post("/api/deliveries", json=_cuerpo(flask_app, ids),
                             headers=headers)
     assert respuesta.status_code == 201
     assert respuesta.get_json()["total"] == 3
-    assert _contar_entregados(flask_app) == 3
+    assert _contar_entregados(flask_app) == base + 3
 
 
 def test_el_cliente_no_puede_fijar_fecha_ni_usuario(client, flask_app, api_auth):
@@ -208,12 +215,13 @@ def test_el_cliente_no_puede_fijar_fecha_ni_usuario(client, flask_app, api_auth)
 
 def test_persona_sin_autorizacion_devuelve_400(client, flask_app, api_auth):
     headers = api_auth("Sector Comedor")
+    base = _contar_entregados(flask_app)
     ids = _preparar(flask_app, ["30111222"], estado="Confirmado")
     respuesta = client.post("/api/deliveries", json=_cuerpo(flask_app, ids),
                             headers=headers)
     assert respuesta.status_code == 400
     assert respuesta.get_json()["error"]["detalles"]["persona_ids"] == ids
-    assert _contar_entregados(flask_app) == 0
+    assert _contar_entregados(flask_app) == base
 
 
 def test_solicitud_no_autorizada_devuelve_400(client, flask_app, api_auth):
@@ -250,16 +258,18 @@ def test_menu_distinto_al_autorizado_devuelve_400(client, flask_app, api_auth):
 
 def test_entregar_dos_veces_la_misma_comida_devuelve_409(client, flask_app, api_auth):
     headers = api_auth("Sector Comedor")
+    base = _contar_entregados(flask_app)
     ids = _preparar(flask_app, ["30111222"])
     cuerpo = _cuerpo(flask_app, ids)
     assert client.post("/api/deliveries", json=cuerpo, headers=headers).status_code == 201
     segunda = client.post("/api/deliveries", json=cuerpo, headers=headers)
     assert segunda.status_code == 409
-    assert _contar_entregados(flask_app) == 1
+    assert _contar_entregados(flask_app) == base + 1
 
 
 def test_si_una_persona_ya_retiro_no_se_registra_ninguna(client, flask_app, api_auth):
     headers = api_auth("Sector Comedor")
+    base = _contar_entregados(flask_app)
     ids = _preparar(flask_app, ["30111222", "30111223"])
     primera = _cuerpo(flask_app, [ids[0]])
     assert client.post("/api/deliveries", json=primera, headers=headers).status_code == 201
@@ -267,7 +277,7 @@ def test_si_una_persona_ya_retiro_no_se_registra_ninguna(client, flask_app, api_
     respuesta = client.post("/api/deliveries", json=ambas, headers=headers)
     assert respuesta.status_code == 409
     assert respuesta.get_json()["error"]["detalles"]["persona_ids"] == [ids[0]]
-    assert _contar_entregados(flask_app) == 1
+    assert _contar_entregados(flask_app) == base + 1
 
 # ----------------------------- GET /api/deliveries -----------------------------
 
@@ -292,7 +302,8 @@ def test_un_jefe_de_servicio_no_puede_listar_entregas(client, api_auth):
 
 def test_listar_entregas_sin_entregas_devuelve_lista_vacia(client, api_auth):
     headers = api_auth("Sector Comedor")
-    respuesta = client.get("/api/deliveries", headers=headers)
+    # Con seeds demo siempre hay entregas: se filtra una fecha sin datos.
+    respuesta = client.get("/api/deliveries?fecha=2000-01-01", headers=headers)
     assert respuesta.status_code == 200
     assert respuesta.get_json()["items"] == []
     assert respuesta.get_json()["total"] == 0
@@ -300,13 +311,13 @@ def test_listar_entregas_sin_entregas_devuelve_lista_vacia(client, api_auth):
 
 def test_listar_entregas_devuelve_responsable_usuario_y_personas(client, flask_app, api_auth):
     headers = api_auth("Sector Comedor")
+    base = _total_listado(client, headers)
     creada = _entregar(client, headers, flask_app, ["30111222", "30111223"])
     respuesta = client.get("/api/deliveries", headers=headers)
     assert respuesta.status_code == 200
     cuerpo = respuesta.get_json()
-    assert cuerpo["total"] == 1
-    item = cuerpo["items"][0]
-    assert item["id"] == creada["id"]
+    assert cuerpo["total"] == base + 1
+    item = next(i for i in cuerpo["items"] if i["id"] == creada["id"])
     assert item["total"] == 2
     assert item["responsable"]["dni"] == "30111222"
     assert item["usuario"]["apellido"] == "Sector Comedor"
@@ -314,11 +325,12 @@ def test_listar_entregas_devuelve_responsable_usuario_y_personas(client, flask_a
 
 def test_servicio_de_alimentacion_puede_listar_entregas(client, flask_app, api_auth):
     comedor = api_auth("Sector Comedor")
+    base = _total_listado(client, comedor)
     _entregar(client, comedor, flask_app, ["30111222"])
     headers = api_auth("Servicio de Alimentacion")
     respuesta = client.get("/api/deliveries", headers=headers)
     assert respuesta.status_code == 200
-    assert respuesta.get_json()["total"] == 1
+    assert respuesta.get_json()["total"] == base + 1
 
 
 def test_listar_entregas_con_fecha_invalida_devuelve_400(client, api_auth):
@@ -343,13 +355,16 @@ def test_filtrar_entregas_por_fecha(client, flask_app, api_auth):
 
 def test_filtrar_entregas_por_sector(client, flask_app, api_auth):
     headers = api_auth("Sector Comedor")
+    sector_id = _id(flask_app, Sector, "Rayos")
+    base = _total_listado(client, headers, query=f"?sector_id={sector_id}")
     _entregar(client, headers, flask_app, ["30111222"], sector="Quirofano")
     _entregar(client, headers, flask_app, ["30111223"], sector="Rayos")
-    sector_id = _id(flask_app, Sector, "Rayos")
     respuesta = client.get(f"/api/deliveries?sector_id={sector_id}", headers=headers)
     cuerpo = respuesta.get_json()
-    assert cuerpo["total"] == 1
-    assert cuerpo["items"][0]["items"][0]["persona"]["dni"] == "30111223"
+    assert cuerpo["total"] == base + 1
+    assert "30111223" in [p["persona"]["dni"]
+                          for entrega in cuerpo["items"]
+                          for p in entrega["items"]]
 
 
 def test_filtrar_entregas_por_tipo_de_comida(client, flask_app, api_auth):
@@ -370,7 +385,8 @@ def test_las_entregas_se_listan_de_la_mas_reciente_a_la_mas_vieja(client, flask_
     primera = _entregar(client, headers, flask_app, ["30111222"], sector="Quirofano")
     segunda = _entregar(client, headers, flask_app, ["30111223"], sector="Rayos")
     ids = [e["id"] for e in client.get("/api/deliveries", headers=headers).get_json()["items"]]
-    assert ids == [segunda["id"], primera["id"]]
+    # Las recién creadas (fecha del servidor) van primero, delante del seed demo.
+    assert ids[:2] == [segunda["id"], primera["id"]]
 
 
 # --------------------------- GET /api/deliveries/<id> ---------------------------
@@ -432,6 +448,8 @@ def _contar(flask_app, modelo):
 def test_carrera_en_la_restriccion_unica_devuelve_409(
         client, flask_app, api_auth, monkeypatch):
     headers = api_auth("Sector Comedor")
+    base_detalles = _contar(flask_app, DeliveryDetail)
+    base_entregas = _contar(flask_app, Delivery)
     ids = _preparar(flask_app, ["30111222"])
     cuerpo = _cuerpo(flask_app, ids)
     assert client.post("/api/deliveries", json=cuerpo, headers=headers).status_code == 201
@@ -441,13 +459,15 @@ def test_carrera_en_la_restriccion_unica_devuelve_409(
 
     assert respuesta.status_code == 409
     assert respuesta.get_json()["error"]["codigo"] == 409
-    assert _contar(flask_app, DeliveryDetail) == 1
-    assert _contar(flask_app, Delivery) == 1  # la entrega fallida no quedó guardada
+    assert _contar(flask_app, DeliveryDetail) == base_detalles + 1
+    assert _contar(flask_app, Delivery) == base_entregas + 1  # la entrega fallida no quedó guardada
 
 
 def test_la_carrera_no_registra_a_ninguna_persona(
         client, flask_app, api_auth, monkeypatch):
     headers = api_auth("Sector Comedor")
+    _contar_antes = _contar(flask_app, DeliveryDetail)
+    _contar_entregas_antes = _contar(flask_app, Delivery)
     ids = _preparar(flask_app, ["30111222", "30111223"])
     assert client.post("/api/deliveries", json=_cuerpo(flask_app, [ids[0]]),
                        headers=headers).status_code == 201
@@ -457,8 +477,8 @@ def test_la_carrera_no_registra_a_ninguna_persona(
                             headers=headers)
 
     assert respuesta.status_code == 409
-    assert _contar(flask_app, DeliveryDetail) == 1  # la segunda persona tampoco se guardó
-    assert _contar(flask_app, Delivery) == 1
+    assert _contar(flask_app, DeliveryDetail) == _contar_antes + 1  # la segunda persona tampoco se guardó
+    assert _contar(flask_app, Delivery) == _contar_entregas_antes + 1
 
 
 def test_despues_de_un_conflicto_se_puede_seguir_registrando(

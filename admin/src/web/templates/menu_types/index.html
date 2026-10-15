@@ -4,13 +4,21 @@
 
 {% block content %}
 <div class="mb-6">
-	<h1 class="text-2xl font-bold tracking-tight text-gray-900">Tipos de menú</h1>
-	<p class="mt-1 text-gray-600">Consulta y administra los tipos de menú disponibles.</p>
+	<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+		<div>
+			<h1 class="text-2xl font-bold tracking-tight text-gray-900">Tipos de menú</h1>
+			<p class="mt-1 text-gray-600">Consulta y administra los tipos de menú disponibles.</p>
+		</div>
+		{% if has_permission("tipo_menu_new") %}
+		<div class="flex flex-col gap-3 sm:flex-row">
+			<a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('menu_types.nuevo') }}">
+				<svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 18 18"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 1v16M1 9h16"/></svg>
+				Crear nuevo tipo de menú
+			</a>
+		</div>
+		{% endif %}
+	</div>
 </div>
-
-{% if has_permission("tipo_menu_new") %}
-<p class="mb-4"><a class="font-medium text-blue-600 hover:underline" href="{{ url_for('menu_types.nuevo') }}">Nuevo tipo de menú</a></p>
-{% endif %}
 
 {% if pagina.total > 0 %}
 <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
@@ -33,10 +41,12 @@
 						{% if tipo.id in no_eliminables %}
 						<button type="button" disabled title="En uso en personal, pedidos o entregas" class="ml-3 cursor-not-allowed font-medium text-gray-400">Eliminar</button>
 						{% else %}
-						<form method="post" action="{{ url_for('menu_types.eliminar', tipo_id=tipo.id) }}" class="ml-3 inline">
-							<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-							<button type="submit" class="font-medium text-red-600 hover:underline">Eliminar</button>
-						</form>
+						<button type="button"
+						        data-catalog-delete-open
+						        data-delete-url="{{ url_for('menu_types.eliminar', tipo_id=tipo.id) }}"
+						        data-item-name="{{ tipo.nombre }}"
+						        aria-label="Eliminar el tipo de menú {{ tipo.nombre }}"
+						        class="ml-3 font-medium text-red-600 hover:underline">Eliminar</button>
 						{% endif %}
 					{% endif %}
 				</td>
@@ -48,5 +58,36 @@
 </div>
 {% else %}
 <div class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600 shadow-sm">No hay tipos de menú cargados.</div>
+{% endif %}
+
+{# Modal de confirmación de eliminación (centrado en pantalla). #}
+{% if has_permission("tipo_menu_destroy") %}
+<dialog id="catalog-delete-modal"
+        aria-labelledby="catalog-delete-title"
+        aria-describedby="catalog-delete-description"
+        style="height: fit-content; padding: 0; border: 0;"
+        class="fixed left-1/2 top-1/2 m-0 w-[min(28rem,calc(100%-2rem))] max-w-none -translate-x-1/2 -translate-y-1/2 rounded-lg shadow-xl backdrop:bg-gray-900/50">
+    <div class="rounded-lg bg-white px-6 pb-4 pt-5">
+        <h2 id="catalog-delete-title" tabindex="-1" class="text-lg font-semibold text-gray-900">
+            Confirmar eliminación
+        </h2>
+        <p id="catalog-delete-description" class="mt-3 text-sm leading-6 text-gray-600">
+            ¿Seguro que quieres eliminar el tipo de menú <span id="catalog-delete-name" class="font-medium text-gray-900"></span>?
+            Esta acción no se puede deshacer.
+        </p>
+        <form id="catalog-delete-form" method="post" class="mt-5 flex flex-wrap justify-end gap-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="button" data-catalog-delete-close
+                    class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200">
+                Cancelar
+            </button>
+            <button type="submit"
+                    class="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-300">
+                Eliminar
+            </button>
+        </form>
+    </div>
+</dialog>
+<script src="{{ url_for('static', filename='js/catalogs/delete_modal.js') }}" defer></script>
 {% endif %}
 {% endblock %}

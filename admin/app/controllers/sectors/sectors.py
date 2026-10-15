@@ -1,6 +1,6 @@
 """Controlador de sectores."""
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from sqlalchemy.orm import selectinload
 
 from app.database.models import Role, User
@@ -12,16 +12,11 @@ from app.services.sectors.management import (
     crear_sector,
     eliminar_sector,
 )
-from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 from app.utils.paginations import paginate
 
 
 sectors_bp = Blueprint("sectors", __name__, url_prefix="/sectores")
-
-
-def _require_sector_admin():
-    if g.current_user.rol.nombre != "Administrador":
-        abort(403)
 
 
 def _jefes_disponibles(sector_id=None):
@@ -97,10 +92,8 @@ def _procesar_formulario_sector(sector):
 
 
 @sectors_bp.get("/")
-@permission_required("sector_index")
+@admin_permission_required("sector_index")
 def index():
-    _require_sector_admin()
-
     nombre = request.args.get("nombre", "").strip()
     estado = request.args.get("estado", "")
     jefe = request.args.get("jefe", "")
@@ -161,8 +154,8 @@ def index():
 
 
 @sectors_bp.route("/nuevo", methods=["GET", "POST"])
+@admin_permission_required("sector_new")
 def nuevo():
-    _require_sector_admin()
     if request.method == "POST":
         return _procesar_formulario_sector(None)
     return _render_sector_form(
@@ -172,9 +165,8 @@ def nuevo():
 
 
 @sectors_bp.route("/<int:sector_id>/editar", methods=["GET", "POST"])
-@permission_required("sector_update")
+@admin_permission_required("sector_update")
 def editar(sector_id):
-    _require_sector_admin()
     sector = db.session.get(Sector, sector_id)
     if sector is None:
         abort(404)
@@ -196,9 +188,8 @@ def editar(sector_id):
 
 
 @sectors_bp.get("/<int:sector_id>")
-@permission_required("sector_show")
+@admin_permission_required("sector_show")
 def mostrar(sector_id):
-    _require_sector_admin()
     sector = db.session.scalar(
         db.select(Sector)
         .options(selectinload(Sector.usuarios).joinedload(User.rol))
@@ -217,9 +208,8 @@ def mostrar(sector_id):
 
 
 @sectors_bp.post("/<int:sector_id>/eliminar")
-@permission_required("sector_destroy")
+@admin_permission_required("sector_destroy")
 def eliminar(sector_id):
-    _require_sector_admin()
     sector = db.session.get(Sector, sector_id)
     if sector is None:
         abort(404)

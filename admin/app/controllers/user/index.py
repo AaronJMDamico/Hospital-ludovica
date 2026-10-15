@@ -6,7 +6,7 @@ from app.database.models.sector import Sector
 from app.database.models.user import User
 from app.extensions import db
 from app.services.settings.site import get_items_per_page
-from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 
 FILTER_KEYS = ("email", "nombre", "dni", "activo", "rol_id", "sector_id")
 SORTABLE = ("apellido", "email", "dni", "activo", "fecha_creacion")
@@ -26,7 +26,7 @@ def _parse_filters(args):
 
 
 @user_bp.get("/")
-@permission_required("usuario_index")
+@admin_permission_required("usuario_index")
 def index():
     """Lista los usuarios aplicando los filtros recibidos por query string."""
     filters = _parse_filters(request.args)

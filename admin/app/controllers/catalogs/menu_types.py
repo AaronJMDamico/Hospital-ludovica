@@ -16,6 +16,7 @@ from app.services.catalogs.management import (
 )
 from app.services.users.management import ReglaError
 from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 from app.utils.paginations import paginate
 
 menu_types_bp = Blueprint("menu_types", __name__, url_prefix="/tipos-menu")
@@ -42,7 +43,7 @@ def index():
 
 
 @menu_types_bp.route("/nuevo", methods=["GET", "POST"])
-@permission_required("tipo_menu_new")
+@admin_permission_required("tipo_menu_new")
 def nuevo():
     form = MenuTypeForm()
     if form.validate_on_submit():
@@ -57,7 +58,7 @@ def nuevo():
 
 
 @menu_types_bp.route("/<int:tipo_id>/editar", methods=["GET", "POST"])
-@permission_required("tipo_menu_update")
+@admin_permission_required("tipo_menu_update")
 def editar(tipo_id):
     tipo = db.get_or_404(MenuType, tipo_id)
     form = MenuTypeForm(obj=tipo)
@@ -73,7 +74,7 @@ def editar(tipo_id):
 
 
 @menu_types_bp.post("/<int:tipo_id>/eliminar")
-@permission_required("tipo_menu_destroy")
+@admin_permission_required("tipo_menu_destroy")
 def eliminar(tipo_id):
     try:
         eliminar_tipo_menu(g.current_user, tipo_id)

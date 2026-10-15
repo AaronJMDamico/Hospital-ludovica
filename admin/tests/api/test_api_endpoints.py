@@ -84,14 +84,15 @@ def test_un_error_no_controlado_responde_500_sin_traza(rutas_temporales, flask_a
 
 
 def test_la_app_privada_no_cambia(client):
-    """Verifica que fuera de /api los errores siguen en HTML y las rutas siguen protegidas por sesión."""
+    """Verifica que fuera de /api los errores siguen en HTML y las rutas
+    protegidas redirigen al login en vez de mostrarse sin sesión."""
     no_existe = client.get("/ruta-que-no-existe")
     assert no_existe.status_code == 404
     assert "text/html" in no_existe.content_type
     for ruta in ("/", "/usuarios/"):
         resp = client.get(ruta)
-        assert resp.status_code == 401
-        assert "text/html" in resp.content_type
+        assert resp.status_code == 302
+        assert resp.headers["Location"].endswith("/auth/login")
 
 
 # --- Datos generales -------------------------------------------------------

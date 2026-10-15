@@ -9,11 +9,11 @@ from app.services.settings.configuration import (
     actualizar_ajustes,
     obtener_ajustes,
 )
-from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 
 
 @settings_bp.route("/", methods=["GET", "POST"])
-@permission_required("configuracion_show")
+@admin_permission_required("configuracion_show")
 def index():
     puede_editar = g.current_user.has_permission("configuracion_update")
     form = SettingsForm(obj=obtener_ajustes())

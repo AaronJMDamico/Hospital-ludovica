@@ -21,6 +21,7 @@ def _env_bool(name, default=False):
 class Config:
     """Configuración base de la aplicación privada de administración."""
 
+    DEBUG = False
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
 
     SQLALCHEMY_DATABASE_URI = os.environ.get(
@@ -39,3 +40,24 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", False)
+
+
+class DevelopmentConfig(Config):
+    """Configuración local: debug habilitado y cookies sin requisito HTTPS."""
+
+    DEBUG = True
+    SESSION_COOKIE_SECURE = False
+
+
+class ProductionConfig(Config):
+    """Configuración de despliegue: secretos externos y cookies HTTPS."""
+
+    SECRET_KEY = os.environ.get("SECRET_KEY")
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL")
+    SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", True)
+
+
+config = {
+    "development": DevelopmentConfig,
+    "production": ProductionConfig,
+}

@@ -97,7 +97,7 @@ def detalle_entrega(delivery_id):
     return jsonify(_serializar_entrega(entrega)), 200
 
 
-@api_bp.get("/summary")
+@api_bp.get("/deliveries/summary")
 @token_required
 @api_permission_required("resumen_index")
 def daily_deliveries_summary():

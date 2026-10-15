@@ -18,6 +18,7 @@ from app.services.catalogs.management import (
 )
 from app.services.users.management import ReglaError
 from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 from app.utils.paginations import paginate
 
 staff_types_bp = Blueprint("staff_types", __name__, url_prefix="/tipos-personal")
@@ -46,7 +47,7 @@ def index():
 
 
 @staff_types_bp.route("/nuevo", methods=["GET", "POST"])
-@permission_required("tipo_personal_new")
+@admin_permission_required("tipo_personal_new")
 def nuevo():
     form = StaffTypeForm()
     if form.validate_on_submit():
@@ -65,7 +66,7 @@ def nuevo():
 
 
 @staff_types_bp.route("/<int:tipo_id>/editar", methods=["GET", "POST"])
-@permission_required("tipo_personal_update")
+@admin_permission_required("tipo_personal_update")
 def editar(tipo_id):
     tipo = db.get_or_404(StaffType, tipo_id)
     form = StaffTypeForm(obj=tipo)
@@ -86,7 +87,7 @@ def editar(tipo_id):
 
 
 @staff_types_bp.post("/<int:tipo_id>/eliminar")
-@permission_required("tipo_personal_destroy")
+@admin_permission_required("tipo_personal_destroy")
 def eliminar(tipo_id):
     try:
         eliminar_tipo_personal(g.current_user, tipo_id)
