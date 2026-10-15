@@ -39,11 +39,6 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Build artifacts
-admin/static/dist/
-*.min.css
-*.min.js
-
 # Database
 *.db
 *.sqlite
