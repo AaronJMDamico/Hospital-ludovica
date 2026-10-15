@@ -19,26 +19,6 @@ def _env_bool(name, default=False):
     return value.strip().lower() in {"1", "true", "yes", "si"}
 
 
-def obtener_secret_key_produccion():
-    """Lee la clave de entorno o del archivo materializado por Vault Agent."""
-    clave = os.environ.get("SECRET_KEY")
-    if clave:
-        return clave
-
-    archivo = os.environ.get("SECRET_KEY_FILE")
-    if archivo:
-        try:
-            clave = Path(archivo).read_text(encoding="utf-8").strip()
-        except OSError as error:
-            raise RuntimeError(
-                f"No se pudo leer SECRET_KEY_FILE ({archivo!r})."
-            ) from error
-        if clave:
-            return clave
-
-    return None
-
-
 class Config:
     """Configuración base de la aplicación privada de administración."""
 
@@ -73,7 +53,6 @@ class DevelopmentConfig(Config):
 class ProductionConfig(Config):
     """Configuración de despliegue: secretos externos y cookies HTTPS."""
 
-    SECRET_KEY = obtener_secret_key_produccion()
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
     SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", True)
 
