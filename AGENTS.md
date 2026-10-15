@@ -40,8 +40,8 @@ Todos los comandos de Python se ejecutan **desde la carpeta `admin/`**:
 ```bash
 cd admin
 
-# Instalar dependencias (una vez por clone)
-poetry install
+# Instalar dependencias de desarrollo y pruebas (una vez por clone)
+poetry install --with test
 npm install
 
 # Servidor de desarrollo (dos terminales)
@@ -67,6 +67,8 @@ poetry run pytest -k "login"                      # por nombre
 
 Las pruebas **no necesitan PostgreSQL** ni configuración previa: `tests/conftest.py` arma una app
 por test con `DATABASE_URL=sqlite://`, CSRF desactivado y sesiones en un tmpdir.
+Para despliegues, instalar solo dependencias de la aplicación con `poetry install --only main`;
+el grupo opcional `test` (incluido `pytest`) no se instala ni se ejecuta.
 
 ## 4. Arquitectura y convenciones
 
