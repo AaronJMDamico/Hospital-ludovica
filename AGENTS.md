@@ -65,6 +65,11 @@ poetry run pytest tests/api/test_api_acceso.py    # un archivo
 poetry run pytest -k "login"                      # por nombre
 ```
 
+En cada `create_app()`, la aplicación aplica las migraciones pendientes (o completa
+una base previa creada con `init-db`) y ejecuta `run_seeds()`. Esto incluye los
+datos demo y el Administrador inicial cuando todavía no existe; el usuario de base
+de datos necesita permisos de escritura y de modificación del esquema.
+
 Las pruebas **no necesitan PostgreSQL** ni configuración previa: `tests/conftest.py` arma una app
 por test con `DATABASE_URL=sqlite://`, CSRF desactivado y sesiones en un tmpdir.
 Para despliegues, instalar solo dependencias de la aplicación con `poetry install --only main`;
