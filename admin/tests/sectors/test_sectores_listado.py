@@ -154,7 +154,7 @@ def test_listado_sectores_solo_es_accesible_por_administrador(
     assert b'href="/sectores/nuevo"' in response.data
 
 
-def test_admin_puede_crear_sector_sin_permiso_sector_new(
+def test_admin_no_puede_crear_sector_sin_permiso_sector_new(
     flask_app, client
 ):
     with flask_app.app_context():
@@ -170,11 +170,8 @@ def test_admin_puede_crear_sector_sin_permiso_sector_new(
         db.session.commit()
     _login_as(client, admin_id)
 
-    response = client.get("/sectores/")
-
-    assert response.status_code == 200
-    assert b'href="/sectores/nuevo"' in response.data
-    assert client.get("/sectores/nuevo").status_code == 200
+    assert client.get("/sectores/").status_code == 200
+    assert client.get("/sectores/nuevo").status_code == 403
 
 
 def test_listado_rechaza_filtros_de_orden_invalidos(flask_app, client):

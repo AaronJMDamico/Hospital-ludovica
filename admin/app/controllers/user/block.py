@@ -6,11 +6,11 @@ from app.database.models import User
 from app.extensions import db
 from app.services.users import management
 from app.services.users.management import ReglaError
-from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 
 
 @user_bp.post("/<int:user_id>/rol")
-@permission_required("rol_asignar")
+@admin_permission_required("rol_asignar")
 def cambiar_rol(user_id):
     """Asigna un rol a un usuario. Solo el Administrador tiene el permiso."""
     usuario = db.get_or_404(User, user_id)
@@ -27,7 +27,7 @@ def cambiar_rol(user_id):
 
 
 @user_bp.post("/<int:user_id>/bloqueo")
-@permission_required("usuario_bloquear")
+@admin_permission_required("usuario_bloquear")
 def bloqueo(user_id):
     """Bloquea o desbloquea a un usuario según el campo ``accion`` del form."""
     usuario = db.get_or_404(User, user_id)

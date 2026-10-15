@@ -5,11 +5,11 @@ from app.controllers.user import user_bp
 from app.database.models import User
 from app.extensions import db
 from app.services.users.management import ReglaError, eliminar_usuario
-from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 
 
 @user_bp.post("/<int:user_id>/eliminar")
-@permission_required("usuario_destroy")
+@admin_permission_required("usuario_destroy")
 def eliminar(user_id):
     """Elimina un usuario solo si no tiene operaciones asociadas."""
     usuario = db.get_or_404(User, user_id)

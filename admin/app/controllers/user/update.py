@@ -7,11 +7,11 @@ from app.forms.user.update import UserUpdateForm
 from app.forms.user.choices import load_choices
 from app.services.users import management
 from app.services.users.management import ReglaError
-from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 
 
 @user_bp.route("/editar/<int:user_id>", methods=["GET", "POST"])
-@permission_required("usuario_update")
+@admin_permission_required("usuario_update")
 def update_user(user_id):
     """Actualiza los datos de un usuario existente."""
     user = User.find_by_id(user_id)

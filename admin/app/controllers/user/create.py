@@ -8,10 +8,10 @@ from app.forms.user.create import UserCreateForm
 from app.forms.user.choices import load_choices
 from app.services.users import management
 from app.services.users.management import ReglaError
-from app.utils.decorators import permission_required
+from app.utils.decorators import admin_permission_required
 
 @user_bp.route('/nuevo', methods=['GET', 'POST'])
-@permission_required("usuario_new")
+@admin_permission_required("usuario_new")
 def create():
     """Crea un nuevo usuario."""
     form = UserCreateForm()
