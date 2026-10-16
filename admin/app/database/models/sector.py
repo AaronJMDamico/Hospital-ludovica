@@ -1,6 +1,8 @@
 """Modelo de sectores/servicios del hospital."""
 from datetime import datetime
 
+from sqlalchemy import or_
+
 from app.extensions import db
 
 
@@ -41,3 +43,12 @@ class Sector(db.Model):
 
     def __repr__(self):
         return f"<Sector {self.nombre}>"
+
+    @classmethod
+    def listar_activos(cls, incluir_id=None):
+        """Sectores activos, más opcionalmente uno inactivo (el actual de una persona)."""
+        return db.session.scalars(
+            db.select(cls)
+            .where(or_(cls.activo.is_(True), cls.id == incluir_id))
+            .order_by(cls.nombre)
+        ).all()

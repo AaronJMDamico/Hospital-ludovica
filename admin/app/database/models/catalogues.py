@@ -16,6 +16,15 @@ class StaffType(db.Model):
     def __repr__(self):
         return f"<TipoPersonal {self.nombre}>"
 
+    @classmethod
+    def obtener(cls, id_):
+        """Devuelve el registro o None si no existe."""
+        return db.session.get(cls, id_)
+
+    @classmethod
+    def listar(cls):
+        """Todos los tipos de personal, ordenados por nombre."""
+        return db.session.scalars(db.select(cls).order_by(cls.nombre)).all()
 
 class MenuType(db.Model):
     """Tipo de menú: General, Vegetariano o Celíaco."""
@@ -32,6 +41,15 @@ class MenuType(db.Model):
     def __repr__(self):
         return f"<TipoMenu {self.nombre}>"
 
+    @classmethod
+    def listar(cls):
+        """Todos los tipos de menú, ordenados por nombre."""
+        return db.session.scalars(db.select(cls).order_by(cls.nombre)).all()
+
+    @classmethod
+    def obtener(cls, id_):
+        """Devuelve el registro o None si no existe."""
+        return db.session.get(cls, id_)
 
 class FoodType(db.Model):
     """Tipo de comida: Desayuno, Almuerzo, Merienda o Cena."""
@@ -74,3 +92,4 @@ class RequestCondition(db.Model):
 
     def __repr__(self):
         return f"<CondicionSolicitud {self.nombre}>"
+

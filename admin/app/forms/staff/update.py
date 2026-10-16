@@ -1,14 +1,12 @@
 """Formulario de actualización de personal."""
 from flask_wtf import FlaskForm
-from sqlalchemy import or_
 from wtforms import SelectField, StringField
 from wtforms.validators import DataRequired, Length, Regexp
 
-from app.database.models import MenuType, Sector, Staff, StaffType, User
-from app.forms.staff.validators import (  # ajustá la ruta al módulo real de validators.py
+from app.database.models import MenuType, Sector, StaffType, User
+from app.forms.staff.validators import (
     NOMBRE_MAX, NOMBRE_MIN, NOMBRE_REGEX, clean_text,
 )
-from app.extensions import db
 
 SIN_VALOR = 0  # Valor del <select> para "sin sector" / "sin usuario".
 
@@ -51,20 +49,10 @@ class StaffUpdateForm(FlaskForm):
 
 def load_choices(form, staff):
     """Carga las opciones de los selects según el estado actual del personal."""
-    tipos = db.session.scalars(db.select(StaffType).order_by(StaffType.nombre)).all()
-    menus = db.session.scalars(db.select(MenuType).order_by(MenuType.nombre)).all()
-    sectores = db.session.scalars(
-        db.select(Sector)
-        .where(or_(Sector.activo.is_(True), Sector.id == staff.sector_id))
-        .order_by(Sector.nombre)
-    ).all()
-    # Solo usuarios libres (sin personal asociado) o el que ya tiene esta persona.
-    usuarios = db.session.scalars(
-        db.select(User)
-        .outerjoin(Staff, Staff.usuario_id == User.id)
-        .where(or_(Staff.id.is_(None), Staff.id == staff.id))
-        .order_by(User.apellido, User.nombre)
-    ).all()
+    tipos = StaffType.listar()
+    menus = MenuType.listar()
+    sectores = Sector.listar_activos(incluir_id=staff.sector_id)
+    usuarios = User.listar_disponibles_para_personal(staff_id=staff.id)
 
     form.tipo_personal_id.choices = [(t.id, t.nombre) for t in tipos]
     form.tipo_menu_id.choices = [(m.id, m.nombre) for m in menus]

@@ -1,8 +1,10 @@
 """Modelo de usuarios de la aplicación privada y las interfaces operativas."""
 from datetime import datetime, timezone
 
-from app.extensions import db
+from sqlalchemy import or_
 from werkzeug.security import generate_password_hash, check_password_hash
+
+from app.extensions import db
 
 
 class User(db.Model):
@@ -216,3 +218,15 @@ class User(db.Model):
 
     def __repr__(self) -> str:
         return f'<User {self.email}>'
+
+    @classmethod
+    def listar_disponibles_para_personal(cls, staff_id=None):
+        """Usuarios sin personal asociado, más el que ya tiene ese personal."""
+        from app.database.models.staff import Staff  # import local: evita ciclo
+
+        return db.session.scalars(
+            db.select(cls)
+            .outerjoin(Staff, Staff.usuario_id == cls.id)
+            .where(or_(Staff.id.is_(None), Staff.id == staff_id))
+            .order_by(cls.apellido, cls.nombre)
+        ).all()
