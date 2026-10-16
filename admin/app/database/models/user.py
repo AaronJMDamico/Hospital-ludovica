@@ -82,8 +82,25 @@ class User(db.Model):
             sector_id=sector_id,
         )
         db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
         return user
+
+    def save(self) -> None:
+        """Confirma la transacción y hace rollback si falla."""
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+    def delete(self) -> None:
+        """Elimina al usuario y confirma la transacción."""
+        db.session.delete(self)
+        self.save()
 
     @classmethod
     def find_by_email(cls, email: str) -> "User | None":
@@ -161,6 +178,37 @@ class User(db.Model):
             )
             self._permisos_cache = frozenset(db.session.scalars(stmt))
         return self._permisos_cache
+
+    @classmethod
+    def count_active_by_role(cls, nombre_rol: str) -> int:
+        """Cuenta los usuarios activos que tienen el rol indicado."""
+        return db.session.scalar(
+            db.select(db.func.count(cls.id)).where(
+                cls.rol.has(nombre=nombre_rol),
+                cls.activo.is_(True),
+            )
+        )
+
+    def associations(self) -> list[str]:
+        """Nombres de las asociaciones que impiden eliminar al usuario."""
+        cls = type(self)
+        condiciones = (
+            ("pedidos creados", cls.pedidos_creados.any()),
+            ("pedidos modificados", cls.pedidos_modificados.any()),
+            ("autorizaciones", cls.autorizaciones.any()),
+            ("entregas", cls.entregas.any()),
+            ("operaciones de auditoría", cls.historial.any()),
+            ("un registro de personal vinculado", cls.personal.has()),
+        )
+        return [
+            nombre
+            for nombre, condicion in condiciones
+            if db.session.scalar(
+                db.select(cls.id).where(cls.id == self.id, condicion)
+            )
+        ]
+
+
 
     def has_permission(self, nombre: str) -> bool:
         """Indica si el rol del usuario incluye el permiso ``nombre``."""

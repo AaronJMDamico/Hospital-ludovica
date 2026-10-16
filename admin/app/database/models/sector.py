@@ -23,7 +23,18 @@ class Sector(db.Model):
     pedidos = db.relationship("Request", back_populates="sector")
 
     @classmethod
+    def find_by_id(cls, sector_id: int) -> "Sector | None":
+        """Busca un sector por ID."""
+        return db.session.get(cls, sector_id)
+
+    @classmethod
+    def all(cls) -> list["Sector"]:
+        """Devuelve todos los sectores ordenados por nombre."""
+        return db.session.scalars(db.select(cls).order_by(cls.nombre)).all()
+
+    @classmethod
     def all_active(cls):
+        """Devuelve los sectores activos ordenados por nombre."""
         return db.session.scalars(
             db.select(cls).where(cls.activo.is_(True)).order_by(cls.nombre)
         ).all()
