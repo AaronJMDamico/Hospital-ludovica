@@ -51,6 +51,10 @@ class StaffType(db.Model):
             consulta = consulta.where(cls.id != excluir_id)
         return db.session.scalar(consulta) is not None
 
+    @classmethod
+    def listar(cls):
+        """Todos los registros, ordenados por nombre."""
+        return db.session.scalars(cls.listado_ordenado()).all()
 
 class MenuType(db.Model):
     """Tipo de menú: General, Vegetariano o Celíaco."""
@@ -121,6 +125,10 @@ class MenuType(db.Model):
                 DeliveryDetail.tipo_menu_id == tipo_id)),
         }
 
+    @classmethod
+    def listar(cls):
+        """Todos los registros, ordenados por nombre."""
+        return db.session.scalars(cls.listado_ordenado()).all()
 
 class FoodType(db.Model):
     """Tipo de comida: Desayuno, Almuerzo, Merienda o Cena."""
@@ -163,3 +171,4 @@ class RequestCondition(db.Model):
 
     def __repr__(self):
         return f"<CondicionSolicitud {self.nombre}>"
+

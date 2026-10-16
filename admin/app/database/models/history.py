@@ -27,3 +27,11 @@ class OperationHistory(db.Model):
 
     def __repr__(self):
         return f"<HistorialOperacion {self.entidad}#{self.entidad_id} {self.accion}>"
+
+    @classmethod
+    def registrar(cls, *, usuario_id, entidad, entidad_id, accion, detalle=None):
+        """Agrega un registro de historial a la sesión (no confirma)."""
+        db.session.add(cls(
+            usuario_id=usuario_id, entidad=entidad,
+            entidad_id=entidad_id, accion=accion, detalle=detalle,
+        ))

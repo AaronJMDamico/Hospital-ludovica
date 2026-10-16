@@ -6,10 +6,8 @@ import logging
 from sqlalchemy.exc import IntegrityError
 
 from app.database.models.catalogues import MenuType, StaffType
-from app.database.models.history import OperationHistory
 from app.database.models.sector import Sector
 from app.database.models.staff import Staff
-from app.extensions import db
 from app.forms.staff.validators import clean_text, validate_staff_data
 
 logger = logging.getLogger(__name__)
@@ -22,34 +20,11 @@ MAX_CSV_BYTES = 2 * 1024 * 1024
 
 
 def get_form_catalogs():
-    """Devuelve los catálogos necesarios para poblar el formulario de alta."""
     return {
-        "tipos_personal": StaffType.query.order_by(StaffType.nombre).all(),
-        "tipos_menu": MenuType.query.order_by(MenuType.nombre).all(),
-        "sectores": Sector.query.filter_by(activo=True).order_by(Sector.nombre).all(),
+        "tipos_personal": StaffType.listar(),
+        "tipos_menu": MenuType.listar(),
+        "sectores": Sector.listar_activos(),
     }
-
-
-def _registrar_auditoria(actor_id, staff, accion):
-    """Agrega un registro de historial para la persona dada.
-
-    Nota: si ``app/services/audit.py`` ya expone una función para esto,
-    reemplazar el cuerpo de esta por una llamada a ella.
-    """
-    db.session.add(
-        OperationHistory(
-            usuario_id=actor_id,
-            entidad="personal",
-            entidad_id=staff.id,
-            accion=accion,
-            detalle={
-                "dni": staff.dni,
-                "tipo_personal_id": staff.tipo_personal_id,
-                "tipo_menu_id": staff.tipo_menu_id,
-                "sector_id": staff.sector_id,
-            },
-        )
-    )
 
 
 def _build_staff(data):
@@ -63,11 +38,11 @@ def _build_staff(data):
     tipo = menu = sector = None
 
     if "tipo_personal_id" in cleaned:
-        tipo = db.session.get(StaffType, cleaned["tipo_personal_id"])
+        tipo = StaffType.find_by_id(cleaned["tipo_personal_id"])
         if tipo is None:
             errors["tipo_personal_id"] = "El tipo de personal seleccionado no existe."
     if "tipo_menu_id" in cleaned:
-        menu = db.session.get(MenuType, cleaned["tipo_menu_id"])
+        menu = MenuType.find_by_id(cleaned["tipo_menu_id"])
         if menu is None:
             errors["tipo_menu_id"] = "El tipo de menú seleccionado no existe."
 
@@ -77,7 +52,7 @@ def _build_staff(data):
             if sector_id is None:
                 errors["sector_id"] = "El personal fijo debe tener un sector asignado."
             else:
-                sector = db.session.get(Sector, sector_id)
+                sector = Sector.find_by_id(sector_id)
                 if sector is None:
                     errors["sector_id"] = "El sector seleccionado no existe."
                 elif not sector.activo:
@@ -87,7 +62,7 @@ def _build_staff(data):
         elif sector_id is not None:
             errors["sector_id"] = "El personal de este tipo no tiene sector asignado."
 
-    if "dni" in cleaned and Staff.query.filter_by(dni=cleaned["dni"]).first():
+    if "dni" in cleaned and Staff.dni_en_uso(cleaned["dni"]):
         errors["dni"] = "Ya existe una persona registrada con ese DNI."
 
     if errors:
@@ -120,12 +95,8 @@ def create_staff(data, actor_id):
     if errors:
         return None, errors
     try:
-        db.session.add(staff)
-        db.session.flush()
-        _registrar_auditoria(actor_id, staff, "crear")
-        db.session.commit()
+        staff.alta(actor_id)
     except IntegrityError:
-        db.session.rollback()
         logger.warning("Alta de personal rechazada por integridad: dni=%s", staff.dni)
         return None, {"dni": "Ya existe una persona registrada con ese DNI."}
     logger.info("Personal creado: id=%s por usuario_id=%s", staff.id, actor_id)
@@ -186,9 +157,9 @@ def import_staff_csv(raw_bytes, actor_id):
         )
         return report
 
-    tipos = {t.nombre.lower(): t.id for t in StaffType.query.all()}
-    menus = {m.nombre.lower(): m.id for m in MenuType.query.all()}
-    sectores = {s.nombre.lower(): s.id for s in Sector.query.all()}
+    tipos = {t.nombre.lower(): t.id for t in StaffType.listar()}
+    menus = {m.nombre.lower(): m.id for m in MenuType.listar()}
+    sectores = {s.nombre.lower(): s.id for s in Sector.all()}
     vistos = {}  # dni -> fila en la que se importó
 
     for fila, row in enumerate(reader, start=2):
@@ -245,10 +216,7 @@ def import_staff_csv(raw_bytes, actor_id):
 
         if staff is not None:
             try:
-                with db.session.begin_nested():
-                    db.session.add(staff)
-                    db.session.flush()
-                    _registrar_auditoria(actor_id, staff, "importar")
+                staff.alta_en_lote(actor_id)
             except IntegrityError:
                 errors["dni"] = "Ya existe una persona registrada con ese DNI."
                 staff = None
@@ -263,9 +231,8 @@ def import_staff_csv(raw_bytes, actor_id):
             vistos[dni] = fila
 
     try:
-        db.session.commit()
-    except Exception:  
-        db.session.rollback()
+        Staff.confirmar_lote()
+    except Exception:
         logger.exception("Falló la confirmación de la importación de personal")
         report["error_archivo"] = "No se pudo guardar la importación. No se importó ninguna fila."
         report["importados"] = 0
