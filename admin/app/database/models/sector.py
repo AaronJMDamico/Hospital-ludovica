@@ -1,10 +1,8 @@
 """Modelo de sectores/servicios del hospital."""
 from datetime import datetime
 
-from sqlalchemy import or_
-
 from app.extensions import db
-
+from sqlalchemy import or_
 
 class Sector(db.Model):
     """Sector o servicio del hospital al que pertenece personal y jefes."""

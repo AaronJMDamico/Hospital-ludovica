@@ -4,6 +4,7 @@ from flask import flash, redirect, url_for
 
 from app.controllers.staff import staff_bp
 from app.database.models import Staff
+
 from app.utils.decorators import permission_required
 
 

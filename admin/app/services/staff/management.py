@@ -38,11 +38,11 @@ def _build_staff(data):
     tipo = menu = sector = None
 
     if "tipo_personal_id" in cleaned:
-        tipo = StaffType.obtener(cleaned["tipo_personal_id"])
+        tipo = StaffType.find_by_id(cleaned["tipo_personal_id"])
         if tipo is None:
             errors["tipo_personal_id"] = "El tipo de personal seleccionado no existe."
     if "tipo_menu_id" in cleaned:
-        menu = MenuType.obtener(cleaned["tipo_menu_id"])
+        menu = MenuType.find_by_id(cleaned["tipo_menu_id"])
         if menu is None:
             errors["tipo_menu_id"] = "El tipo de menú seleccionado no existe."
 

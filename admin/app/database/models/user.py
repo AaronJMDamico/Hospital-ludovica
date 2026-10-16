@@ -1,10 +1,8 @@
 """Modelo de usuarios de la aplicación privada y las interfaces operativas."""
 from datetime import datetime, timezone
-
 from sqlalchemy import or_
-from werkzeug.security import generate_password_hash, check_password_hash
-
 from app.extensions import db
+from werkzeug.security import generate_password_hash, check_password_hash
 
 
 class User(db.Model):

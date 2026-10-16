@@ -1,7 +1,6 @@
 """Controller para actualizar personal."""
 
 from flask import flash, redirect, render_template, request, url_for
-
 from app.controllers.staff import staff_bp
 from app.database.models import Staff
 from app.forms.staff.update import SIN_VALOR, StaffUpdateForm, load_choices

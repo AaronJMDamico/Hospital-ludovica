@@ -1,12 +1,12 @@
 """Modelo del personal del hospital que puede incluirse en pedidos de comida."""
 from datetime import datetime
 
+
+from app.extensions import db
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
 
 from app.database.models.history import OperationHistory
-from app.extensions import db
-
 
 class Staff(db.Model):
     """Persona del hospital que puede ser incorporada a pedidos de comida.
