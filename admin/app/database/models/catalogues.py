@@ -136,6 +136,18 @@ class FoodType(db.Model):
     def __repr__(self):
         return f"<TipoComida {self.nombre}>"
 
+    @classmethod
+    def por_nombre(cls, nombre):
+        """Devuelve el tipo con ese nombre (ignora mayúsculas y espacios),
+        o None si no es texto o no existe."""
+        if not isinstance(nombre, str):
+            return None
+        return db.session.scalar(
+            db.select(cls).where(
+                db.func.lower(cls.nombre) == nombre.strip().lower()
+            )
+        )
+
 
 class RequestState(db.Model):
     """Estado de un pedido: Confirmado, Autorizado o Rechazado."""
