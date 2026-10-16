@@ -4,7 +4,6 @@ from app.controllers.user import user_bp
 from app.database.models.role import Role
 from app.database.models.sector import Sector
 from app.database.models.user import User
-from app.extensions import db
 from app.services.settings.site import get_items_per_page
 from app.utils.decorators import admin_permission_required
 
@@ -45,7 +44,7 @@ def index():
     if sort != "apellido" or direction != "asc":
         query_args.update(sort=sort, direction=direction)
 
-    sectors = db.session.scalars(db.select(Sector).order_by(Sector.nombre)).all()
+    sectors = Sector.all()
 
     return render_template(
         "users/index.html",
