@@ -7,25 +7,15 @@ entregado) se informan con ErrorCupo. Los cupos no son retroactivos:
 crear o modificar un cupo nunca toca pedidos, solicitudes, sus
 condiciones Regular o Excepción, ni entregas.
 """
-from datetime import date
-
-from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from app.database.models import (
-    AuthorizationDetail,
-    DeliveryDetail,
     FoodType,
     Quota,
-    Request,
-    RequestCondition,
-    RequestDetail,
     Sector,
 )
 from app.extensions import db
 from app.services.audit import registrar_operacion
-
-CONDICION_REGULAR = "Regular"
 
 
 class ErrorCupo(Exception):
@@ -45,12 +35,7 @@ def obtener_cupo(sector_id, tipo_comida_id):
     instancia de Quota correspondiente, o None si esa combinación
     no tiene cupo definido.
     """
-    return db.session.scalar(
-        db.select(Quota).where(
-            Quota.sector_id == sector_id,
-            Quota.tipo_comida_id == tipo_comida_id,
-        )
-    )
+    return Quota.por_sector_y_comida(sector_id, tipo_comida_id)
 
 
 def cantidad_de_cupo(sector_id, tipo_comida_id):
@@ -73,36 +58,30 @@ def cupos_de_sector(sector_id):
     que tenga cupo en ese sector. Si el sector no tiene cupos o no
     existe, devuelve un dict vacío.
     """
-    filas = db.session.execute(
-        db.select(Quota.tipo_comida_id, Quota.cantidad).where(
-            Quota.sector_id == sector_id
-        )
-    ).all()
-    return {tipo_comida_id: cantidad for tipo_comida_id, cantidad in filas}
+    return Quota.cantidades_por_sector(sector_id)
 
 
-def consulta_cupos(sector_id=None, tipo_comida_id=None):
+def consulta_cupos(sector_id=None, comida=None):
     """Arma la consulta de cupos con filtros opcionales, ordenada para el listado.
 
-    Recibe el id del sector y el id del tipo de comida (ambos opcionales).
-    Devuelve el select sin ejecutar para que el controlador lo pagine. El
-    orden es por nombre del sector y luego por tipo de comida.
+    Recibe el id del sector y el nombre del tipo de comida (ambos
+    opcionales). Si el nombre no coincide con ningún tipo, devuelve una
+    consulta vacía. Devuelve el select sin ejecutar para que el
+    controlador lo pagine. El orden es por nombre del sector y luego por
+    tipo de comida.
     """
-    consulta = (
-        db.select(Quota)
-        .join(Sector, Quota.sector_id == Sector.id)
-        .order_by(Sector.nombre, Quota.tipo_comida_id)
-    )
-    if sector_id is not None:
-        consulta = consulta.where(Quota.sector_id == sector_id)
-    if tipo_comida_id is not None:
-        consulta = consulta.where(Quota.tipo_comida_id == tipo_comida_id)
-    return consulta
+    tipo_comida_id = None
+    if comida is not None:
+        tipo = FoodType.por_nombre(comida)
+        if tipo is None:
+            return Quota.consulta_vacia()
+        tipo_comida_id = tipo.id
+    return Quota.consulta(sector_id=sector_id, tipo_comida_id=tipo_comida_id)
 
 
 def obtener_cupo_por_id(quota_id):
     """Devuelve el cupo con ese id, o None si no existe."""
-    return db.session.get(Quota, quota_id)
+    return Quota.find_by_id(quota_id)
 
 
 def resolver_tipo_comida(nombre):
@@ -111,18 +90,12 @@ def resolver_tipo_comida(nombre):
     La comparación ignora mayúsculas y espacios externos para que el
     nombre canónico que devuelve la validación siempre se encuentre.
     """
-    if not isinstance(nombre, str):
-        return None
-    return db.session.scalar(
-        db.select(FoodType).where(
-            db.func.lower(FoodType.nombre) == nombre.strip().lower()
-        )
-    )
+    return FoodType.por_nombre(nombre)
 
 
 def _exigir_sector_activo(sector_id):
     """Devuelve el sector si existe y está activo."""
-    sector = db.session.get(Sector, sector_id)
+    sector = Sector.find_by_id(sector_id)
     if sector is None:
         raise ErrorCupo(
             400,
@@ -140,13 +113,7 @@ def _exigir_sector_activo(sector_id):
 
 def _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=None):
     """Rechaza la combinación si otro cupo ya la usa."""
-    consulta = db.select(Quota.id).where(
-        Quota.sector_id == sector_id,
-        Quota.tipo_comida_id == tipo_comida_id,
-    )
-    if excluir_id is not None:
-        consulta = consulta.where(Quota.id != excluir_id)
-    if db.session.scalar(consulta) is not None:
+    if Quota.existe_combinacion(sector_id, tipo_comida_id, excluir_id=excluir_id):
         raise ErrorCupo(409, "Ya existe un cupo para ese sector y esa comida.")
 
 
@@ -160,28 +127,7 @@ def entregadas_hoy(sector_id, tipo_comida_id):
     así que el período se toma de la fecha del pedido, que es el día
     al que pertenece la comida.
     """
-    return int(db.session.scalar(
-        db.select(func.count(DeliveryDetail.id))
-        .join(
-            AuthorizationDetail,
-            DeliveryDetail.autorizacion_detalle_id == AuthorizationDetail.id,
-        )
-        .join(
-            RequestDetail,
-            AuthorizationDetail.pedido_detalle_id == RequestDetail.id,
-        )
-        .join(
-            RequestCondition,
-            RequestDetail.condicion_id == RequestCondition.id,
-        )
-        .join(Request, RequestDetail.pedido_id == Request.id)
-        .where(
-            RequestDetail.tipo_comida_id == tipo_comida_id,
-            RequestCondition.nombre == CONDICION_REGULAR,
-            Request.sector_id == sector_id,
-            Request.fecha == date.today(),
-        )
-    ) or 0)
+    return Quota.entregadas_hoy(sector_id, tipo_comida_id)
 
 
 def crear_cupo(actor, sector_id, tipo_comida_id, cantidad):

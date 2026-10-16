@@ -1,5 +1,7 @@
 """Modelo de cupos de comensales por sector y tipo de comida."""
-from datetime import datetime
+from datetime import date, datetime
+
+from sqlalchemy import func
 
 from app.extensions import db
 
@@ -32,3 +34,96 @@ class Quota(db.Model):
 
     def __repr__(self):
         return f"<Cupo sector_id={self.sector_id} tipo_comida_id={self.tipo_comida_id}>"
+
+    @classmethod
+    def find_by_id(cls, quota_id):
+        """Devuelve el cupo por id o None si no existe."""
+        return db.session.get(cls, quota_id)
+
+    @classmethod
+    def por_sector_y_comida(cls, sector_id, tipo_comida_id):
+        """Devuelve el cupo de esa combinación, o None si no hay."""
+        return db.session.scalar(
+            db.select(cls).where(
+                cls.sector_id == sector_id,
+                cls.tipo_comida_id == tipo_comida_id,
+            )
+        )
+
+    @classmethod
+    def cantidades_por_sector(cls, sector_id):
+        """Devuelve los cupos del sector indexados por tipo de comida."""
+        filas = db.session.execute(
+            db.select(cls.tipo_comida_id, cls.cantidad).where(
+                cls.sector_id == sector_id
+            )
+        ).all()
+        return {tipo_comida_id: cantidad for tipo_comida_id, cantidad in filas}
+
+    @classmethod
+    def consulta(cls, sector_id=None, tipo_comida_id=None):
+        """Arma el select de cupos con filtros opcionales, ordenado para el listado."""
+        from app.database.models.sector import Sector
+
+        consulta = (
+            db.select(cls)
+            .join(Sector, cls.sector_id == Sector.id)
+            .order_by(Sector.nombre, cls.tipo_comida_id)
+        )
+        if sector_id is not None:
+            consulta = consulta.where(cls.sector_id == sector_id)
+        if tipo_comida_id is not None:
+            consulta = consulta.where(cls.tipo_comida_id == tipo_comida_id)
+        return consulta
+
+    @classmethod
+    def consulta_vacia(cls):
+        """Select que no devuelve filas (filtro sin coincidencias)."""
+        return db.select(cls).where(False)
+
+    @classmethod
+    def existe_combinacion(cls, sector_id, tipo_comida_id, excluir_id=None) -> bool:
+        """Indica si otro cupo ya usa esa combinación de sector y comida."""
+        consulta = db.select(cls.id).where(
+            cls.sector_id == sector_id,
+            cls.tipo_comida_id == tipo_comida_id,
+        )
+        if excluir_id is not None:
+            consulta = consulta.where(cls.id != excluir_id)
+        return db.session.scalar(consulta) is not None
+
+    @classmethod
+    def entregadas_hoy(cls, sector_id, tipo_comida_id) -> int:
+        """Cuenta las comidas Regulares entregadas hoy para sector y comida.
+
+        La entrega no guarda sector ni fecha local (su fecha y hora está en
+        UTC sin zona), así que el período se toma de la fecha del pedido,
+        que es el día al que pertenece la comida.
+        """
+        from app.database.models.authorization import AuthorizationDetail
+        from app.database.models.delivery import DeliveryDetail
+        from app.database.models.request import Request, RequestDetail
+        from app.database.models.catalogues import RequestCondition
+
+        return int(db.session.scalar(
+            db.select(func.count(DeliveryDetail.id))
+            .join(
+                AuthorizationDetail,
+                DeliveryDetail.autorizacion_detalle_id == AuthorizationDetail.id,
+            )
+            .join(
+                RequestDetail,
+                AuthorizationDetail.pedido_detalle_id == RequestDetail.id,
+            )
+            .join(
+                RequestCondition,
+                RequestDetail.condicion_id == RequestCondition.id,
+            )
+            .join(Request, RequestDetail.pedido_id == Request.id)
+            .where(
+                RequestDetail.tipo_comida_id == tipo_comida_id,
+                RequestCondition.nombre == "Regular",
+                Request.sector_id == sector_id,
+                Request.fecha == date.today(),
+            )
+        ) or 0)
