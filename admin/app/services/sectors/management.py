@@ -1,12 +1,20 @@
 """Validaciones de dominio para administrar sectores."""
 from app.database.models import Sector, User
-from app.extensions import db
 
 ROL_JEFE = "Jefe de Servicio"
 
 
 class SectorError(Exception):
     """La operación de sectores viola una regla de negocio."""
+
+
+def jefes_disponibles(sector_id=None):
+    """Jefes de Servicio que pueden asignarse al sector indicado."""
+    return User.find_available_by_role(ROL_JEFE, sector_id)
+
+def jefes_asignados(sector):
+    """Usuarios con rol Jefe de Servicio asignados al sector."""
+    return [u for u in sector.usuarios if u.rol.nombre == ROL_JEFE]
 
 
 def validar_datos(nombre, descripcion=None, activo=True, sector_id=None):
@@ -25,24 +33,10 @@ def validar_datos(nombre, descripcion=None, activo=True, sector_id=None):
     if not isinstance(activo, bool):
         raise SectorError("El estado del sector debe ser activo o inactivo.")
 
-    nombre_normalizado = nombre.casefold()
-    duplicado = next(
-        (
-            sector
-            for sector in db.session.scalars(db.select(Sector))
-            if sector.id != sector_id
-            and sector.nombre.strip().casefold() == nombre_normalizado
-        ),
-        None,
-    )
-    if duplicado is not None:
+    if Sector.find_by_name(nombre, excluir_id=sector_id) is not None:
         raise SectorError("Ya existe un sector con ese nombre.")
 
-    return {
-        "nombre": nombre,
-        "descripcion": descripcion,
-        "activo": activo,
-    }
+    return {"nombre": nombre, "descripcion": descripcion, "activo": activo}
 
 
 def validar_jefes(jefe_ids, sector_id=None, sector_activo=None):
@@ -57,19 +51,13 @@ def validar_jefes(jefe_ids, sector_id=None, sector_activo=None):
     ):
         raise SectorError("La selección de jefes de servicio no es válida.")
 
-    sector = db.session.get(Sector, sector_id) if sector_id is not None else None
+    sector = Sector.find_by_id(sector_id) if sector_id is not None else None
     if sector_id is not None and sector is None:
         raise SectorError("El sector indicado no existe.")
 
     ids = set(jefe_ids)
-    usuarios = (
-        db.session.scalars(db.select(User).where(User.id.in_(ids))).all()
-        if ids
-        else []
-    )
-    encontrados = {usuario.id: usuario for usuario in usuarios}
-    faltantes = ids - encontrados.keys()
-    if faltantes:
+    usuarios = User.find_by_ids(ids)
+    if ids - {usuario.id for usuario in usuarios}:
         raise SectorError("Uno o más usuarios seleccionados no existen.")
 
     nuevos_en_sector_inactivo = False
@@ -83,9 +71,7 @@ def validar_jefes(jefe_ids, sector_id=None, sector_activo=None):
                 f"El usuario {usuario.id} ya está asociado a otro sector."
             )
         if sector is not None:
-            estado_sector = (
-                sector.activo if sector_activo is None else sector_activo
-            )
+            estado_sector = sector.activo if sector_activo is None else sector_activo
             if not estado_sector and usuario.sector_id != sector.id:
                 nuevos_en_sector_inactivo = True
 
@@ -100,38 +86,20 @@ def crear_sector(nombre, descripcion, activo, jefe_ids):
     jefes = validar_jefes(jefe_ids)
     if not activo and jefes:
         raise SectorError("No se pueden asignar jefes a un sector inactivo.")
-    sector = Sector(**datos)
-    db.session.add(sector)
-    db.session.flush()
-    for jefe in jefes:
-        jefe.sector_id = sector.id
-    db.session.commit()
-    return sector
+    return Sector.create(jefes=jefes, **datos)
 
 
 def actualizar_sector(sector, nombre, descripcion, activo, jefe_ids):
     """Actualiza datos y asignaciones de un sector."""
     datos = validar_datos(nombre, descripcion, activo, sector.id)
-    if sector.activo and not activo:
-        usuarios_activos = db.session.scalar(
-            db.select(db.func.count(User.id)).where(
-                User.sector_id == sector.id,
-                User.activo.is_(True),
-            )
+    if sector.activo and not activo and sector.tiene_usuarios_activos():
+        raise SectorError(
+            "No se puede desactivar un sector con usuarios activos asignados."
         )
-        if usuarios_activos:
-            raise SectorError(
-                "No se puede desactivar un sector con usuarios activos asignados."
-            )
     jefes = validar_jefes(jefe_ids, sector.id, sector_activo=activo)
 
-    asignados = [
-        usuario
-        for usuario in sector.usuarios
-        if usuario.rol.nombre == ROL_JEFE
-    ]
     nuevos_ids = {jefe.id for jefe in jefes}
-    for usuario in asignados:
+    for usuario in jefes_asignados(sector):
         if usuario.id not in nuevos_ids:
             usuario.sector_id = None
     for jefe in jefes:
@@ -139,13 +107,13 @@ def actualizar_sector(sector, nombre, descripcion, activo, jefe_ids):
 
     for campo, valor in datos.items():
         setattr(sector, campo, valor)
-    db.session.commit()
+    sector.save()
     return sector
 
 
 def obtener_sector_activo(sector_id):
     """Obtiene un sector existente y activo para una nueva asignación."""
-    sector = db.session.get(Sector, sector_id)
+    sector = Sector.find_by_id(sector_id)
     if sector is None:
         raise SectorError("El sector indicado no existe.")
     if not sector.activo:
@@ -155,12 +123,7 @@ def obtener_sector_activo(sector_id):
 
 def validar_eliminable(sector):
     """Impide borrar sectores que tengan datos asociados o historial."""
-    if (
-        sector.usuarios
-        or sector.personal
-        or sector.pedidos
-        or sector.cupos
-    ):
+    if sector.tiene_asociados():
         raise SectorError(
             "El sector tiene registros asociados; debe desactivarse en lugar de eliminarse."
         )
@@ -169,5 +132,4 @@ def validar_eliminable(sector):
 def eliminar_sector(sector):
     """Elimina un sector solamente si no tiene registros asociados."""
     validar_eliminable(sector)
-    db.session.delete(sector)
-    db.session.commit()
+    sector.delete()

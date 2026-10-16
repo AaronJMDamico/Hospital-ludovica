@@ -1,13 +1,12 @@
 {% extends "layout.html" %}
 
 {% set es_edicion = sector is not none %}
-{% set nombre_form = form_data.get("nombre", "") %}
-{% set descripcion_form = form_data.get("descripcion", "") %}
-{% set activo_form = form_data.get("activo", "true") %}
 
 {% block title %}{{ "Editar sector" if es_edicion else "Crear sector" }} | Gestión Hospitalaria{% endblock %}
 
 {% block content %}
+{% set activo_form = form.activo.data or 'true' %}
+{% set jefes_seleccionados = form.jefes.data or [] %}
 <section class="mx-auto max-w-3xl" aria-labelledby="sector-form-title">
     <nav class="mb-5 text-sm text-gray-600" aria-label="Ruta de navegación">
         <ol class="inline-flex items-center gap-2">
@@ -24,51 +23,57 @@
     </header>
 
     <form class="rounded-lg border border-gray-200 bg-white shadow-sm" method="post" action="{{ url_for('sectors.editar', sector_id=sector.id) if es_edicion else url_for('sectors.nuevo') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ form.hidden_tag() }}
         <div class="space-y-6 p-4 sm:p-6">
-            {% if error %}
-            <div class="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900" role="alert" aria-live="assertive">
-                <p class="font-semibold">No se pudo guardar el sector</p>
-                <p class="mt-1">{{ error }}</p>
-            </div>
-            {% endif %}
 
             <div>
                 <label for="sector-name" class="mb-2 block text-sm font-medium text-gray-900">Nombre <span class="text-red-700">(obligatorio)</span></label>
-                <input id="sector-name" class="block min-h-11 w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" type="text" name="nombre" value="{{ nombre_form }}" required minlength="1" maxlength="120" autocomplete="off" aria-describedby="sector-name-help">
+                <input id="sector-name" class="block min-h-11 w-full rounded-lg border {{ 'border-red-500' if form.nombre.errors else 'border-gray-300' }} bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" type="text" name="nombre" value="{{ form.nombre.data or '' }}" required minlength="1" maxlength="120" autocomplete="off" aria-describedby="sector-name-help">
                 <p id="sector-name-help" class="mt-1.5 text-sm text-gray-600">Hasta 120 caracteres. Debe ser único.</p>
+                {% for error in form.nombre.errors %}
+                <p class="mt-1.5 text-sm text-red-700" role="alert">{{ error }}</p>
+                {% endfor %}
             </div>
 
             <div>
                 <label for="sector-description" class="mb-2 block text-sm font-medium text-gray-900">Descripción</label>
-                <textarea id="sector-description" class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="descripcion" rows="4" maxlength="255" aria-describedby="sector-description-help">{{ descripcion_form }}</textarea>
+                <textarea id="sector-description" class="block w-full rounded-lg border {{ 'border-red-500' if form.descripcion.errors else 'border-gray-300' }} bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="descripcion" rows="4" maxlength="255" aria-describedby="sector-description-help">{{ form.descripcion.data or '' }}</textarea>
                 <p id="sector-description-help" class="mt-1.5 text-sm text-gray-600">Opcional, hasta 255 caracteres.</p>
+                {% for error in form.descripcion.errors %}
+                <p class="mt-1.5 text-sm text-red-700" role="alert">{{ error }}</p>
+                {% endfor %}
             </div>
 
             <div>
                 <label for="sector-status" class="mb-2 block text-sm font-medium text-gray-900">Estado <span class="text-red-700">(obligatorio)</span></label>
-                <select id="sector-status" class="block min-h-11 w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="activo" required aria-describedby="sector-status-help">
+                <select id="sector-status" class="block min-h-11 w-full rounded-lg border {{ 'border-red-500' if form.activo.errors else 'border-gray-300' }} bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" name="activo" required aria-describedby="sector-status-help">
                     <option value="true" {{ 'selected' if activo_form == 'true' }}>Activo</option>
                     <option value="false" {{ 'selected' if activo_form == 'false' }}>Inactivo</option>
                 </select>
                 <p id="sector-status-help" class="mt-1.5 text-sm text-gray-600">Los sectores inactivos no se pueden asignar para nuevos usos.</p>
+                {% for error in form.activo.errors %}
+                <p class="mt-1.5 text-sm text-red-700" role="alert">{{ error }}</p>
+                {% endfor %}
             </div>
 
             <fieldset>
                 <legend class="text-sm font-medium text-gray-900">Jefes de Servicio</legend>
                 <p id="sector-chiefs-help" class="mb-3 mt-1.5 text-sm text-gray-600">Puedes seleccionar varios jefes. Usa Espacio o Enter para alternar la selección.</p>
-                {% if jefes_disponibles %}
+                {% if form.jefes.choices %}
                 <div class="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-gray-300 bg-gray-50 p-3" aria-describedby="sector-chiefs-help">
-                    {% for jefe in jefes_disponibles %}
-                    <label for="chief-{{ jefe.id }}" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm text-gray-900 hover:bg-white">
-                        <input id="chief-{{ jefe.id }}" class="size-4 rounded border-gray-300 text-blue-700 focus:ring-2 focus:ring-blue-600" type="checkbox" name="jefes" value="{{ jefe.id }}" aria-describedby="sector-chiefs-help" {{ 'checked' if jefe.id|string in jefes_seleccionados }}>
-                        <span>{{ jefe.apellido }}, {{ jefe.nombre }}</span>
+                    {% for valor, etiqueta in form.jefes.choices %}
+                    <label for="chief-{{ valor }}" class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm text-gray-900 hover:bg-white">
+                        <input id="chief-{{ valor }}" class="size-4 rounded border-gray-300 text-blue-700 focus:ring-2 focus:ring-blue-600" type="checkbox" name="jefes" value="{{ valor }}" aria-describedby="sector-chiefs-help" {{ 'checked' if valor in jefes_seleccionados }}>
+                        <span>{{ etiqueta }}</span>
                     </label>
                     {% endfor %}
                 </div>
                 {% else %}
                 <p class="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">No hay Jefes de Servicio disponibles para asignar.</p>
                 {% endif %}
+                {% for error in form.jefes.errors %}
+                <p class="mt-1.5 text-sm text-red-700" role="alert">{{ error }}</p>
+                {% endfor %}
             </fieldset>
         </div>
 

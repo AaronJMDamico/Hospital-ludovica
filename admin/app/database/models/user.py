@@ -208,7 +208,37 @@ class User(db.Model):
             )
         ]
 
+    @classmethod
+    def find_by_ids(cls, ids) -> list["User"]:
+        """Devuelve los usuarios cuyos IDs están en ``ids``."""
+        if not ids:
+            return []
+        return db.session.scalars(db.select(cls).where(cls.id.in_(ids))).all()
 
+    @classmethod
+    def find_available_by_role(cls, nombre_rol: str, sector_id: int | None = None) -> list["User"]:
+        """Usuarios del rol sin sector, o ya asignados a ``sector_id``."""
+        sin_sector = cls.sector_id.is_(None)
+        condicion = (
+            db.or_(sin_sector, cls.sector_id == sector_id)
+            if sector_id is not None else sin_sector
+        )
+        stmt = (
+            db.select(cls)
+            .where(cls.rol.has(nombre=nombre_rol), condicion)
+            .order_by(cls.apellido, cls.nombre, cls.id)
+        )
+        return db.session.scalars(stmt).all()
+
+    @classmethod
+    def find_with_sector_by_role(cls, nombre_rol: str) -> list["User"]:
+        """Usuarios del rol que tienen un sector asignado."""
+        stmt = (
+            db.select(cls)
+            .where(cls.rol.has(nombre=nombre_rol), cls.sector_id.is_not(None))
+            .order_by(cls.apellido, cls.nombre, cls.id)
+        )
+        return db.session.scalars(stmt).all()
 
     def has_permission(self, nombre: str) -> bool:
         """Indica si el rol del usuario incluye el permiso ``nombre``."""
