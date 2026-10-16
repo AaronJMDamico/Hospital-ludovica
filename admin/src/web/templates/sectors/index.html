@@ -10,10 +10,14 @@
                 <h1 id="sectors-title" class="text-2xl font-bold tracking-tight text-gray-900">Sectores y servicios</h1>
                 <p class="mt-1 text-gray-600">Consulta los sectores del hospital, sus responsables y su estado.</p>
             </div>
-            <a class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('sectors.nuevo') }}">
-                <span aria-hidden="true"></span>
-                Crear sector
-            </a>
+            {% if has_permission('sector_new') %}
+            <div class="flex flex-col gap-3 sm:flex-row">
+                <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('sectors.nuevo') }}">
+                    <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 18 18"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 1v16M1 9h16"/></svg>
+                    Crear nuevo sector
+                </a>
+            </div>
+            {% endif %}
         </div>
     </header>
 
