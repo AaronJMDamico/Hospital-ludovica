@@ -7,14 +7,49 @@ class StaffType(db.Model):
 
     __tablename__ = "tipo_personal"
 
+    # Nombre canónico del tipo estructural de residentes (inmutable).
+    # Se compara en minúsculas porque la unicidad también lo es.
+    RESIDENTE = "residente"
+
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(50), unique=True, nullable=False)
     requiere_sector = db.Column(db.Boolean, nullable=False, default=True)
 
     personal = db.relationship("Staff", back_populates="tipo_personal")
 
+    def es_residente(self) -> bool:
+        """Indica si es el tipo estructural de residentes (inmutable)."""
+        return self.nombre.strip().lower() == self.RESIDENTE
+
     def __repr__(self):
         return f"<TipoPersonal {self.nombre}>"
+
+    @classmethod
+    def listado_ordenado(cls):
+        """Select de todos los tipos ordenados por nombre."""
+        return db.select(cls).order_by(cls.nombre)
+
+    @classmethod
+    def find_by_id(cls, tipo_id: int):
+        """Devuelve el tipo por id o None si no existe."""
+        return db.session.get(cls, tipo_id)
+
+    @classmethod
+    def ids_en_uso(cls):
+        """IDs con personal asociado (para deshabilitar el borrado en la UI)."""
+        from app.database.models.staff import Staff
+
+        return set(db.session.scalars(
+            db.select(Staff.tipo_personal_id).distinct()))
+
+    @classmethod
+    def existe_con_nombre(cls, nombre: str, excluir_id=None) -> bool:
+        """Unicidad case-insensitive (portable a SQLite y Postgres)."""
+        consulta = db.select(cls).where(
+            db.func.lower(cls.nombre) == nombre.lower())
+        if excluir_id is not None:
+            consulta = consulta.where(cls.id != excluir_id)
+        return db.session.scalar(consulta) is not None
 
 
 class MenuType(db.Model):
@@ -31,6 +66,60 @@ class MenuType(db.Model):
 
     def __repr__(self):
         return f"<TipoMenu {self.nombre}>"
+
+    @classmethod
+    def listado_ordenado(cls):
+        """Select de todos los tipos ordenados por nombre."""
+        return db.select(cls).order_by(cls.nombre)
+
+    @classmethod
+    def find_by_id(cls, tipo_id: int):
+        """Devuelve el tipo por id o None si no existe."""
+        return db.session.get(cls, tipo_id)
+
+    @classmethod
+    def existe_con_nombre(cls, nombre: str, excluir_id=None) -> bool:
+        """Unicidad case-insensitive (portable a SQLite y Postgres)."""
+        consulta = db.select(cls).where(
+            db.func.lower(cls.nombre) == nombre.lower())
+        if excluir_id is not None:
+            consulta = consulta.where(cls.id != excluir_id)
+        return db.session.scalar(consulta) is not None
+
+    @classmethod
+    def ids_en_uso(cls):
+        """IDs referenciados en personal, pedidos o entregas.
+
+        Se usa para deshabilitar el borrado en la UI; el servicio
+        verifica además cada módulo por separado para el mensaje.
+        """
+        from app.database.models.delivery import DeliveryDetail
+        from app.database.models.request import RequestDetail
+        from app.database.models.staff import Staff
+
+        ids = set(db.session.scalars(
+            db.select(Staff.tipo_menu_id).distinct()))
+        ids |= set(db.session.scalars(
+            db.select(RequestDetail.tipo_menu_id).distinct()))
+        ids |= set(db.session.scalars(
+            db.select(DeliveryDetail.tipo_menu_id).distinct()))
+        return ids
+
+    @classmethod
+    def usos(cls, tipo_id: int):
+        """Cuenta referencias por módulo para el mensaje de borrado."""
+        from app.database.models.delivery import DeliveryDetail
+        from app.database.models.request import RequestDetail
+        from app.database.models.staff import Staff
+
+        return {
+            "personal": db.session.scalar(db.select(db.func.count(Staff.id)).where(
+                Staff.tipo_menu_id == tipo_id)),
+            "pedidos": db.session.scalar(db.select(db.func.count(RequestDetail.id)).where(
+                RequestDetail.tipo_menu_id == tipo_id)),
+            "entregas": db.session.scalar(db.select(db.func.count(DeliveryDetail.id)).where(
+                DeliveryDetail.tipo_menu_id == tipo_id)),
+        }
 
 
 class FoodType(db.Model):
