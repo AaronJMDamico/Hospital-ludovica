@@ -7,10 +7,7 @@ error. Las referencias se chequean con consultas explícitas porque
 SQLite (tests) no valida las FK por defecto.
 """
 from app.database.models import (
-    DeliveryDetail,
     MenuType,
-    RequestDetail,
-    Staff,
     StaffType,
 )
 from app.extensions import db
@@ -25,10 +22,6 @@ PERMISO_TIPO_PERSONAL_UPDATE = "tipo_personal_update"
 PERMISO_TIPO_PERSONAL_DESTROY = "tipo_personal_destroy"
 
 MAX_NOMBRE = 50
-# El tipo de personal de residentes rota entre sectores y es estructural:
-# ni se borra ni se renombra. Se compara en minúsculas porque la unicidad
-# de nombres también es case-insensitive.
-RESIDENTE = "residente"
 
 
 class CatalogosError(ReglaError):
@@ -58,12 +51,7 @@ def _normalizar_nombre(nombre):
 
 
 def _exigir_unico(modelo, nombre, excluir_id=None):
-    """Unicidad case-insensitive (el lower() es portable a SQLite y Postgres)."""
-    consulta = db.select(modelo).where(
-        db.func.lower(modelo.nombre) == nombre.lower())
-    if excluir_id is not None:
-        consulta = consulta.where(modelo.id != excluir_id)
-    if db.session.scalar(consulta) is not None:
+    if modelo.existe_con_nombre(nombre, excluir_id=excluir_id):
         raise CatalogosError(
             f'Ya existe un registro con el nombre "{nombre}".')
 
@@ -85,17 +73,8 @@ def _guardar(actor, entidad, entidad_id, accion, detalle):
 
 def _referencias_tipo_menu(tipo_id):
     """Devuelve en qué módulos está en uso un tipo de menú."""
-    usos = []
-    if db.session.scalar(db.select(db.func.count(Staff.id)).where(
-            Staff.tipo_menu_id == tipo_id)):
-        usos.append("personal")
-    if db.session.scalar(db.select(db.func.count(RequestDetail.id)).where(
-            RequestDetail.tipo_menu_id == tipo_id)):
-        usos.append("pedidos")
-    if db.session.scalar(db.select(db.func.count(DeliveryDetail.id)).where(
-            DeliveryDetail.tipo_menu_id == tipo_id)):
-        usos.append("entregas")
-    return usos
+    return [modulo for modulo, cantidad
+            in MenuType.usos(tipo_id).items() if cantidad]
 
 
 # ---------------------------------------------------------------------------
@@ -118,7 +97,7 @@ def crear_tipo_menu(actor, nombre):
 def actualizar_tipo_menu(actor, tipo_id, nombre):
     """Renombra un tipo de menú existente."""
     _exigir_permiso(actor, PERMISO_MENU_UPDATE)
-    tipo = db.session.get(MenuType, tipo_id)
+    tipo = MenuType.find_by_id(tipo_id)
     if tipo is None:
         raise CatalogosError("El tipo de menú indicado no existe.")
     nombre = _normalizar_nombre(nombre)
@@ -135,7 +114,7 @@ def actualizar_tipo_menu(actor, tipo_id, nombre):
 def eliminar_tipo_menu(actor, tipo_id):
     """Elimina un tipo de menú sin referencias en personal, pedidos ni entregas."""
     _exigir_permiso(actor, PERMISO_MENU_DESTROY)
-    tipo = db.session.get(MenuType, tipo_id)
+    tipo = MenuType.find_by_id(tipo_id)
     if tipo is None:
         raise CatalogosError("El tipo de menú indicado no existe.")
     usos = _referencias_tipo_menu(tipo.id)
@@ -151,10 +130,6 @@ def eliminar_tipo_menu(actor, tipo_id):
 # ---------------------------------------------------------------------------
 # Tipos de personal
 # ---------------------------------------------------------------------------
-
-
-def _es_residente(tipo):
-    return tipo.nombre.strip().lower() == RESIDENTE
 
 
 def crear_tipo_personal(actor, nombre, requiere_sector):
@@ -174,14 +149,15 @@ def crear_tipo_personal(actor, nombre, requiere_sector):
 def actualizar_tipo_personal(actor, tipo_id, nombre, requiere_sector):
     """Actualiza un tipo de personal. "Residente" es inmutable."""
     _exigir_permiso(actor, PERMISO_TIPO_PERSONAL_UPDATE)
-    tipo = db.session.get(StaffType, tipo_id)
+    tipo = StaffType.find_by_id(tipo_id)
     if tipo is None:
         raise CatalogosError("El tipo de personal indicado no existe.")
     nombre = _normalizar_nombre(nombre)
     requiere_sector = _exigir_booleano(requiere_sector, "requiere_sector")
     _exigir_unico(StaffType, nombre, excluir_id=tipo.id)
-    if _es_residente(tipo) and (
-            nombre.lower() != RESIDENTE or requiere_sector != tipo.requiere_sector):
+    if tipo.es_residente() and (
+            nombre.lower() != StaffType.RESIDENTE
+            or requiere_sector != tipo.requiere_sector):
         raise CatalogosError(
             'El tipo de personal "Residente" no se puede modificar.')
     diffs = {}
@@ -201,15 +177,13 @@ def actualizar_tipo_personal(actor, tipo_id, nombre, requiere_sector):
 def eliminar_tipo_personal(actor, tipo_id):
     """Elimina un tipo de personal sin personal asociado. Nunca "Residente"."""
     _exigir_permiso(actor, PERMISO_TIPO_PERSONAL_DESTROY)
-    tipo = db.session.get(StaffType, tipo_id)
+    tipo = StaffType.find_by_id(tipo_id)
     if tipo is None:
         raise CatalogosError("El tipo de personal indicado no existe.")
-    if _es_residente(tipo):
+    if tipo.es_residente():
         raise CatalogosError(
             'El tipo de personal "Residente" no se puede eliminar.')
-    en_uso = db.session.scalar(db.select(db.func.count(Staff.id)).where(
-        Staff.tipo_personal_id == tipo.id))
-    if en_uso:
+    if StaffType.ids_en_uso() & {tipo.id}:
         raise CatalogosError(
             "No se puede eliminar porque está en uso en: personal.")
     nombre = tipo.nombre
