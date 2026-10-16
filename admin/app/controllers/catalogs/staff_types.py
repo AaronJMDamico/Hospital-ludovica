@@ -6,11 +6,9 @@ POST (con CSRF).
 """
 from flask import Blueprint, abort, flash, g, redirect, render_template, url_for
 
-from app.database.models import Staff, StaffType
-from app.extensions import db
+from app.database.models import StaffType
 from app.forms.catalogs.staff_types import StaffTypeForm
 from app.services.catalogs.management import (
-    RESIDENTE,
     CatalogosPermisoError,
     actualizar_tipo_personal,
     crear_tipo_personal,
@@ -26,18 +24,17 @@ staff_types_bp = Blueprint("staff_types", __name__, url_prefix="/tipos-personal"
 
 def _protegidos(tipos):
     """IDs que no se pueden tocar: Residente + tipos con personal asociado."""
-    en_uso = set(db.session.scalars(
-        db.select(Staff.tipo_personal_id).distinct()))
+    en_uso = StaffType.ids_en_uso()
     return {
         t.id for t in tipos
-        if t.nombre.strip().lower() == RESIDENTE or t.id in en_uso
+        if t.es_residente() or t.id in en_uso
     }
 
 
 @staff_types_bp.get("/")
 @permission_required("tipo_personal_index")
 def index():
-    pagina = paginate(db.select(StaffType).order_by(StaffType.nombre))
+    pagina = paginate(StaffType.listado_ordenado())
     return render_template(
         "staff_types/index.html",
         tipos_personal=pagina.items,
@@ -68,7 +65,9 @@ def nuevo():
 @staff_types_bp.route("/<int:tipo_id>/editar", methods=["GET", "POST"])
 @admin_permission_required("tipo_personal_update")
 def editar(tipo_id):
-    tipo = db.get_or_404(StaffType, tipo_id)
+    tipo = StaffType.find_by_id(tipo_id)
+    if tipo is None:
+        abort(404)
     form = StaffTypeForm(obj=tipo)
     if form.validate_on_submit():
         try:

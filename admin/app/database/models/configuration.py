@@ -19,7 +19,7 @@ class Configuration(db.Model):
     exclusiva del script de seeding (``seeds.py``), no del modelo: el
     modelo no debe decidir cuándo persistir cambios en la base de datos.
     El acceso de lectura debe hacerse siempre mediante
-    ``Configuracion.obtener()`` en lugar de una consulta arbitraria.
+    ``Configuration.obtener()`` en lugar de una consulta arbitraria.
     """
 
     __tablename__ = "configuracion"
@@ -41,21 +41,19 @@ class Configuration(db.Model):
 
     @classmethod
     def obtener(cls):
-        """Devuelve la única fila de configuración existente.
+        """Devuelve la única fila de configuración, o ``None`` si falta el seed.
 
-        No crea la fila si todavía no existe: esa responsabilidad es
-        del script de seeding (``seeds.py``), que debe ejecutarse antes
-        de levantar la aplicación. Este método se limita a consultar,
-        sin abrir ni cerrar transacciones.
+        No crea la fila: eso es responsabilidad de ``seeds.py``. Solo
+        consulta, sin abrir ni cerrar transacciones.
 
         Returns:
-            Configuracion | None: la instancia única de configuración
+            Configuration | None: la instancia única de configuración
             del sistema, o ``None`` si el seed todavía no fue ejecutado.
         """
-        return cls.query.first()
+        return db.session.scalar(db.select(cls).order_by(cls.id).limit(1))
 
     def __repr__(self):
         return (
-            f"<Configuracion items_por_pagina={self.items_por_pagina} "
+            f"<Configuration items_por_pagina={self.items_por_pagina} "
             f"sitio_en_mantenimiento={self.sitio_en_mantenimiento}>"
         )
