@@ -156,6 +156,10 @@ class FoodType(db.Model):
             )
         )
 
+    @classmethod
+    def listar(cls):
+        """Todos los registros, ordenados por nombre."""
+        return db.session.scalars(db.select(cls).order_by(cls.nombre)).all()
 
 class RequestState(db.Model):
     """Estado de un pedido: Confirmado, Autorizado o Rechazado."""
