@@ -3,6 +3,7 @@
 {% block title %}{{ "Editar pedido" if pedido else "Cargar pedido" }} | Gestión Hospitalaria{% endblock %}
 
 {% block content %}
+{% set input_cls = "w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm" %}
 <section class="mx-auto max-w-4xl" aria-labelledby="request-form-title">
     <a class="mb-4 inline-flex text-sm font-medium text-blue-700 hover:underline" href="{{ url_for('requests.mostrar', request_id=pedido.id) if pedido else url_for('requests.index') }}">← Volver a pedidos</a>
     <header class="mb-6">
@@ -13,36 +14,39 @@
         </p>
     </header>
 
-    {% if errores %}
-    <div class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
-        <p class="font-semibold">Revisá estos datos:</p>
-        <ul class="mt-2 list-inside list-disc">
-            {% for mensaje in errores.values() %}<li>{{ mensaje }}</li>{% endfor %}
-        </ul>
-    </div>
-    {% endif %}
     {% if not sector_activo %}
     <div class="mb-5 rounded-lg bg-yellow-50 p-4 text-sm text-yellow-900" role="alert">El sector está inactivo. No se pueden cargar ni modificar pedidos.</div>
     {% endif %}
 
     <form method="post" action="{{ url_for('requests.editar', request_id=pedido.id) if pedido else url_for('requests.nuevo') }}" class="space-y-6 rounded-lg border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ form.hidden_tag() }}
+        {% for error in form.csrf_token.errors %}
+        <p class="text-sm text-red-700" role="alert">La sesión del formulario venció. Recargá la página e intentá de nuevo.</p>
+        {% endfor %}
+
         <fieldset {% if not sector_activo %}disabled{% endif %}>
             <legend class="mb-3 text-base font-semibold text-gray-900">Fechas del pedido</legend>
             {% if pedido %}
             <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-700">Fecha: <strong>{{ pedido.fecha.strftime("%d/%m/%Y") }}</strong></p>
             {% else %}
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                    <label class="mb-2 block text-sm font-medium text-gray-900" for="fecha_inicio">Desde</label>
-                    <input class="w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm" id="fecha_inicio" name="fecha_inicio" type="date" required value="{{ fecha_inicio }}">
+                    <label class="mb-2 block text-sm font-medium text-gray-900" for="{{ form.periodicidad.id }}">Periodicidad</label>
+                    {{ form.periodicidad(class_=input_cls) }}
+                    {% for error in form.periodicidad.errors %}<p class="mt-1 text-sm text-red-700" role="alert">{{ error }}</p>{% endfor %}
                 </div>
                 <div>
-                    <label class="mb-2 block text-sm font-medium text-gray-900" for="fecha_fin">Hasta</label>
-                    <input class="w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm" id="fecha_fin" name="fecha_fin" type="date" required value="{{ fecha_fin }}">
+                    <label class="mb-2 block text-sm font-medium text-gray-900" for="{{ form.fecha_inicio.id }}">Desde</label>
+                    {{ form.fecha_inicio(class_=input_cls, required=True) }}
+                    {% for error in form.fecha_inicio.errors %}<p class="mt-1 text-sm text-red-700" role="alert">{{ error }}</p>{% endfor %}
+                </div>
+                <div>
+                    <label class="mb-2 block text-sm font-medium text-gray-900" for="{{ form.fecha_fin.id }}">Hasta</label>
+                    {{ form.fecha_fin(class_=input_cls, required=True) }}
+                    {% for error in form.fecha_fin.errors %}<p class="mt-1 text-sm text-red-700" role="alert">{{ error }}</p>{% endfor %}
                 </div>
             </div>
-            <p class="mt-2 text-xs text-gray-500">El rango puede abarcar hasta 31 días.</p>
+            <p class="mt-2 text-xs text-gray-500">Diaria admite una sola fecha, semanal hasta 7 días y mensual hasta 31 días.</p>
             {% endif %}
         </fieldset>
 
@@ -54,29 +58,34 @@
                 </div>
                 <button id="add-request-item" class="min-h-10 rounded-lg border border-blue-700 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50" type="button">Agregar persona</button>
             </div>
+            {% for error in form.items.errors if error is string %}
+            <p class="mb-2 text-sm text-red-700" role="alert">{{ error }}</p>
+            {% endfor %}
             {% if not personas %}
             <p class="rounded-lg bg-yellow-50 p-3 text-sm text-yellow-900">No hay personal activo disponible para nominar en este sector.</p>
             {% else %}
             <div id="request-items" class="space-y-3">
-                {% for item in items %}
+                {% for item in form.items %}
                 <div class="request-item grid grid-cols-1 items-end gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
                     <div>
-                        <label class="mb-2 block text-sm font-medium text-gray-900" for="persona-{{ loop.index }}">Persona</label>
-                        <select class="w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm" id="persona-{{ loop.index }}" name="persona_id" required>
+                        <label class="mb-2 block text-sm font-medium text-gray-900" for="{{ item.persona_id.id }}">Persona</label>
+                        <select class="{{ input_cls }}" id="{{ item.persona_id.id }}" name="{{ item.persona_id.name }}" data-field="persona_id" required>
                             <option value="">Seleccioná una persona</option>
                             {% for persona in personas %}
-                            <option value="{{ persona.id }}" {% if item.persona_id|string == persona.id|string %}selected{% endif %}>{{ persona.apellido }}, {{ persona.nombre }} — {{ persona.dni }} ({{ persona.tipo_personal.nombre }}; menú {{ persona.tipo_menu.nombre }})</option>
+                            <option value="{{ persona.id }}" {% if item.persona_id.data|string == persona.id|string %}selected{% endif %}>{{ persona.apellido }}, {{ persona.nombre }} — {{ persona.dni }} ({{ persona.tipo_personal.nombre }}; menú {{ persona.tipo_menu.nombre }})</option>
                             {% endfor %}
                         </select>
+                        {% for error in item.persona_id.errors %}<p class="mt-1 text-sm text-red-700" role="alert">{{ error }}</p>{% endfor %}
                     </div>
                     <div>
-                        <label class="mb-2 block text-sm font-medium text-gray-900" for="comida-{{ loop.index }}">Comida</label>
-                        <select class="w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm" id="comida-{{ loop.index }}" name="tipo_comida" required>
+                        <label class="mb-2 block text-sm font-medium text-gray-900" for="{{ item.tipo_comida.id }}">Comida</label>
+                        <select class="{{ input_cls }}" id="{{ item.tipo_comida.id }}" name="{{ item.tipo_comida.name }}" data-field="tipo_comida" required>
                             <option value="">Seleccioná comida</option>
                             {% for comida in comidas %}
-                            <option value="{{ comida }}" {% if item.tipo_comida == comida %}selected{% endif %}>{{ comida }}</option>
+                            <option value="{{ comida }}" {% if item.tipo_comida.data == comida %}selected{% endif %}>{{ comida }}</option>
                             {% endfor %}
                         </select>
+                        {% for error in item.tipo_comida.errors %}<p class="mt-1 text-sm text-red-700" role="alert">{{ error }}</p>{% endfor %}
                     </div>
                     <button class="remove-request-item min-h-10 rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50" type="button" aria-label="Quitar persona">Quitar</button>
                 </div>
@@ -107,7 +116,7 @@
         <div class="request-item grid grid-cols-1 items-end gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
             <div>
                 <label class="mb-2 block text-sm font-medium text-gray-900">Persona</label>
-                <select class="w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm" name="persona_id" required>
+                <select class="{{ input_cls }}" data-field="persona_id" required>
                     <option value="">Seleccioná una persona</option>
                     {% for persona in personas %}
                     <option value="{{ persona.id }}">{{ persona.apellido }}, {{ persona.nombre }} — {{ persona.dni }} ({{ persona.tipo_personal.nombre }}; menú {{ persona.tipo_menu.nombre }})</option>
@@ -116,7 +125,7 @@
             </div>
             <div>
                 <label class="mb-2 block text-sm font-medium text-gray-900">Comida</label>
-                <select class="w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm" name="tipo_comida" required>
+                <select class="{{ input_cls }}" data-field="tipo_comida" required>
                     <option value="">Seleccioná comida</option>
                     {% for comida in comidas %}<option value="{{ comida }}">{{ comida }}</option>{% endfor %}
                 </select>
@@ -127,17 +136,34 @@
     <script>
         const itemList = document.getElementById("request-items");
         const itemTemplate = document.getElementById("request-item-template");
+
+        // Renumera los renglones como items-0-..., items-1-..., sin huecos.
+        function reindexItems() {
+            itemList.querySelectorAll(".request-item").forEach((row, index) => {
+                row.querySelectorAll("select[data-field]").forEach((select) => {
+                    const id = `items-${index}-${select.dataset.field}`;
+                    select.name = id;
+                    select.id = id;
+                    const label = select.closest("div").querySelector("label");
+                    if (label) label.htmlFor = id;
+                });
+            });
+        }
+
         document.getElementById("add-request-item").addEventListener("click", () => {
             itemList.append(itemTemplate.content.cloneNode(true));
+            reindexItems();
         });
         itemList.addEventListener("click", (event) => {
             if (event.target.closest(".remove-request-item")) {
                 const rows = itemList.querySelectorAll(".request-item");
                 if (rows.length > 1) {
                     event.target.closest(".request-item").remove();
+                    reindexItems();
                 }
             }
         });
+        reindexItems();
     </script>
     {% endif %}
 </section>

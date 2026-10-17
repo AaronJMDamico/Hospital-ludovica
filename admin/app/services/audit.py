@@ -1,6 +1,5 @@
 """Servicio de registro de auditoría del sistema."""
 
-from app.extensions import db
 from app.database.models import OperationHistory
 
 
@@ -11,12 +10,10 @@ def registrar_operacion(usuario_id, entidad, entidad_id, accion, detalle=None):
     commit junto con la operación principal, para que ambas queden
     en la misma transacción.
     """
-    registro = OperationHistory(
+    OperationHistory.registrar(
         usuario_id=usuario_id,
         entidad=entidad,
         entidad_id=entidad_id,
         accion=accion,
         detalle=detalle,
     )
-    db.session.add(registro)
-    return registro

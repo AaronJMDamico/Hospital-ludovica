@@ -2,6 +2,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 
 from app.extensions import db
 
@@ -127,3 +128,23 @@ class Quota(db.Model):
                 Request.fecha == date.today(),
             )
         ) or 0)
+
+    @classmethod
+    def find_by_sector(cls, sector_id):
+        """Cupos del sector ordenados por tipo de comida."""
+        return db.session.scalars(
+            db.select(cls)
+            .where(cls.sector_id == sector_id)
+            .options(selectinload(cls.tipo_comida))
+            .order_by(cls.tipo_comida_id)
+        ).all()
+
+    @classmethod
+    def cantidad_bloqueada(cls, sector_id: int, tipo_comida_id: int) -> int:
+        """Cantidad del cupo bloqueando la fila (FOR UPDATE); 0 si no hay cupo."""
+        cupo = db.session.scalar(
+            db.select(cls)
+            .where(cls.sector_id == sector_id, cls.tipo_comida_id == tipo_comida_id)
+            .with_for_update()
+        )
+        return cupo.cantidad if cupo is not None else 0
