@@ -1,135 +1,51 @@
-from datetime import date
-
-from flask import request, g, abort, flash, redirect, url_for, render_template
-from sqlalchemy.orm import selectinload
+"""Controlador para crear pedidos."""
+from flask import flash, g, redirect, render_template, url_for, current_app
 
 from app.controllers.requests import requests_bp
-from app.controllers.requests.index import COMIDAS
-from app.database.models import Quota
-from app.extensions import db
-from app.services.api import requests as servicio
-from app.services.api.requests import ErrorPedido
-from app.utils.api.validators.requests import validar_creacion_pedidos
+from app.forms.requests.choices import contexto_formulario
+from app.forms.requests.create import PedidoForm
+from app.services.api.requests import ErrorPedido, crear_pedidos
+from app.utils.decorators import jefe_permission_required
 
 
 @requests_bp.route("/nuevo", methods=["GET", "POST"])
+@jefe_permission_required("pedido_new")
 def nuevo():
-    """Permite cargar pedidos diarios para una o varias fechas."""
-    sector_id = _sector_jefe()
-    if request.method == "POST":
-        return _crear_pedido_desde_formulario(sector_id)
-    hoy = date.today().isoformat()
-    return _render_formulario(
-        sector_id,
-        fecha_inicio=hoy,
-        fecha_fin=hoy,
-    )
+    """Crea pedidos para el sector del Jefe de Servicio."""
+    form = PedidoForm()
+    sector = g.current_user.sector
 
-
-def _sector_jefe():
-    if g.current_user.rol.nombre != "Jefe de Servicio":
-        abort(403)
-    if g.current_user.sector_id is None:
-        abort(403)
-    return g.current_user.sector_id
-
-
-def _crear_pedido_desde_formulario(sector_id):
-    items, errores_items = _items_formulario(request.form)
-    cuerpo = {
-        "periodicidad": request.form.get("periodicidad", "diaria"),
-        "fecha_inicio": request.form.get("fecha_inicio", ""),
-        "fecha_fin": request.form.get("fecha_fin", ""),
-        "items": items,
-    }
-    datos, errores = validar_creacion_pedidos(cuerpo)
-    errores.update(errores_items)
-    if errores:
-        return _render_formulario(
-            sector_id,
-            fecha_inicio=cuerpo["fecha_inicio"],
-            fecha_fin=cuerpo["fecha_fin"],
-            items=items,
-            errores=errores,
-            status=400,
-        )
-    try:
-        pedidos = servicio.crear_pedidos(
-            g.current_user,
-            sector_id,
-            datos["fecha_inicio"],
-            datos["fecha_fin"],
-            datos["items"],
-        )
-    except ErrorPedido as error:
-        flash(error.mensaje, "error")
-        if error.detalles:
-            flash(
-                " ".join(
-                    str(mensaje) for mensaje in error.detalles.values()
-                ),
-                "error",
+    if form.validate_on_submit():
+        try:
+            pedidos = crear_pedidos(
+                g.current_user,
+                sector.id,
+                form.fecha_inicio.data,
+                form.fecha_fin.data,
+                form.items_data(),
+                form.periodicidad.data,
             )
-        return _render_formulario(
-            sector_id,
-            fecha_inicio=cuerpo["fecha_inicio"],
-            fecha_fin=cuerpo["fecha_fin"],
-            items=items,
-            status=error.codigo,
-        )
+        except ErrorPedido as e:
+            flash(e.mensaje, "error")
+            for detalle in (e.detalles or {}).values():
+                flash(
+                    detalle if isinstance(detalle, str) else ", ".join(map(str, detalle)),
+                    "error",
+                )
+        except Exception:
+            current_app.logger.exception("Error al crear pedidos")
+            flash("No fue posible crear los pedidos. Error interno.", "error")
+        else:
+            flash(f"Se crearon {len(pedidos)} pedido(s) correctamente.", "success")
+            return redirect(url_for("requests.mostrar", request_id=pedidos[0].id))
 
-    flash(
-        f"Se crearon {len(pedidos)} pedido(s) correctamente.",
-        "success",
-    )
-    return redirect(url_for("requests.mostrar", request_id=pedidos[0].id))
-
-
-def _render_formulario(
-    sector_id,
-    *,
-    pedido=None,
-    fecha_inicio="",
-    fecha_fin="",
-    items=None,
-    errores=None,
-    status=200,
-):
-    personas = servicio.personal_disponible(sector_id)
-    cupos = db.session.scalars(
-        db.select(Quota)
-        .where(Quota.sector_id == sector_id)
-        .options(selectinload(Quota.tipo_comida))
-        .order_by(Quota.tipo_comida_id)
-    ).all()
+    status = 400 if form.is_submitted() else 200
     return (
         render_template(
             "requests/form.html",
-            pedido=pedido,
-            fecha_inicio=fecha_inicio,
-            fecha_fin=fecha_fin,
-            items=items or [{"persona_id": "", "tipo_comida": ""}],
-            personas=personas,
-            comidas=COMIDAS,
-            cupos=cupos,
-            errores=errores or {},
-            sector_activo=bool(g.current_user.sector.activo),
+            form=form,
+            pedido=None,
+            **contexto_formulario(sector),
         ),
         status,
     )
-
-
-def _items_formulario(formulario):
-    personas = formulario.getlist("persona_id")
-    comidas = formulario.getlist("tipo_comida")
-    if len(personas) != len(comidas):
-        return [], {"items": "Completa persona y comida en cada renglón."}
-
-    items = []
-    for persona_id, tipo_comida in zip(personas, comidas):
-        if persona_id.isdecimal():
-            persona_id = int(persona_id)
-        items.append(
-            {"persona_id": persona_id, "tipo_comida": tipo_comida}
-        )
-    return items, {}

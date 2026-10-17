@@ -7,6 +7,7 @@ ESTADOS = ("Confirmado", "Autorizado", "Rechazado")
 PERIODICIDADES = ("diaria", "semanal", "mensual")
 MAX_DIAS_RANGO = 31
 MAX_ITEMS = 2000
+MAX_DIAS_POR_PERIODICIDAD = {"diaria": 1, "semanal": 7, "mensual": MAX_DIAS_RANGO}
 
 
 def _fecha_iso(valor):
@@ -140,8 +141,7 @@ def validar_creacion_pedidos(cuerpo):
         if fin < inicio:
             errores["fecha_fin"] = "No puede ser anterior a fecha_inicio."
         else:
-            maximos = {"diaria": 1, "semanal": 7, "mensual": MAX_DIAS_RANGO}
-            maximo = maximos.get(periodicidad, MAX_DIAS_RANGO)
+            maximo = MAX_DIAS_POR_PERIODICIDAD.get(periodicidad, MAX_DIAS_RANGO)
             if (fin - inicio).days + 1 > maximo:
                 if maximo == 1:
                     errores["fecha_fin"] = (

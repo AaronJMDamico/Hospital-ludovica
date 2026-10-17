@@ -156,6 +156,13 @@ class FoodType(db.Model):
             )
         )
 
+    @classmethod
+    def find_by_names(cls, nombres) -> list["FoodType"]:
+        """Tipos de comida cuyos nombres están en ``nombres``."""
+        if not nombres:
+            return []
+        return db.session.scalars(db.select(cls).where(cls.nombre.in_(nombres))).all()
+
 
 class RequestState(db.Model):
     """Estado de un pedido: Confirmado, Autorizado o Rechazado."""
@@ -166,6 +173,11 @@ class RequestState(db.Model):
     nombre = db.Column(db.String(50), unique=True, nullable=False)
 
     pedidos = db.relationship("Request", back_populates="estado_pedido")
+
+    @classmethod
+    def find_by_name(cls, nombre: str):
+        """Devuelve el registro con ese nombre exacto o None."""
+        return db.session.scalar(db.select(cls).where(cls.nombre == nombre))
 
     def __repr__(self):
         return f"<EstadoPedido {self.nombre}>"
@@ -180,6 +192,11 @@ class RequestCondition(db.Model):
     nombre = db.Column(db.String(50), unique=True, nullable=False)
 
     pedido_detalles = db.relationship("RequestDetail", back_populates="condicion")
+
+    @classmethod
+    def find_by_name(cls, nombre: str):
+        """Devuelve el registro con ese nombre exacto o None."""
+        return db.session.scalar(db.select(cls).where(cls.nombre == nombre))
 
     def __repr__(self):
         return f"<CondicionSolicitud {self.nombre}>"

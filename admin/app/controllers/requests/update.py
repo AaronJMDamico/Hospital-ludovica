@@ -1,59 +1,60 @@
-from flask import abort, flash, redirect, url_for, request, g
+"""Controlador para editar pedidos."""
+from flask import abort, flash, g, redirect, render_template, request, url_for, current_app
 
 from app.controllers.requests import requests_bp
-from app.controllers.requests.create import _sector_jefe, _render_formulario, _items_formulario
-from app.services.api import requests as servicio
-from app.services.api.requests import ErrorPedido
-from app.utils.api.validators.requests import validar_actualizacion_pedido
+from app.forms.requests.choices import contexto_formulario
+from app.forms.requests.update import PedidoUpdateForm
+from app.services.api.requests import (
+    ESTADO_CONFIRMADO,
+    ErrorPedido,
+    actualizar_pedido,
+    obtener_pedido,
+)
+from app.utils.decorators import jefe_permission_required
 
 
 @requests_bp.route("/<int:request_id>/editar", methods=["GET", "POST"])
+@jefe_permission_required("pedido_update")
 def editar(request_id):
     """Permite cambiar nominaciones mientras el pedido siga Confirmado."""
-    sector_id = _sector_jefe()
+    sector = g.current_user.sector
     try:
-        pedido = servicio.obtener_pedido(sector_id, request_id)
+        pedido = obtener_pedido(sector.id, request_id)
     except ErrorPedido:
         abort(404)
-    if pedido.estado_pedido.nombre != servicio.ESTADO_CONFIRMADO:
+    if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
         flash("Solo se pueden modificar pedidos en estado Confirmado.", "error")
         return redirect(url_for("requests.mostrar", request_id=request_id))
 
-    if request.method == "POST":
-        items, errores_items = _items_formulario(request.form)
-        datos, errores = validar_actualizacion_pedido({"items": items})
-        errores.update(errores_items)
-        if errores:
-            return _render_formulario(
-                sector_id,
-                pedido=pedido,
-                fecha_inicio=pedido.fecha.isoformat(),
-                fecha_fin=pedido.fecha.isoformat(),
-                items=items,
-                errores=errores,
-                status=400,
-            )
-        try:
-            pedido = servicio.actualizar_pedido(
-                g.current_user, sector_id, request_id, datos["items"]
-            )
-        except ErrorPedido as error:
-            flash(error.mensaje, "error")
-            return redirect(url_for("requests.mostrar", request_id=request_id))
-        flash("El pedido se actualizó correctamente.", "success")
-        return redirect(url_for("requests.mostrar", request_id=pedido.id))
+    # Pre-rellenar los renglones con las nominaciones actuales
+    if request.method == "GET":
+        form = PedidoUpdateForm(data={"items": [
+            {"persona_id": d.persona_id, "tipo_comida": d.tipo_comida.nombre}
+            for d in pedido.detalles
+        ]})
+    else:
+        form = PedidoUpdateForm()
 
-    items = [
-        {
-            "persona_id": str(detalle.persona_id),
-            "tipo_comida": detalle.tipo_comida.nombre,
-        }
-        for detalle in pedido.detalles
-    ]
-    return _render_formulario(
-        sector_id,
-        pedido=pedido,
-        fecha_inicio=pedido.fecha.isoformat(),
-        fecha_fin=pedido.fecha.isoformat(),
-        items=items,
-    )
+    if form.validate_on_submit():
+        try:
+            pedido = actualizar_pedido(
+                g.current_user, sector.id, request_id, form.items_data()
+            )
+        except ErrorPedido as e:
+            if e.codigo == 404:
+                abort(404)
+            flash(e.mensaje, "error")
+            for detalle in (e.detalles or {}).values():
+                flash(
+                    detalle if isinstance(detalle, str) else ", ".join(map(str, detalle)),
+                    "error",
+                )
+        except Exception:
+            current_app.logger.exception("Error al actualizar pedidos")
+            flash("No fue posible actualizar el pedido. Error interno.", "error")
+        else:
+            flash("El pedido se actualizó correctamente.", "success")
+            return redirect(url_for("requests.mostrar", request_id=pedido.id))
+
+    status = 400 if form.is_submitted() else 200
+    return render_template("requests/form.html", form=form, pedido=pedido, **contexto_formulario(sector)), status
