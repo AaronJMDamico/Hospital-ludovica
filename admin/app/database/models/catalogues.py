@@ -56,6 +56,7 @@ class StaffType(db.Model):
         """Todos los registros, ordenados por nombre."""
         return db.session.scalars(cls.listado_ordenado()).all()
 
+
 class MenuType(db.Model):
     """Tipo de menú: General, Vegetariano o Celíaco."""
 
@@ -65,8 +66,10 @@ class MenuType(db.Model):
     nombre = db.Column(db.String(50), unique=True, nullable=False)
 
     personal = db.relationship("Staff", back_populates="tipo_menu")
-    pedido_detalles = db.relationship("RequestDetail", back_populates="tipo_menu")
-    entrega_detalles = db.relationship("DeliveryDetail", back_populates="tipo_menu")
+    pedido_detalles = db.relationship(
+        "RequestDetail", back_populates="tipo_menu")
+    entrega_detalles = db.relationship(
+        "DeliveryDetail", back_populates="tipo_menu")
 
     def __repr__(self):
         return f"<TipoMenu {self.nombre}>"
@@ -130,6 +133,7 @@ class MenuType(db.Model):
         """Todos los registros, ordenados por nombre."""
         return db.session.scalars(cls.listado_ordenado()).all()
 
+
 class FoodType(db.Model):
     """Tipo de comida: Desayuno, Almuerzo, Merienda o Cena."""
 
@@ -139,7 +143,8 @@ class FoodType(db.Model):
     nombre = db.Column(db.String(50), unique=True, nullable=False)
 
     cupos = db.relationship("Quota", back_populates="tipo_comida")
-    pedido_detalles = db.relationship("RequestDetail", back_populates="tipo_comida")
+    pedido_detalles = db.relationship(
+        "RequestDetail", back_populates="tipo_comida")
 
     def __repr__(self):
         return f"<TipoComida {self.nombre}>"
@@ -161,6 +166,14 @@ class FoodType(db.Model):
         """Todos los registros, ordenados por nombre."""
         return db.session.scalars(db.select(cls).order_by(cls.nombre)).all()
 
+    @classmethod
+    def find_by_names(cls, nombres) -> list["FoodType"]:
+        """Tipos de comida cuyos nombres están en ``nombres``."""
+        if not nombres:
+            return []
+        return db.session.scalars(db.select(cls).where(cls.nombre.in_(nombres))).all()
+
+
 class RequestState(db.Model):
     """Estado de un pedido: Confirmado, Autorizado o Rechazado."""
 
@@ -170,6 +183,10 @@ class RequestState(db.Model):
     nombre = db.Column(db.String(50), unique=True, nullable=False)
 
     pedidos = db.relationship("Request", back_populates="estado_pedido")
+
+    def find_by_name(cls, nombre: str):
+        """Devuelve el registro con ese nombre exacto o None."""
+        return db.session.scalar(db.select(cls).where(cls.nombre == nombre))
 
     def __repr__(self):
         return f"<EstadoPedido {self.nombre}>"
@@ -183,8 +200,13 @@ class RequestCondition(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(50), unique=True, nullable=False)
 
-    pedido_detalles = db.relationship("RequestDetail", back_populates="condicion")
+    pedido_detalles = db.relationship(
+        "RequestDetail", back_populates="condicion")
+
+    @classmethod
+    def find_by_name(cls, nombre: str):
+        """Devuelve el registro con ese nombre exacto o None."""
+        return db.session.scalar(db.select(cls).where(cls.nombre == nombre))
 
     def __repr__(self):
         return f"<CondicionSolicitud {self.nombre}>"
-

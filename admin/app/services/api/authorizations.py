@@ -4,17 +4,10 @@ Un pedido en estado Confirmado está pendiente. Resolverlo agrega filas
 (``Authorization`` y ``AuthorizationDetail``) y cambia solo su estado:
 las solicitudes originales (``RequestDetail``) nunca se modifican.
 """
-from sqlalchemy import and_, func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
 
-from app.database.models import (
-    Authorization,
-    AuthorizationDetail,
-    Request,
-    RequestDetail,
-    RequestState,
-)
+from app.database.models import Authorization, AuthorizationDetail, Request
+from app.database.models.catalogues import RequestState
 from app.extensions import db
 from app.services.audit import registrar_operacion
 from app.services.users.management import ReglaError
@@ -66,42 +59,12 @@ class AutorizacionDatosError(AutorizacionError):
     codigo_http = 400
 
 
-# --- Consultas -------------------------------------------------------------
-
 def _estado(nombre):
     """Devuelve el estado de pedido con ese nombre (debe estar seedado)."""
-    estado = db.session.scalar(
-        db.select(RequestState).where(RequestState.nombre == nombre)
-    )
+    estado = RequestState.por_nombre(nombre)
     if estado is None:
         raise RuntimeError(f"Falta el estado de pedido '{nombre}' en el seed.")
     return estado
-
-
-def _condiciones(filtros):
-    """Arma la lista de condiciones SQL a partir de los filtros validados."""
-    condiciones = []
-    if filtros.get("fecha_desde"):
-        condiciones.append(Request.fecha >= filtros["fecha_desde"])
-    if filtros.get("fecha_hasta"):
-        condiciones.append(Request.fecha <= filtros["fecha_hasta"])
-    if filtros.get("sector_id"):
-        condiciones.append(Request.sector_id == filtros["sector_id"])
-    if filtros.get("estado"):
-        nombre = filtros["estado"].capitalize()
-        condiciones.append(
-            Request.estado_pedido.has(RequestState.nombre == nombre)
-        )
-    del_detalle = []
-    if filtros.get("tipo_comida_id"):
-        del_detalle.append(RequestDetail.tipo_comida_id ==
-                           filtros["tipo_comida_id"])
-    if filtros.get("tipo_menu_id"):
-        del_detalle.append(RequestDetail.tipo_menu_id ==
-                           filtros["tipo_menu_id"])
-    if del_detalle:
-        condiciones.append(Request.detalles.any(and_(*del_detalle)))
-    return condiciones
 
 
 def listar_pedidos(filtros, pagina, por_pagina):
@@ -109,20 +72,7 @@ def listar_pedidos(filtros, pagina, por_pagina):
 
     Devuelve el objeto de paginación de Flask-SQLAlchemy.
     """
-    consulta = db.select(Request).options(
-        selectinload(Request.detalles).options(
-            selectinload(RequestDetail.autorizacion_detalle),
-            selectinload(RequestDetail.tipo_comida),
-            selectinload(RequestDetail.tipo_menu),
-        ),
-        selectinload(Request.sector),
-        selectinload(Request.estado_pedido),
-    )
-    for condicion in _condiciones(filtros):
-        consulta = consulta.where(condicion)
-    consulta = consulta.order_by(
-        Request.fecha.desc(), Request.sector_id, Request.id)
-    return db.paginate(consulta, page=pagina, per_page=por_pagina, error_out=False)
+    return Request.listar_para_autorizacion(filtros, pagina, por_pagina)
 
 
 def fechas_con_pedidos(filtros, pagina, por_pagina):
@@ -130,68 +80,22 @@ def fechas_con_pedidos(filtros, pagina, por_pagina):
 
     Devuelve ``(items, total)`` ya recortado a la página pedida.
     """
-    consulta = db.select(
-        Request.fecha, RequestState.nombre, func.count(Request.id)
-    ).join(RequestState, Request.estado_pedido_id == RequestState.id)
-    for condicion in _condiciones(filtros):
-        consulta = consulta.where(condicion)
-    consulta = consulta.group_by(Request.fecha, RequestState.nombre).order_by(
-        Request.fecha.desc()
+    return Request.fechas_con_pedidos_para_autorizacion(
+        filtros, pagina, por_pagina
     )
-    por_fecha = {}
-    for fecha, estado, cantidad in db.session.execute(consulta).all():
-        fila = por_fecha.setdefault(
-            fecha,
-            {"fecha": fecha, "pedidos": 0, "confirmado": 0,
-             "autorizado": 0, "rechazado": 0},
-        )
-        fila["pedidos"] += cantidad
-        fila[estado.lower()] = cantidad
-    filas = list(por_fecha.values())
-    inicio = (pagina - 1) * por_pagina
-    return filas[inicio:inicio + por_pagina], len(filas)
 
 
 def obtener_pedido(pedido_id):
     """Devuelve un pedido por id o lanza ``PedidoNoEncontradoError``."""
-    pedido = db.session.get(Request, pedido_id)
+    pedido = Request.por_id(pedido_id)
     if pedido is None:
         raise PedidoNoEncontradoError()
     return pedido
 
 
 def calcular_totales(pedido):
-    """Calcula los totales pedidos y autorizados a partir de las solicitudes.
-
-    Las autorizadas son ``None`` mientras el pedido está pendiente, y se
-    cuentan solo las solicitudes marcadas como autorizadas una vez
-    resuelto (un pedido rechazado tiene 0).
-    """
-    pendiente = pedido.estado_pedido.nombre == ESTADO_CONFIRMADO
-    grupos = {}
-    for detalle in pedido.detalles:
-        clave = (detalle.tipo_comida.nombre, detalle.tipo_menu.nombre)
-        grupo = grupos.setdefault(clave, {"pedidas": 0, "autorizadas": 0})
-        grupo["pedidas"] += 1
-        aut = detalle.autorizacion_detalle
-        if aut is not None and aut.autorizada:
-            grupo["autorizadas"] += 1
-    por_comida_menu = [
-        {
-            "tipo_comida": comida,
-            "tipo_menu": menu,
-            "pedidas": datos["pedidas"],
-            "autorizadas": None if pendiente else datos["autorizadas"],
-        }
-        for (comida, menu), datos in sorted(grupos.items())
-    ]
-    return {
-        "pedidas": sum(g["pedidas"] for g in grupos.values()),
-        "autorizadas": None if pendiente else sum(
-            g["autorizadas"] for g in grupos.values()
-        ),
-        "por_comida_menu": por_comida_menu,
-    }
+    """Delega en el modelo el cálculo de cantidades del pedido."""
+    return AuthorizationDetail.calcular_totales(pedido)
 
 
 # --- Operaciones -----------------------------------------------------------
@@ -205,9 +109,7 @@ def _exigir_permiso(actor, permiso):
 
 def _pedido_pendiente(pedido_id):
     """Bloquea y devuelve el pedido si existe y sigue Confirmado (404 / 409)."""
-    pedido = db.session.execute(
-        db.select(Request).where(Request.id == pedido_id).with_for_update()
-    ).scalar_one_or_none()
+    pedido = Request.por_id_bloqueado(pedido_id)
     if pedido is None:
         raise PedidoNoEncontradoError()
     if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
@@ -266,7 +168,7 @@ def resolver_pedido(actor, pedido_id, solicitudes):
     except Exception:
         db.session.rollback()
         raise
-    return db.session.get(Request, pedido_id)
+    return Request.por_id(pedido_id)
 
 
 def rechazar_pedido(actor, pedido_id, motivo=None):
@@ -291,4 +193,4 @@ def rechazar_pedido(actor, pedido_id, motivo=None):
     except Exception:
         db.session.rollback()
         raise
-    return db.session.get(Request, pedido_id)
+    return Request.por_id(pedido_id)

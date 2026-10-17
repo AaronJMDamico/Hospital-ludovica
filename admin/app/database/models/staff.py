@@ -4,7 +4,7 @@ from datetime import datetime
 
 from app.extensions import db
 from sqlalchemy import or_
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.database.models.history import OperationHistory
 
@@ -179,3 +179,36 @@ class Staff(db.Model):
         except Exception:
             db.session.rollback()
             raise
+
+    @classmethod
+    def find_available_by_sector(cls, sector_id):
+        """Personal activo fijo del sector más residentes activos."""
+        return db.session.scalars(
+            db.select(cls)
+            .where(
+                cls.activo.is_(True),
+                db.or_(
+                    db.and_(
+                        cls.tipo_personal.has(requiere_sector=True),
+                        cls.sector_id == sector_id,
+                    ),
+                    db.and_(
+                        cls.tipo_personal.has(nombre="Residente"),
+                        cls.sector_id.is_(None),
+                    ),
+                ),
+            )
+            .options(selectinload(cls.tipo_personal), selectinload(cls.tipo_menu))
+            .order_by(cls.apellido, cls.nombre, cls.id)
+        ).all()
+
+    @classmethod
+    def find_by_ids(cls, ids) -> list["Staff"]:
+        """Personal cuyos IDs están en ``ids``, con su tipo cargado."""
+        if not ids:
+            return []
+        return db.session.scalars(
+            db.select(cls)
+            .where(cls.id.in_(ids))
+            .options(selectinload(cls.tipo_personal))
+        ).all()

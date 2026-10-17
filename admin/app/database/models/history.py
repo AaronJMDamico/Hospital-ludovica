@@ -31,7 +31,9 @@ class OperationHistory(db.Model):
     @classmethod
     def registrar(cls, *, usuario_id, entidad, entidad_id, accion, detalle=None):
         """Agrega un registro de historial a la sesión (no confirma)."""
-        db.session.add(cls(
+        registro = cls(
             usuario_id=usuario_id, entidad=entidad,
             entidad_id=entidad_id, accion=accion, detalle=detalle,
-        ))
+        )
+        db.session.add(registro)
+        return registro
