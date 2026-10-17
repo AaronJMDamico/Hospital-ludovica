@@ -1,15 +1,5 @@
-"""Reglas de negocio para asignar roles y bloquear usuarios."""
-from app.database.models import (
-    Authorization,
-    Delivery,
-    OperationHistory,
-    Request,
-    Role,
-    Sector,
-    Staff,
-    User,
-)
-from app.extensions import db
+"""Reglas de negocio para crear, asignar roles y bloquear usuarios."""
+from app.database.models import Role, Sector, User
 
 ROL_ADMIN = "Administrador"
 ROL_JEFE = "Jefe de Servicio"
@@ -18,33 +8,38 @@ ROL_JEFE = "Jefe de Servicio"
 class ReglaError(Exception):
     """Se intentó una operación que viola una regla de negocio."""
 
+    def __init__(self, mensaje: str, campo: str | None = None):
+        super().__init__(mensaje)
+        self.campo = campo
+
+
+def _sector_para_rol(rol, sector_id):
+    """Devuelve el sector_id que corresponde al rol, validando las reglas.
+
+    Solo el Jefe de Servicio tiene sector; para el resto devuelve ``None``.
+    """
+    if rol.nombre != ROL_JEFE:
+        return None
+    sector = Sector.find_by_id(sector_id) if sector_id else None
+    if sector is None:
+        raise ReglaError("Un Jefe de Servicio debe tener un sector.")
+    if not sector.activo:
+        raise ReglaError("No se puede asociar un usuario a un sector inactivo.")
+    return sector.id
+
 
 def aplicar_rol(usuario, rol_id, sector_id=None):
     """Aplica un rol y sus reglas al usuario sin confirmar la transacción."""
-    rol = db.session.get(Role, rol_id)
+    rol = Role.find_by_id(rol_id)
     if rol is None:
         raise ReglaError("El rol indicado no existe.")
 
     # No dejar el sistema sin Administradores activos
     if usuario.rol.nombre == ROL_ADMIN and rol.nombre != ROL_ADMIN:
-        activos = db.session.scalar(
-            db.select(db.func.count(User.id))
-            .join(Role, User.rol_id == Role.id)
-            .where(Role.nombre == ROL_ADMIN, User.activo.is_(True))
-        )
-        if activos <= 1:
+        if User.count_active_by_role(ROL_ADMIN) <= 1:
             raise ReglaError("No se puede quitar el rol al último Administrador.")
 
-    if rol.nombre == ROL_JEFE:
-        sector = db.session.get(Sector, sector_id) if sector_id else None
-        if sector is None:
-            raise ReglaError("Un Jefe de Servicio debe tener un sector.")
-        if not sector.activo:
-            raise ReglaError("No se puede asociar un usuario a un sector inactivo.")
-        usuario.sector_id = sector.id
-    else:
-        usuario.sector_id = None   # solo el Jefe de Servicio tiene sector
-
+    usuario.sector_id = _sector_para_rol(rol, sector_id)
     usuario.rol_id = rol.id
     return rol
 
@@ -52,7 +47,7 @@ def aplicar_rol(usuario, rol_id, sector_id=None):
 def asignar_rol(usuario, rol_id, sector_id=None):
     """Asigna un rol y confirma los cambios."""
     aplicar_rol(usuario, rol_id, sector_id)
-    db.session.commit()
+    usuario.save()
 
 
 def validar_estado(rol, activo):
@@ -61,73 +56,96 @@ def validar_estado(rol, activo):
         raise ReglaError("Los usuarios Administrador no pueden ser desactivados.")
 
 
+def crear_usuario(*, email, nombre, apellido, dni, password,
+                  rol_id, sector_id, activo):
+    """Crea un usuario aplicando las reglas de negocio.
+
+    Lanza ``ReglaError`` si alguna regla no se cumple.
+    """
+    email = (email or "").strip().lower()
+    nombre = (nombre or "").strip()
+    apellido = (apellido or "").strip()
+    dni = (dni or "").strip()
+
+    if User.find_by_email(email):
+        raise ReglaError("El email ya está registrado.", campo="email")
+    if User.find_by_dni(dni):
+        raise ReglaError("El DNI ya está registrado.", campo="dni")
+
+    rol = Role.find_by_id(rol_id)
+    if rol is None:
+        raise ReglaError("El rol seleccionado no existe.", campo="rol_id")
+
+    sector_id = _sector_para_rol(rol, sector_id)
+    validar_estado(rol, activo)
+
+    return User.create(
+        email=email,
+        nombre=nombre,
+        apellido=apellido,
+        dni=dni,
+        password=password,
+        rol_id=rol.id,
+        sector_id=sector_id,
+        activo=activo,
+    )
+
+def actualizar_usuario(usuario, *, email, nombre, apellido, dni, password,
+                       rol_id, sector_id, activo):
+    """Actualiza los datos de un usuario aplicando las reglas de negocio.
+
+    Lanza ``ReglaError`` si alguna regla no se cumple. No modifica al
+    usuario hasta que todas las validaciones pasaron.
+    """
+    email = (email or "").strip().lower()
+    nombre = (nombre or "").strip()
+    apellido = (apellido or "").strip()
+    dni = (dni or "").strip()
+
+    duenio_email = User.find_by_email(email)
+    if duenio_email and duenio_email.id != usuario.id:
+        raise ReglaError("El email ya está registrado por otro usuario.", campo="email")
+    duenio_dni = User.find_by_dni(dni)
+    if duenio_dni and duenio_dni.id != usuario.id:
+        raise ReglaError("El DNI ya está registrado por otro usuario.", campo="dni")
+
+    rol = Role.find_by_id(rol_id)
+    if rol is None:
+        raise ReglaError("El rol seleccionado no existe.", campo="rol_id")
+    validar_estado(rol, activo)
+
+    aplicar_rol(usuario, rol_id, sector_id)
+
+    usuario.email = email
+    usuario.nombre = nombre
+    usuario.apellido = apellido
+    usuario.dni = dni
+    usuario.activo = activo
+    if password and password.strip():
+        usuario.set_password(password)
+
+    usuario.save()
+
 def bloquear(usuario):
     """Bloquea (desactiva) a un usuario. El Administrador no es bloqueable."""
     validar_estado(usuario.rol, False)
     usuario.activo = False
-    db.session.commit()
+    usuario.save()
 
 
 def desbloquear(usuario):
     """Reactiva a un usuario bloqueado."""
     usuario.activo = True
-    db.session.commit()
+    usuario.save()
 
 
 def eliminar_usuario(usuario):
     """Elimina usuarios sin operaciones asociadas y conserva el último admin."""
     if usuario.rol.nombre == ROL_ADMIN and usuario.activo:
-        admins_activos = db.session.scalar(
-            db.select(db.func.count(User.id))
-            .join(Role, User.rol_id == Role.id)
-            .where(Role.nombre == ROL_ADMIN, User.activo.is_(True))
-        )
-        if admins_activos <= 1:
+        if User.count_active_by_role(ROL_ADMIN) <= 1:
             raise ReglaError("No se puede eliminar al último Administrador activo.")
 
-    asociaciones = (
-        (
-            "pedidos creados",
-            db.select(db.func.count(Request.id)).where(
-                Request.creado_por_id == usuario.id
-            ),
-        ),
-        (
-            "pedidos modificados",
-            db.select(db.func.count(Request.id)).where(
-                Request.modificado_por_id == usuario.id
-            ),
-        ),
-        (
-            "autorizaciones",
-            db.select(db.func.count(Authorization.id)).where(
-                Authorization.usuario_id == usuario.id
-            ),
-        ),
-        (
-            "entregas",
-            db.select(db.func.count(Delivery.id)).where(
-                Delivery.usuario_id == usuario.id
-            ),
-        ),
-        (
-            "operaciones de auditoría",
-            db.select(db.func.count(OperationHistory.id)).where(
-                OperationHistory.usuario_id == usuario.id
-            ),
-        ),
-        (
-            "un registro de personal vinculado",
-            db.select(db.func.count(Staff.id)).where(
-                Staff.usuario_id == usuario.id
-            ),
-        ),
-    )
-    encontradas = [
-        nombre
-        for nombre, query in asociaciones
-        if db.session.scalar(query)
-    ]
+    encontradas = usuario.associations()
     if encontradas:
         detalle = ", ".join(encontradas)
         raise ReglaError(
@@ -135,5 +153,4 @@ def eliminar_usuario(usuario):
             "Debe desactivarlo mediante la opción de bloqueo."
         )
 
-    db.session.delete(usuario)
-    db.session.commit()
+    usuario.delete()

@@ -17,6 +17,11 @@ class Role(db.Model):
     )
 
     @classmethod
+    def find_by_id(cls, rol_id: int) -> "Role | None":
+        """Busca un rol por ID."""
+        return db.session.get(cls, rol_id)
+
+    @classmethod
     def all(cls):
         return db.session.scalars(db.select(cls).order_by(cls.nombre)).all()
 

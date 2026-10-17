@@ -1,7 +1,6 @@
 from flask import render_template, flash, redirect, url_for, request
 
 from app.controllers.user import user_bp
-from app.extensions import db
 from app.database.models.user import User
 from app.forms.user.update import UserUpdateForm
 from app.forms.user.choices import load_choices
@@ -17,7 +16,7 @@ def update_user(user_id):
     user = User.find_by_id(user_id)
 
     if not user:
-        flash("Usuario no encontrado.", "danger")
+        flash("Usuario no encontrado.", "error")
         return redirect(url_for("users.index"))
 
     form = UserUpdateForm()
@@ -33,61 +32,28 @@ def update_user(user_id):
         form.sector_id.data = user.sector_id
         form.activo.data = int(user.activo)
 
-    # Validar todos los campos y las restricciones de unicidad en el mismo envío.
-    form_valid = form.validate_on_submit()
-    email_duplicado = False
-    dni_duplicado = False
-    if form.is_submitted():
-        email_data = (form.email.data or "").strip().lower()
-        dni_data = (form.dni.data or "").strip()
-        email_owner = User.find_by_email(email_data) if email_data else None
-        dni_owner = User.find_by_dni(dni_data) if dni_data else None
-        email_duplicado = bool(email_owner and email_owner.id != user.id)
-        dni_duplicado = bool(dni_owner and dni_owner.id != user.id)
-
-        if email_duplicado:
-            form.email.errors.append("El email ya está registrado por otro usuario.")
-        if dni_duplicado:
-            form.dni.errors.append("El DNI ya está registrado por otro usuario.")
-
-        if not form_valid or email_duplicado or dni_duplicado:
-            return render_template("users/update.html", form=form, user=user)
-
-    if form_valid:
-        email = form.email.data.strip().lower()
-        nombre = form.nombre.data.strip()
-        apellido = form.apellido.data.strip()
-        dni = form.dni.data
-        password = form.password.data
-        rol_id = form.rol_id.data
-        sector_id = form.sector_id.data
-        activo = bool(form.activo.data)
-
+    if form.validate_on_submit():
         try:
-            rol = management.aplicar_rol(user, rol_id, sector_id)
-            management.validar_estado(rol, activo)
-
-            user.email = email
-            user.nombre = nombre
-            user.apellido = apellido
-            user.dni = dni
-            user.activo = activo
-
-            if password and password.strip():
-                user.set_password(password)
-
-            db.session.commit()
-
+            management.actualizar_usuario(
+                user,
+                email=form.email.data,
+                nombre=form.nombre.data,
+                apellido=form.apellido.data,
+                dni=form.dni.data,
+                password=form.password.data,
+                rol_id=form.rol_id.data,
+                sector_id=form.sector_id.data,
+                activo=bool(form.activo.data),
+            )
         except ReglaError as e:
-            db.session.rollback()
-            flash(str(e), "error")
-            return render_template("users/update.html", form=form, user=user)
-        except Exception as e:
-            db.session.rollback()
-            flash("No fue posible actualizar el usuario. Error interno.", "danger")
-            return render_template("users/update.html", form=form, user=user)
-
-        flash("Usuario actualizado correctamente.", "success")
-        return redirect(url_for("users.index"))
+            if e.campo:
+                getattr(form, e.campo).errors.append(str(e))
+            else:
+                flash(str(e), "error")
+        except Exception:
+            flash("No fue posible actualizar el usuario. Error interno.", "error")
+        else:
+            flash("Usuario actualizado correctamente.", "success")
+            return redirect(url_for("users.index"))
 
     return render_template("users/update.html", form=form, user=user)

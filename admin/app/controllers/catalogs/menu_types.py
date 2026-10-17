@@ -5,8 +5,7 @@ en uso en personal, pedidos o entregas.
 """
 from flask import Blueprint, abort, flash, g, redirect, render_template, url_for
 
-from app.database.models import DeliveryDetail, MenuType, RequestDetail, Staff
-from app.extensions import db
+from app.database.models import MenuType
 from app.forms.catalogs.menu_types import MenuTypeForm
 from app.services.catalogs.management import (
     CatalogosPermisoError,
@@ -22,23 +21,15 @@ from app.utils.paginations import paginate
 menu_types_bp = Blueprint("menu_types", __name__, url_prefix="/tipos-menu")
 
 
-def _en_uso():
-    """IDs de tipos de menú referenciados en personal, pedidos o entregas."""
-    ids = set(db.session.scalars(db.select(Staff.tipo_menu_id).distinct()))
-    ids |= set(db.session.scalars(db.select(RequestDetail.tipo_menu_id).distinct()))
-    ids |= set(db.session.scalars(db.select(DeliveryDetail.tipo_menu_id).distinct()))
-    return ids
-
-
 @menu_types_bp.get("/")
 @permission_required("tipo_menu_index")
 def index():
-    pagina = paginate(db.select(MenuType).order_by(MenuType.nombre))
+    pagina = paginate(MenuType.listado_ordenado())
     return render_template(
         "menu_types/index.html",
         tipos_menu=pagina.items,
         pagina=pagina,
-        no_eliminables=_en_uso(),
+        no_eliminables=MenuType.ids_en_uso(),
     )
 
 
@@ -60,7 +51,9 @@ def nuevo():
 @menu_types_bp.route("/<int:tipo_id>/editar", methods=["GET", "POST"])
 @admin_permission_required("tipo_menu_update")
 def editar(tipo_id):
-    tipo = db.get_or_404(MenuType, tipo_id)
+    tipo = MenuType.find_by_id(tipo_id)
+    if tipo is None:
+        abort(404)
     form = MenuTypeForm(obj=tipo)
     if form.validate_on_submit():
         try:

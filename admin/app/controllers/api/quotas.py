@@ -2,8 +2,6 @@
 from flask import current_app, g, jsonify, request
 
 from app.controllers.api import api_bp
-from app.database.models import Quota
-from app.extensions import db
 from app.services.api import quotas as servicio
 from app.services.api.quotas import ErrorCupo
 from app.utils.api.decorators import (
@@ -65,13 +63,8 @@ def listar_cupos():
         sector_id = alcance
     else:
         sector_id = filtros["sector"]
-    consulta = servicio.consulta_cupos(sector_id=sector_id)
-    if filtros["comida"] is not None:
-        tipo_comida = servicio.resolver_tipo_comida(filtros["comida"])
-        if tipo_comida is None:
-            consulta = consulta.where(db.false())
-        else:
-            consulta = consulta.where(Quota.tipo_comida_id == tipo_comida.id)
+    consulta = servicio.consulta_cupos(
+        sector_id=sector_id, comida=filtros["comida"])
     paginacion = paginate(consulta)
     items = [_serializar_cupo(cupo) for cupo in paginacion.items]
     return jsonify({

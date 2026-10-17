@@ -1,6 +1,6 @@
 """Modelo de usuarios de la aplicación privada y las interfaces operativas."""
 from datetime import datetime, timezone
-
+from sqlalchemy import or_
 from app.extensions import db
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -82,8 +82,25 @@ class User(db.Model):
             sector_id=sector_id,
         )
         db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
         return user
+
+    def save(self) -> None:
+        """Confirma la transacción y hace rollback si falla."""
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+    def delete(self) -> None:
+        """Elimina al usuario y confirma la transacción."""
+        db.session.delete(self)
+        self.save()
 
     @classmethod
     def find_by_email(cls, email: str) -> "User | None":
@@ -162,9 +179,82 @@ class User(db.Model):
             self._permisos_cache = frozenset(db.session.scalars(stmt))
         return self._permisos_cache
 
+    @classmethod
+    def count_active_by_role(cls, nombre_rol: str) -> int:
+        """Cuenta los usuarios activos que tienen el rol indicado."""
+        return db.session.scalar(
+            db.select(db.func.count(cls.id)).where(
+                cls.rol.has(nombre=nombre_rol),
+                cls.activo.is_(True),
+            )
+        )
+
+    def associations(self) -> list[str]:
+        """Nombres de las asociaciones que impiden eliminar al usuario."""
+        cls = type(self)
+        condiciones = (
+            ("pedidos creados", cls.pedidos_creados.any()),
+            ("pedidos modificados", cls.pedidos_modificados.any()),
+            ("autorizaciones", cls.autorizaciones.any()),
+            ("entregas", cls.entregas.any()),
+            ("operaciones de auditoría", cls.historial.any()),
+            ("un registro de personal vinculado", cls.personal.has()),
+        )
+        return [
+            nombre
+            for nombre, condicion in condiciones
+            if db.session.scalar(
+                db.select(cls.id).where(cls.id == self.id, condicion)
+            )
+        ]
+
+    @classmethod
+    def find_by_ids(cls, ids) -> list["User"]:
+        """Devuelve los usuarios cuyos IDs están en ``ids``."""
+        if not ids:
+            return []
+        return db.session.scalars(db.select(cls).where(cls.id.in_(ids))).all()
+
+    @classmethod
+    def find_available_by_role(cls, nombre_rol: str, sector_id: int | None = None) -> list["User"]:
+        """Usuarios del rol sin sector, o ya asignados a ``sector_id``."""
+        sin_sector = cls.sector_id.is_(None)
+        condicion = (
+            db.or_(sin_sector, cls.sector_id == sector_id)
+            if sector_id is not None else sin_sector
+        )
+        stmt = (
+            db.select(cls)
+            .where(cls.rol.has(nombre=nombre_rol), condicion)
+            .order_by(cls.apellido, cls.nombre, cls.id)
+        )
+        return db.session.scalars(stmt).all()
+
+    @classmethod
+    def find_with_sector_by_role(cls, nombre_rol: str) -> list["User"]:
+        """Usuarios del rol que tienen un sector asignado."""
+        stmt = (
+            db.select(cls)
+            .where(cls.rol.has(nombre=nombre_rol), cls.sector_id.is_not(None))
+            .order_by(cls.apellido, cls.nombre, cls.id)
+        )
+        return db.session.scalars(stmt).all()
+
     def has_permission(self, nombre: str) -> bool:
         """Indica si el rol del usuario incluye el permiso ``nombre``."""
         return nombre in self.permission_names()
 
     def __repr__(self) -> str:
         return f'<User {self.email}>'
+
+    @classmethod
+    def listar_disponibles_para_personal(cls, staff_id=None):
+        """Usuarios sin personal asociado, más el que ya tiene ese personal."""
+        from app.database.models.staff import Staff  # import local: evita ciclo
+
+        return db.session.scalars(
+            db.select(cls)
+            .outerjoin(Staff, Staff.usuario_id == cls.id)
+            .where(or_(Staff.id.is_(None), Staff.id == staff_id))
+            .order_by(cls.apellido, cls.nombre)
+        ).all()
