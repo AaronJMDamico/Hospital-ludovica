@@ -1,15 +1,16 @@
 """Modelos de pedidos de comida y su detalle nominado."""
 from datetime import datetime
 
-from app.extensions import db
+from sqlalchemy import Date, and_, case, cast, func
+from sqlalchemy.orm import selectinload
 
-"""Solicitud nominada de una comida para una persona dentro de un pedido."""
-from sqlalchemy import Date, case, cast, func
+from app.extensions import db
 
 # Agrupamientos válidos: viven junto a la consulta que los implementa
 TEMPORALES = {"dia": "day", "semana": "week", "mes": "month"}
 ENTIDADES = {"sector", "comida", "tipo_menu"}
 AGRUPAMIENTOS = set(TEMPORALES) | ENTIDADES
+
 
 class Request(db.Model):
     """Pedido de comidas de un sector para una fecha determinada."""
@@ -55,12 +56,96 @@ class Request(db.Model):
         "Authorization", back_populates="pedido", uselist=False
     )
 
+    @classmethod
+    def _condiciones_autorizacion(cls, filtros):
+        """Construye condiciones para las consultas de autorización."""
+        from app.database.models.catalogues import RequestState
+
+        condiciones = []
+        if filtros.get("fecha_desde"):
+            condiciones.append(cls.fecha >= filtros["fecha_desde"])
+        if filtros.get("fecha_hasta"):
+            condiciones.append(cls.fecha <= filtros["fecha_hasta"])
+        if filtros.get("sector_id"):
+            condiciones.append(cls.sector_id == filtros["sector_id"])
+        if filtros.get("estado"):
+            nombre = filtros["estado"].capitalize()
+            condiciones.append(
+                cls.estado_pedido.has(RequestState.nombre == nombre)
+            )
+        detalle = []
+        if filtros.get("tipo_comida_id"):
+            detalle.append(
+                RequestDetail.tipo_comida_id == filtros["tipo_comida_id"]
+            )
+        if filtros.get("tipo_menu_id"):
+            detalle.append(RequestDetail.tipo_menu_id ==
+                           filtros["tipo_menu_id"])
+        if detalle:
+            condiciones.append(cls.detalles.any(and_(*detalle)))
+        return condiciones
+
+    @classmethod
+    def listar_para_autorizacion(cls, filtros, pagina, por_pagina):
+        """Lista pedidos filtrados con sus relaciones para autorización."""
+        consulta = db.select(cls).options(
+            selectinload(cls.detalles).options(
+                selectinload(RequestDetail.autorizacion_detalle),
+                selectinload(RequestDetail.tipo_comida),
+                selectinload(RequestDetail.tipo_menu),
+            ),
+            selectinload(cls.sector),
+            selectinload(cls.estado_pedido),
+        )
+        consulta = consulta.where(*cls._condiciones_autorizacion(filtros))
+        consulta = consulta.order_by(cls.fecha.desc(), cls.sector_id, cls.id)
+        return db.paginate(
+            consulta, page=pagina, per_page=por_pagina, error_out=False
+        )
+
+    @classmethod
+    def fechas_con_pedidos_para_autorizacion(cls, filtros, pagina, por_pagina):
+        """Devuelve fechas con pedidos y sus cantidades por estado."""
+        from app.database.models.catalogues import RequestState
+
+        consulta = db.select(
+            cls.fecha, RequestState.nombre, func.count(cls.id)
+        ).join(RequestState, cls.estado_pedido_id == RequestState.id)
+        consulta = consulta.where(*cls._condiciones_autorizacion(filtros))
+        consulta = consulta.group_by(cls.fecha, RequestState.nombre).order_by(
+            cls.fecha.desc()
+        )
+        por_fecha = {}
+        for fecha, estado, cantidad in db.session.execute(consulta).all():
+            fila = por_fecha.setdefault(
+                fecha,
+                {"fecha": fecha, "pedidos": 0, "confirmado": 0,
+                 "autorizado": 0, "rechazado": 0},
+            )
+            fila["pedidos"] += cantidad
+            fila[estado.lower()] = cantidad
+        filas = list(por_fecha.values())
+        inicio = (pagina - 1) * por_pagina
+        return filas[inicio:inicio + por_pagina], len(filas)
+
+    @classmethod
+    def por_id(cls, pedido_id):
+        """Busca un pedido por ID."""
+        return db.session.get(cls, pedido_id)
+
+    @classmethod
+    def por_id_bloqueado(cls, pedido_id):
+        """Busca un pedido por ID y bloquea su fila durante la transacción."""
+        return db.session.execute(
+            db.select(cls).where(cls.id == pedido_id).with_for_update()
+        ).scalar_one_or_none()
+
     def __repr__(self):
         return f"<Pedido sector_id={self.sector_id} fecha={self.fecha}>"
 
 
 class RequestDetail(db.Model):
-
+    """Solicitud nominada de una comida para una persona dentro de un pedido."""
 
     __tablename__ = "pedido_detalle"
     __table_args__ = (
@@ -132,7 +217,8 @@ class RequestDetail(db.Model):
         c_nom = nom_col.label(f"{nombre}_nombre")
         return (
             [c_id, c_nom], [c_nom, c_id], [(tabla, union)],
-            lambda m: {"id": m[f"{nombre}_id"], "nombre": m[f"{nombre}_nombre"]},
+            lambda m: {"id": m[f"{nombre}_id"],
+                       "nombre": m[f"{nombre}_nombre"]},
         )
 
     @classmethod

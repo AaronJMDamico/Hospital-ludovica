@@ -2,11 +2,10 @@
 from flask import jsonify, request
 
 from app.controllers.api import api_bp
-from app.database.models import Staff
-from app.extensions import db
 from app.services.api.authorized_meals import (
     buscar_comidas_autorizadas,
     comidas_de_persona,
+    obtener_persona,
 )
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
@@ -58,13 +57,14 @@ def listar_comidas_autorizadas():
 @api_permission_required("comida_autorizada_show")
 def comidas_autorizadas_de_persona(person_id):
     """Comidas autorizadas de una persona en una fecha (por defecto hoy)."""
-    persona = db.session.get(Staff, person_id)
+    persona = obtener_persona(person_id)
     if persona is None:
         return api_error(404, "El recurso no existe")
     fecha, errores = validar_fecha_opcional(request.args)
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
-    items = [_serializar_comida(d) for d in comidas_de_persona(person_id, fecha)]
+    items = [_serializar_comida(d)
+             for d in comidas_de_persona(person_id, fecha)]
     return jsonify({
         "persona": {"id": persona.id, "dni": persona.dni,
                     "nombre": persona.nombre, "apellido": persona.apellido},
