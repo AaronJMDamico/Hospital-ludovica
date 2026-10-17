@@ -157,12 +157,16 @@ class FoodType(db.Model):
         )
 
     @classmethod
+    def listar(cls):
+        """Todos los registros, ordenados por nombre."""
+        return db.session.scalars(db.select(cls).order_by(cls.nombre)).all()
+
+    @classmethod
     def find_by_names(cls, nombres) -> list["FoodType"]:
         """Tipos de comida cuyos nombres están en ``nombres``."""
         if not nombres:
             return []
         return db.session.scalars(db.select(cls).where(cls.nombre.in_(nombres))).all()
-
 
 class RequestState(db.Model):
     """Estado de un pedido: Confirmado, Autorizado o Rechazado."""

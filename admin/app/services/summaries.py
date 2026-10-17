@@ -21,19 +21,15 @@ Decisiones de diseño generales
 * La lógica vive acá y no en el controlador (MVC): el controlador de la API
   y el de la vista web llaman a la misma función.
 """
-from dataclasses import asdict, dataclass, replace
 from datetime import date
 
-from sqlalchemy import Date, case, cast, func
-
-from app.database.models.authorization import AuthorizationDetail
 from app.database.models.catalogues import FoodType, MenuType
-from app.database.models.delivery import DeliveryDetail
-from app.database.models.request import Request, RequestDetail
+from app.database.models.request import (
+    AGRUPAMIENTOS, TEMPORALES, RequestDetail,
+)
 from app.database.models.sector import Sector
-from app.extensions import db
+from dataclasses import asdict, dataclass, replace
 from app.services.users.management import ReglaError
-
 # --------------------------------------------------------------------------
 # Constantes
 # --------------------------------------------------------------------------
@@ -58,16 +54,6 @@ ROLES_POR_RESUMEN = {
     "autorizaciones": {ROL_ALIMENTACION, ROL_ADMINISTRADOR},
     "entregas": {ROL_ALIMENTACION, ROL_ADMINISTRADOR},
 }
-
-# Agrupamientos por tiempo -> argumento de ``date_trunc`` de PostgreSQL.
-# Solo se puede usar uno a la vez (no tiene sentido agrupar por día y mes).
-TEMPORALES = {"dia": "day", "semana": "week", "mes": "month"}
-
-# Agrupamientos por entidad (lista blanca; nunca se usa texto del usuario
-# para armar la consulta).
-ENTIDADES = {"sector", "comida", "tipo_menu"}
-
-AGRUPAMIENTOS = set(TEMPORALES) | ENTIDADES
 
 # Columnas de cada resumen: (clave en el JSON, etiqueta para la vista web).
 METRICAS = {
@@ -253,119 +239,23 @@ def puede_ver_resumenes(actor) -> bool:
 # Consulta
 # --------------------------------------------------------------------------
 
-def _dimension(nombre):
-    """Describe un agrupamiento.
-
-    Devuelve una tupla ``(columnas, orden, joins, extraer)``:
-
-    * ``columnas``: columnas a seleccionar y por las que se agrupa.
-    * ``orden``: expresiones para ``ORDER BY`` (se ordena por nombre legible,
-      no por id, y por fecha en los temporales).
-    * ``joins``: tablas extra necesarias, como pares ``(tabla, condición)``.
-      Solo se unen las que hacen falta, para no encarecer la consulta.
-    * ``extraer``: función que convierte una fila en el valor JSON del grupo.
-    """
-    if nombre in TEMPORALES:
-        # date_trunc devuelve timestamp; se castea a Date para obtener el
-        # primer día del período (el lunes en el caso de la semana, ISO).
-        periodo = cast(
-            func.date_trunc(TEMPORALES[nombre], Request.fecha), Date
-        ).label(nombre)
-        return [periodo], [periodo], [], lambda m: m[nombre].isoformat()
-
-    if nombre == "sector":
-        tabla, id_col, nom_col = Sector, Sector.id, Sector.nombre
-        union = Request.sector_id == Sector.id
-    elif nombre == "comida":
-        tabla, id_col, nom_col = FoodType, FoodType.id, FoodType.nombre
-        union = RequestDetail.tipo_comida_id == FoodType.id
-    else:  # tipo_menu
-        tabla, id_col, nom_col = MenuType, MenuType.id, MenuType.nombre
-        union = RequestDetail.tipo_menu_id == MenuType.id
-
-    # Se devuelven id y nombre: el nombre es para mostrar, el id para que
-    # el cliente de la API pueda encadenar otros filtros.
-    c_id = id_col.label(f"{nombre}_id")
-    c_nom = nom_col.label(f"{nombre}_nombre")
-    return (
-        [c_id, c_nom],
-        [c_nom, c_id],
-        [(tabla, union)],
-        lambda m: {"id": m[f"{nombre}_id"], "nombre": m[f"{nombre}_nombre"]},
-    )
 
 
 def _consultar(filtros: Filtros) -> list[dict]:
-    """Ejecuta la consulta agregada y devuelve una lista de dicts.
-
-    Cada dict tiene ``grupo`` (los valores de agrupamiento) y los tres
-    conteos base: ``pedidas``, ``autorizadas`` y ``entregadas``.
-    """
-    # --- Métricas (siempre las tres; cada resumen elige cuáles mostrar) ---
-    # count(expr) ignora NULL: con LEFT JOIN, las comidas sin autorización o
-    # sin entrega tienen NULL y no se suman. En ``autorizadas`` el CASE
-    # devuelve NULL cuando ``autorizada`` es falso, así que solo cuentan las
-    # efectivamente autorizadas (no las rechazadas).
-    pedidas = func.count(RequestDetail.id).label("pedidas")
-    autorizadas = func.count(
-        case((AuthorizationDetail.autorizada.is_(True), 1))
-    ).label("autorizadas")
-    entregadas = func.count(DeliveryDetail.id).label("entregadas")
-
-    # --- Dimensiones de agrupamiento ---
-    dimensiones = [(n, *_dimension(n)) for n in filtros.agrupar]
-    columnas = [c for _, cols, _, _, _ in dimensiones for c in cols]
-    orden = [o for _, _, ord_, _, _ in dimensiones for o in ord_]
-
-    # --- Consulta base ---
-    # RequestDetail es la tabla "madre": cada fila es una comida pedida.
-    # Los LEFT JOIN mantienen las comidas que todavía no fueron autorizadas
-    # o entregadas, que es justamente lo que se quiere contrastar.
-    stmt = (
-        db.select(*columnas, pedidas, autorizadas, entregadas)
-        .select_from(RequestDetail)
-        .join(Request, RequestDetail.pedido_id == Request.id)
-        .outerjoin(
-            AuthorizationDetail,
-            AuthorizationDetail.pedido_detalle_id == RequestDetail.id,
-        )
-        .outerjoin(
-            DeliveryDetail,
-            DeliveryDetail.autorizacion_detalle_id == AuthorizationDetail.id,
-        )
+    """Traduce los filtros validados a la consulta del modelo."""
+    return RequestDetail.resumen(
+        desde=filtros.desde,
+        hasta=filtros.hasta,
+        sector_id=filtros.sector_id,
+        tipo_comida_id=filtros.tipo_comida_id,
+        tipo_menu_id=filtros.tipo_menu_id,
+        agrupar=filtros.agrupar,
     )
-    for _, _, _, joins, _ in dimensiones:
-        for tabla, condicion in joins:
-            stmt = stmt.join(tabla, condicion)
 
-    # --- Filtros (todos opcionales, combinables con AND) ---
-    if filtros.desde:
-        stmt = stmt.where(Request.fecha >= filtros.desde)
-    if filtros.hasta:
-        stmt = stmt.where(Request.fecha <= filtros.hasta)  # inclusivo
-    if filtros.sector_id:
-        stmt = stmt.where(Request.sector_id == filtros.sector_id)
-    if filtros.tipo_comida_id:
-        stmt = stmt.where(RequestDetail.tipo_comida_id == filtros.tipo_comida_id)
-    if filtros.tipo_menu_id:
-        stmt = stmt.where(RequestDetail.tipo_menu_id == filtros.tipo_menu_id)
-
-    # Sin agrupamiento no hay GROUP BY: el agregado devuelve una sola fila
-    # con los totales generales.
-    if columnas:
-        stmt = stmt.group_by(*columnas).order_by(*orden)
-
-    filas = []
-    for fila in db.session.execute(stmt):
-        m = fila._mapping
-        filas.append({
-            "grupo": {n: extraer(m) for n, _, _, _, extraer in dimensiones},
-            "pedidas": m["pedidas"],
-            "autorizadas": m["autorizadas"],
-            "entregadas": m["entregadas"],
-        })
-    return filas
-
+def _serializar_grupo(grupo: dict) -> dict:
+    """Las fechas se pasan a ISO para el JSON; el resto queda igual."""
+    return {k: v.isoformat() if isinstance(v, date) else v
+            for k, v in grupo.items()}
 
 def _dar_forma(tipo, filas):
     """Deja en cada fila solo las columnas del resumen pedido y calcula
@@ -385,7 +275,7 @@ def _dar_forma(tipo, filas):
             datos["diferencia"] = datos["autorizadas"] - datos["entregadas"]
         return {k: datos[k] for k, _ in METRICAS[tipo]}
 
-    resultados = [{"grupo": f["grupo"], **armar(f)} for f in filas]
+    resultados = [{"grupo": _serializar_grupo(f["grupo"]), **armar(f)} for f in filas]
     suma = {k: sum(f[k] for f in filas)
             for k in ("pedidas", "autorizadas", "entregadas")}
     return resultados, armar(suma)
@@ -419,24 +309,6 @@ def obtener_resumen(actor, tipo, args):
         "filtros": filtros.como_dict(),  # los efectivos, ya con el alcance
         "totales": totales,
         "resultados": resultados,
-    }
-
-
-def opciones_filtros(actor):
-    """Catálogos para los selectores del formulario de la vista web.
-
-    Un Jefe de Servicio no recibe la lista de sectores: su filtro está
-    fijado y no debe enterarse de los demás sectores.
-    """
-    def listar(modelo):
-        return db.session.scalars(
-            db.select(modelo).order_by(modelo.nombre)).all()
-
-    return {
-        "sectores": [] if _es_jefe_de_servicio(actor) else Sector.all_active(),
-        "tipos_comida": listar(FoodType),
-        "tipos_menu": listar(MenuType),
-        "es_jefe": _es_jefe_de_servicio(actor),
     }
 
 def obtener_resumen_entregas_diarias(actor, args):
@@ -483,4 +355,13 @@ def obtener_resumen_entregas_diarias(actor, args):
         "filtros": filtros.como_dict(),
         "totales": totales,
         "resultados": resultados,
+    }
+
+def opciones_filtros(actor):
+    es_jefe = _es_jefe_de_servicio(actor)
+    return {
+        "sectores": [] if es_jefe else Sector.all_active(),
+        "tipos_comida": FoodType.listar(),
+        "tipos_menu": MenuType.listar(),
+        "es_jefe": es_jefe,
     }
