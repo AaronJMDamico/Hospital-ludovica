@@ -2,7 +2,7 @@
 from flask import flash, g, redirect, render_template, url_for, current_app
 
 from app.controllers.requests import requests_bp
-from app.forms.requests.choices import contexto_formulario
+from app.forms.requests.choices import contexto_formulario, mensajes_error_pedido
 from app.forms.requests.create import PedidoForm
 from app.services.api.requests import ErrorPedido, crear_pedidos
 from app.utils.decorators import jefe_permission_required
@@ -26,12 +26,8 @@ def nuevo():
                 form.periodicidad.data,
             )
         except ErrorPedido as e:
-            flash(e.mensaje, "error")
-            for detalle in (e.detalles or {}).values():
-                flash(
-                    detalle if isinstance(detalle, str) else ", ".join(map(str, detalle)),
-                    "error",
-                )
+            for texto in mensajes_error_pedido(e):
+                flash(texto, "error")
         except Exception:
             current_app.logger.exception("Error al crear pedidos")
             flash("No fue posible crear los pedidos. Error interno.", "error")

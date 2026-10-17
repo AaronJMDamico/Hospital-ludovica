@@ -2,7 +2,7 @@
 from flask import abort, flash, g, redirect, render_template, request, url_for, current_app
 
 from app.controllers.requests import requests_bp
-from app.forms.requests.choices import contexto_formulario
+from app.forms.requests.choices import contexto_formulario, mensajes_error_pedido
 from app.forms.requests.update import PedidoUpdateForm
 from app.services.api.requests import (
     ESTADO_CONFIRMADO,
@@ -43,13 +43,8 @@ def editar(request_id):
         except ErrorPedido as e:
             if e.codigo == 404:
                 abort(404)
-            flash(e.mensaje, "error")
-            for detalle in (e.detalles or {}).values():
-                flash(
-                    detalle if isinstance(detalle, str) else ", ".join(map(str, detalle)),
-                    "error",
-                )
-        except Exception:
+            for texto in mensajes_error_pedido(e):
+                flash(texto, "error")
             current_app.logger.exception("Error al actualizar pedidos")
             flash("No fue posible actualizar el pedido. Error interno.", "error")
         else:
