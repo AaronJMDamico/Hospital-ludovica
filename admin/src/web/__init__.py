@@ -14,11 +14,11 @@ from app.controllers.auth.login import login_bp
 from app.controllers.home import home_bp
 from app.controllers.profile import profile_bp
 from app.controllers.catalogs.menu_types import menu_types_bp
-from app.controllers.requests.requests import requests_bp
+from app.controllers.catalogs.staff_types import staff_types_bp
+from app.controllers.requests import requests_bp
 from app.controllers.sectors import sectors_bp
 from app.controllers.settings import settings_bp
 from app.controllers.staff import staff_bp
-from app.controllers.catalogs.staff_types import staff_types_bp
 from app.controllers.user import user_bp
 from app.utils.api.cors import init_cors
 from app.utils.api.errors import es_ruta_api
