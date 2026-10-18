@@ -1,8 +1,7 @@
 """Modelo de usuarios de la aplicación privada y las interfaces operativas."""
 from datetime import datetime, timezone
-from sqlalchemy import or_
-from app.extensions import db
 from werkzeug.security import generate_password_hash, check_password_hash
+from app.extensions import db
 
 
 class User(db.Model):
@@ -12,6 +11,10 @@ class User(db.Model):
     porque la consigna exige almacenar la contraseña mediante hash seguro
     y nunca en texto plano; sin este campo no es posible implementar login.
     """
+
+    # ------------------------------------------------------------------
+    # Tabla y columnas
+    # ------------------------------------------------------------------
 
     __tablename__ = "usuario"
 
@@ -26,8 +29,11 @@ class User(db.Model):
     fecha_modificacion = db.Column(db.DateTime, onupdate=lambda: datetime.now(timezone.utc))
 
     rol_id = db.Column(db.Integer, db.ForeignKey("rol.id"), nullable=False)
-    sector_id = db.Column(
-        db.Integer, db.ForeignKey("sector.id"), nullable=True)
+    sector_id = db.Column(db.Integer, db.ForeignKey("sector.id"), nullable=True)
+
+    # ------------------------------------------------------------------
+    # Relaciones
+    # ------------------------------------------------------------------
 
     rol = db.relationship("Role", back_populates="usuarios")
     sector = db.relationship("Sector", back_populates="usuarios")
@@ -48,6 +54,10 @@ class User(db.Model):
     entregas = db.relationship("Delivery", back_populates="usuario")
     historial = db.relationship("OperationHistory", back_populates="usuario")
 
+    # ------------------------------------------------------------------
+    # Construcción y representación
+    # ------------------------------------------------------------------
+
     def __init__(self, email: str, nombre: str, apellido: str, dni: str, password,
                  activo: bool = True, rol_id: int = None, sector_id: int = None):
         """Inicializa un nuevo usuario con los datos proporcionados."""
@@ -60,6 +70,14 @@ class User(db.Model):
         self.rol_id = rol_id
         self.sector_id = sector_id
 
+    def __repr__(self) -> str:
+        """Representación legible del usuario para depuración."""
+        return f"<User {self.email}>"
+
+    # ------------------------------------------------------------------
+    # Contraseña
+    # ------------------------------------------------------------------
+
     def set_password(self, password: str) -> None:
         """Genera un hash seguro de la contraseña."""
         self.password_hash = generate_password_hash(password)
@@ -68,8 +86,35 @@ class User(db.Model):
         """Verifica si la contraseña proporcionada coincide con el hash almacenado."""
         return check_password_hash(self.password_hash, password)
 
+    # ------------------------------------------------------------------
+    # Permisos
+    # ------------------------------------------------------------------
+
+    def permission_names(self) -> frozenset[str]:
+        """Nombres de los permisos del rol (se consulta una vez por request)."""
+        if not hasattr(self, "_permisos_cache"):
+            from app.database.models.permission import Permission
+            from app.database.models.role import RolePermission
+            stmt = (
+                db.select(Permission.nombre)
+                .join(RolePermission, RolePermission.permiso_id == Permission.id)
+                .where(RolePermission.rol_id == self.rol_id)
+            )
+            self._permisos_cache = frozenset(db.session.scalars(stmt))
+        return self._permisos_cache
+
+    def has_permission(self, nombre: str) -> bool:
+        """Indica si el rol del usuario incluye el permiso ``nombre``."""
+        return nombre in self.permission_names()
+
+    # ------------------------------------------------------------------
+    # Persistencia (alta, guardado y baja)
+    # ------------------------------------------------------------------
+
     @classmethod
-    def create(cls, email: str, nombre: str, apellido: str, dni: str, password: str, rol_id: int, sector_id: int = None, activo: bool = True) -> "User":
+    def create(cls, email: str, nombre: str, apellido: str, dni: str,
+               password: str, rol_id: int, sector_id: int = None,
+               activo: bool = True) -> "User":
         """Crea un nuevo usuario y lo guarda en la base de datos."""
         user = cls(
             email=email,
@@ -82,11 +127,7 @@ class User(db.Model):
             sector_id=sector_id,
         )
         db.session.add(user)
-        try:
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-            raise
+        user.save()
         return user
 
     def save(self) -> None:
@@ -102,20 +143,28 @@ class User(db.Model):
         db.session.delete(self)
         self.save()
 
+    # ------------------------------------------------------------------
+    # Búsquedas por clave (un solo usuario)
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def find_by_id(cls, user_id: int) -> "User | None":
+        """Busca un usuario por ID."""
+        return db.session.get(cls, user_id)
+
     @classmethod
     def find_by_email(cls, email: str) -> "User | None":
         """Busca un usuario por email (ya normalizado)."""
         return db.session.execute(db.select(cls).filter_by(email=email)).scalar_one_or_none()
 
     @classmethod
-    def find_by_id(cls, user_id: int) -> "User | None":
-        """Busca un usuario por ID."""
-        return db.session.execute(db.select(cls).filter_by(id=user_id)).scalar_one_or_none()
-
-    @classmethod
     def find_by_dni(cls, dni: str) -> "User | None":
         """Busca un usuario por DNI."""
         return db.session.execute(db.select(cls).filter_by(dni=dni)).scalar_one_or_none()
+
+    # ------------------------------------------------------------------
+    # Listados y búsquedas múltiples
+    # ------------------------------------------------------------------
 
     @classmethod
     def search(cls,
@@ -123,8 +172,7 @@ class User(db.Model):
                sort: str = "apellido",
                direction: str = "asc",
                page: int = 1,
-               per_page: int = 10
-        ):
+               per_page: int = 10):
         """Lista usuarios con filtros combinables, orden y paginación."""
 
         def like(column, text):
@@ -146,11 +194,12 @@ class User(db.Model):
         if filters.get("sector_id"):
             stmt = stmt.where(cls.sector_id == filters["sector_id"])
 
-        columns = {"apellido": cls.apellido,
-                   "email": cls.email,
-                   "dni": cls.dni,
-                   "activo": cls.activo,
-                   "fecha_creacion": cls.fecha_creacion,
+        columns = {
+            "apellido": cls.apellido,
+            "email": cls.email,
+            "dni": cls.dni,
+            "activo": cls.activo,
+            "fecha_creacion": cls.fecha_creacion,
         }  # lista blanca
         column = columns.get(sort, cls.apellido)
         order_columns = (cls.apellido, cls.nombre) if sort == "apellido" else (column,)
@@ -163,21 +212,18 @@ class User(db.Model):
         return db.paginate(stmt,
                            page=max(page, 1),
                            per_page=per_page,
-                           error_out=False
-        )
+                           error_out=False)
 
-    def permission_names(self) -> frozenset[str]:
-        """Nombres de los permisos del rol (se consulta una vez por request)."""
-        if not hasattr(self, "_permisos_cache"):
-            from app.database.models.permission import Permission
-            from app.database.models.role import RolePermission
-            stmt = (
-                db.select(Permission.nombre)
-                .join(RolePermission, RolePermission.permiso_id == Permission.id)
-                .where(RolePermission.rol_id == self.rol_id)
-            )
-            self._permisos_cache = frozenset(db.session.scalars(stmt))
-        return self._permisos_cache
+    @classmethod
+    def find_by_ids(cls, ids) -> list["User"]:
+        """Devuelve los usuarios cuyos IDs están en ``ids``."""
+        if not ids:
+            return []
+        return db.session.scalars(db.select(cls).where(cls.id.in_(ids))).all()
+
+    # ------------------------------------------------------------------
+    # Consultas por rol y sector
+    # ------------------------------------------------------------------
 
     @classmethod
     def count_active_by_role(cls, nombre_rol: str) -> int:
@@ -188,32 +234,6 @@ class User(db.Model):
                 cls.activo.is_(True),
             )
         )
-
-    def associations(self) -> list[str]:
-        """Nombres de las asociaciones que impiden eliminar al usuario."""
-        cls = type(self)
-        condiciones = (
-            ("pedidos creados", cls.pedidos_creados.any()),
-            ("pedidos modificados", cls.pedidos_modificados.any()),
-            ("autorizaciones", cls.autorizaciones.any()),
-            ("entregas", cls.entregas.any()),
-            ("operaciones de auditoría", cls.historial.any()),
-            ("un registro de personal vinculado", cls.personal.has()),
-        )
-        return [
-            nombre
-            for nombre, condicion in condiciones
-            if db.session.scalar(
-                db.select(cls.id).where(cls.id == self.id, condicion)
-            )
-        ]
-
-    @classmethod
-    def find_by_ids(cls, ids) -> list["User"]:
-        """Devuelve los usuarios cuyos IDs están en ``ids``."""
-        if not ids:
-            return []
-        return db.session.scalars(db.select(cls).where(cls.id.in_(ids))).all()
 
     @classmethod
     def find_available_by_role(cls, nombre_rol: str, sector_id: int | None = None) -> list["User"]:
@@ -240,21 +260,46 @@ class User(db.Model):
         )
         return db.session.scalars(stmt).all()
 
-    def has_permission(self, nombre: str) -> bool:
-        """Indica si el rol del usuario incluye el permiso ``nombre``."""
-        return nombre in self.permission_names()
-
-    def __repr__(self) -> str:
-        return f'<User {self.email}>'
+    # ------------------------------------------------------------------
+    # Relación con el personal
+    # ------------------------------------------------------------------
 
     @classmethod
-    def listar_disponibles_para_personal(cls, staff_id=None):
-        """Usuarios sin personal asociado, más el que ya tiene ese personal."""
+    def listar_disponibles_para_personal(cls, staff_id: int | None = None) -> list["User"]:
+        """Usuarios sin personal asociado, más el que ya tiene ese personal.
+
+        Se usa en el formulario de personal para elegir la cuenta de usuario
+        vinculada. Con ``staff_id`` incluye también al usuario ya asignado a
+        esa persona, para que siga apareciendo al editarla.
+        """
         from app.database.models.staff import Staff  # import local: evita ciclo
 
         return db.session.scalars(
             db.select(cls)
             .outerjoin(Staff, Staff.usuario_id == cls.id)
-            .where(or_(Staff.id.is_(None), Staff.id == staff_id))
+            .where(db.or_(Staff.id.is_(None), Staff.id == staff_id))
             .order_by(cls.apellido, cls.nombre)
         ).all()
+
+    # ------------------------------------------------------------------
+    # Relaciones que impiden la baja
+    # ------------------------------------------------------------------
+
+    def associations(self) -> list[str]:
+        """Nombres de las asociaciones que impiden eliminar al usuario."""
+        cls = type(self)
+        condiciones = (
+            ("pedidos creados", cls.pedidos_creados.any()),
+            ("pedidos modificados", cls.pedidos_modificados.any()),
+            ("autorizaciones", cls.autorizaciones.any()),
+            ("entregas", cls.entregas.any()),
+            ("operaciones de auditoría", cls.historial.any()),
+            ("un registro de personal vinculado", cls.personal.has()),
+        )
+        return [
+            nombre
+            for nombre, condicion in condiciones
+            if db.session.scalar(
+                db.select(cls.id).where(cls.id == self.id, condicion)
+            )
+        ]
