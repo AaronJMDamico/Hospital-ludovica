@@ -1,11 +1,11 @@
 """Modelos de pedidos de comida y su detalle nominado."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Date, and_, case, cast, func
 from sqlalchemy.orm import selectinload
 
-from app.database.models.catalogues import FoodType, RequestState
-
+from app.database.models.catalogues import FoodType, MenuType, RequestState
+from app.database.models.sector import Sector
 from app.extensions import db
 
 # Agrupamientos válidos: viven junto a la consulta que los implementa
@@ -17,6 +17,10 @@ AGRUPAMIENTOS = set(TEMPORALES) | ENTIDADES
 class Request(db.Model):
     """Pedido de comidas de un sector para una fecha determinada."""
 
+    # ------------------------------------------------------------------
+    # Tabla y columnas
+    # ------------------------------------------------------------------
+
     __tablename__ = "pedido"
     __table_args__ = (
         db.UniqueConstraint("sector_id", "fecha",
@@ -25,20 +29,17 @@ class Request(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     fecha = db.Column(db.Date, nullable=False, index=True)
-    fecha_creacion = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False)
-    fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    fecha_creacion = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    fecha_modificacion = db.Column(db.DateTime, onupdate=lambda: datetime.now(timezone.utc))
 
-    sector_id = db.Column(db.Integer, db.ForeignKey(
-        "sector.id"), nullable=False)
-    estado_pedido_id = db.Column(
-        db.Integer, db.ForeignKey("estado_pedido.id"), nullable=False, index=True
-    )
-    creado_por_id = db.Column(
-        db.Integer, db.ForeignKey("usuario.id"), nullable=False)
-    modificado_por_id = db.Column(
-        db.Integer, db.ForeignKey("usuario.id"), nullable=True
-    )
+    sector_id = db.Column(db.Integer, db.ForeignKey("sector.id"), nullable=False)
+    estado_pedido_id = db.Column(db.Integer, db.ForeignKey("estado_pedido.id"), nullable=False, index=True)
+    creado_por_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
+    modificado_por_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=True)
+
+    # ------------------------------------------------------------------
+    # Relaciones
+    # ------------------------------------------------------------------
 
     sector = db.relationship("Sector", back_populates="pedidos")
     estado_pedido = db.relationship("RequestState", back_populates="pedidos")
@@ -58,77 +59,17 @@ class Request(db.Model):
         "Authorization", back_populates="pedido", uselist=False
     )
 
-    @classmethod
-    def _condiciones_autorizacion(cls, filtros):
-        """Construye condiciones para las consultas de autorización."""
-        from app.database.models.catalogues import RequestState
+    # ------------------------------------------------------------------
+    # Representación
+    # ------------------------------------------------------------------
 
-        condiciones = []
-        if filtros.get("fecha_desde"):
-            condiciones.append(cls.fecha >= filtros["fecha_desde"])
-        if filtros.get("fecha_hasta"):
-            condiciones.append(cls.fecha <= filtros["fecha_hasta"])
-        if filtros.get("sector_id"):
-            condiciones.append(cls.sector_id == filtros["sector_id"])
-        if filtros.get("estado"):
-            nombre = filtros["estado"].capitalize()
-            condiciones.append(
-                cls.estado_pedido.has(RequestState.nombre == nombre)
-            )
-        detalle = []
-        if filtros.get("tipo_comida_id"):
-            detalle.append(
-                RequestDetail.tipo_comida_id == filtros["tipo_comida_id"]
-            )
-        if filtros.get("tipo_menu_id"):
-            detalle.append(RequestDetail.tipo_menu_id ==
-                           filtros["tipo_menu_id"])
-        if detalle:
-            condiciones.append(cls.detalles.any(and_(*detalle)))
-        return condiciones
+    def __repr__(self) -> str:
+        """Representación legible del pedido para depuración."""
+        return f"<Pedido sector_id={self.sector_id} fecha={self.fecha}>"
 
-    @classmethod
-    def listar_para_autorizacion(cls, filtros, pagina, por_pagina):
-        """Lista pedidos filtrados con sus relaciones para autorización."""
-        consulta = db.select(cls).options(
-            selectinload(cls.detalles).options(
-                selectinload(RequestDetail.autorizacion_detalle),
-                selectinload(RequestDetail.tipo_comida),
-                selectinload(RequestDetail.tipo_menu),
-            ),
-            selectinload(cls.sector),
-            selectinload(cls.estado_pedido),
-        )
-        consulta = consulta.where(*cls._condiciones_autorizacion(filtros))
-        consulta = consulta.order_by(cls.fecha.desc(), cls.sector_id, cls.id)
-        return db.paginate(
-            consulta, page=pagina, per_page=por_pagina, error_out=False
-        )
-
-    @classmethod
-    def fechas_con_pedidos_para_autorizacion(cls, filtros, pagina, por_pagina):
-        """Devuelve fechas con pedidos y sus cantidades por estado."""
-        from app.database.models.catalogues import RequestState
-
-        consulta = db.select(
-            cls.fecha, RequestState.nombre, func.count(cls.id)
-        ).join(RequestState, cls.estado_pedido_id == RequestState.id)
-        consulta = consulta.where(*cls._condiciones_autorizacion(filtros))
-        consulta = consulta.group_by(cls.fecha, RequestState.nombre).order_by(
-            cls.fecha.desc()
-        )
-        por_fecha = {}
-        for fecha, estado, cantidad in db.session.execute(consulta).all():
-            fila = por_fecha.setdefault(
-                fecha,
-                {"fecha": fecha, "pedidos": 0, "confirmado": 0,
-                 "autorizado": 0, "rechazado": 0},
-            )
-            fila["pedidos"] += cantidad
-            fila[estado.lower()] = cantidad
-        filas = list(por_fecha.values())
-        inicio = (pagina - 1) * por_pagina
-        return filas[inicio:inicio + por_pagina], len(filas)
+    # ------------------------------------------------------------------
+    # Escritura (no confirman: lo decide quien abre la transacción)
+    # ------------------------------------------------------------------
 
     @classmethod
     def crear(cls, fecha, sector_id, estado_id, creado_por_id) -> "Request":
@@ -152,18 +93,16 @@ class Request(db.Model):
         """Marca el pedido para borrarse. No confirma: lo decide quien abre la transacción."""
         db.session.delete(self)
 
+    # ------------------------------------------------------------------
+    # Búsquedas por clave (un solo pedido)
+    # ------------------------------------------------------------------
+
     @classmethod
     def find_by_id(cls, pedido_id: int) -> "Request | None":
         """Busca un pedido por ID."""
         return db.session.get(cls, pedido_id)
 
     @classmethod
-    def por_id_bloqueado(cls, pedido_id):
-        """Busca un pedido por ID y bloquea su fila durante la transacción."""
-        return db.session.execute(
-            db.select(cls).where(cls.id == pedido_id).with_for_update()
-        ).scalar_one_or_none()
-
     def find_by_id_locked(cls, pedido_id: int,
                           sector_id: int | None = None) -> "Request | None":
         """Busca el pedido bloqueando la fila; con sector_id, solo si es de ese sector."""
@@ -173,13 +112,13 @@ class Request(db.Model):
         return db.session.scalar(stmt)
 
     @classmethod
-    def fechas_existentes(cls, sector_id: int, fechas) -> list:
-        """Fechas de ``fechas`` en las que el sector ya tiene un pedido."""
-        return db.session.scalars(
-            db.select(cls.fecha).where(
-                cls.sector_id == sector_id, cls.fecha.in_(fechas)
-            )
-        ).all()
+    def por_id_bloqueado(cls, pedido_id: int) -> "Request | None":
+        """Busca un pedido por ID y bloquea su fila durante la transacción.
+
+        Equivale a ``find_by_id_locked(pedido_id)``; se conserva porque lo usa
+        el service de autorizaciones.
+        """
+        return cls.find_by_id_locked(pedido_id)
 
     @classmethod
     def find_loaded(cls, sector_id: int, pedido_id: int) -> "Request | None":
@@ -199,6 +138,19 @@ class Request(db.Model):
                 selectinload(cls.sector),
             )
         )
+
+    @classmethod
+    def fechas_existentes(cls, sector_id: int, fechas) -> list:
+        """Fechas de ``fechas`` en las que el sector ya tiene un pedido."""
+        return db.session.scalars(
+            db.select(cls.fecha).where(
+                cls.sector_id == sector_id, cls.fecha.in_(fechas)
+            )
+        ).all()
+
+    # ------------------------------------------------------------------
+    # Listados y resumen del Jefe de Servicio (por sector)
+    # ------------------------------------------------------------------
 
     @classmethod
     def condiciones_filtro(cls, sector_id: int, filtros: dict) -> list:
@@ -258,12 +210,86 @@ class Request(db.Model):
             .group_by(RequestState.nombre)
         ).all()
 
-    def __repr__(self):
-        return f"<Pedido sector_id={self.sector_id} fecha={self.fecha}>"
+    # ------------------------------------------------------------------
+    # Listados para el Servicio de Alimentación (autorizaciones)
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def _condiciones_autorizacion(cls, filtros: dict) -> list:
+        """Construye condiciones para las consultas de autorización."""
+        condiciones = []
+        if filtros.get("fecha_desde"):
+            condiciones.append(cls.fecha >= filtros["fecha_desde"])
+        if filtros.get("fecha_hasta"):
+            condiciones.append(cls.fecha <= filtros["fecha_hasta"])
+        if filtros.get("sector_id"):
+            condiciones.append(cls.sector_id == filtros["sector_id"])
+        if filtros.get("estado"):
+            nombre = filtros["estado"].capitalize()
+            condiciones.append(
+                cls.estado_pedido.has(RequestState.nombre == nombre)
+            )
+        detalle = []
+        if filtros.get("tipo_comida_id"):
+            detalle.append(
+                RequestDetail.tipo_comida_id == filtros["tipo_comida_id"]
+            )
+        if filtros.get("tipo_menu_id"):
+            detalle.append(RequestDetail.tipo_menu_id ==
+                           filtros["tipo_menu_id"])
+        if detalle:
+            condiciones.append(cls.detalles.any(and_(*detalle)))
+        return condiciones
+
+    @classmethod
+    def listar_para_autorizacion(cls, filtros: dict, pagina: int, por_pagina: int):
+        """Lista pedidos filtrados con sus relaciones para autorización."""
+        consulta = db.select(cls).options(
+            selectinload(cls.detalles).options(
+                selectinload(RequestDetail.autorizacion_detalle),
+                selectinload(RequestDetail.tipo_comida),
+                selectinload(RequestDetail.tipo_menu),
+            ),
+            selectinload(cls.sector),
+            selectinload(cls.estado_pedido),
+        )
+        consulta = consulta.where(*cls._condiciones_autorizacion(filtros))
+        consulta = consulta.order_by(cls.fecha.desc(), cls.sector_id, cls.id)
+        return db.paginate(
+            consulta, page=pagina, per_page=por_pagina, error_out=False
+        )
+
+    @classmethod
+    def fechas_con_pedidos_para_autorizacion(cls, filtros: dict, pagina: int,
+                                             por_pagina: int):
+        """Devuelve fechas con pedidos y sus cantidades por estado."""
+        consulta = db.select(
+            cls.fecha, RequestState.nombre, func.count(cls.id)
+        ).join(RequestState, cls.estado_pedido_id == RequestState.id)
+        consulta = consulta.where(*cls._condiciones_autorizacion(filtros))
+        consulta = consulta.group_by(cls.fecha, RequestState.nombre).order_by(
+            cls.fecha.desc()
+        )
+        por_fecha = {}
+        for fecha, estado, cantidad in db.session.execute(consulta).all():
+            fila = por_fecha.setdefault(
+                fecha,
+                {"fecha": fecha, "pedidos": 0, "confirmado": 0,
+                 "autorizado": 0, "rechazado": 0},
+            )
+            fila["pedidos"] += cantidad
+            fila[estado.lower()] = cantidad
+        filas = list(por_fecha.values())
+        inicio = (pagina - 1) * por_pagina
+        return filas[inicio:inicio + por_pagina], len(filas)
 
 
 class RequestDetail(db.Model):
     """Solicitud nominada de una comida para una persona dentro de un pedido."""
+
+    # ------------------------------------------------------------------
+    # Tabla y columnas
+    # ------------------------------------------------------------------
 
     __tablename__ = "pedido_detalle"
     __table_args__ = (
@@ -291,6 +317,10 @@ class RequestDetail(db.Model):
         db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=False
     )
 
+    # ------------------------------------------------------------------
+    # Relaciones
+    # ------------------------------------------------------------------
+
     pedido = db.relationship("Request", back_populates="detalles")
     tipo_comida = db.relationship("FoodType", back_populates="pedido_detalles")
     persona = db.relationship("Staff", back_populates="pedido_detalles")
@@ -302,9 +332,25 @@ class RequestDetail(db.Model):
         "AuthorizationDetail", back_populates="pedido_detalle", uselist=False
     )
 
+    # ------------------------------------------------------------------
+    # Representación
+    # ------------------------------------------------------------------
+
+    def __repr__(self) -> str:
+        """Representación legible del detalle para depuración."""
+        return (
+            f"<PedidoDetalle pedido_id={self.pedido_id} "
+            f"persona_id={self.persona_id}>"
+        )
+
+    # ------------------------------------------------------------------
+    # Consultas para clasificar por cupo (Regular / Excepción)
+    # ------------------------------------------------------------------
+
     @classmethod
     def contar_con_condicion(cls, sector_id: int, fecha, tipo_comida_id: int,
-                             condicion: str, excluir_pedido_id: int | None = None) -> int:
+                             condicion: str,
+                             excluir_pedido_id: int | None = None) -> int:
         """Cuenta los detalles del sector, fecha y comida con esa condición."""
         stmt = (
             db.select(db.func.count(cls.id))
@@ -320,6 +366,10 @@ class RequestDetail(db.Model):
             stmt = stmt.where(Request.id != excluir_pedido_id)
         return int(db.session.scalar(stmt) or 0)
 
+    # ------------------------------------------------------------------
+    # Resumen del Jefe de Servicio
+    # ------------------------------------------------------------------
+
     @classmethod
     def conteo_por_comida(cls, sector_id: int, filtros: dict) -> list:
         """Filas (comida, cantidad de solicitudes) dentro del filtro."""
@@ -334,18 +384,13 @@ class RequestDetail(db.Model):
             stmt = stmt.where(FoodType.nombre == filtros["tipo_comida"])
         return db.session.execute(stmt).all()
 
-    def __repr__(self):
-        return (
-            f"<PedidoDetalle pedido_id={self.pedido_id} "
-            f"persona_id={self.persona_id}>"
-        )
+    # ------------------------------------------------------------------
+    # Resumen general (pedidas, autorizadas y entregadas)
+    # ------------------------------------------------------------------
 
     @staticmethod
-    def _dimension(nombre):
+    def _dimension(nombre: str):
         """Columnas, orden, joins y extractor para un agrupamiento."""
-        from app.database.models.catalogues import FoodType, MenuType
-        from app.database.models.sector import Sector
-
         if nombre in TEMPORALES:
             periodo = cast(
                 func.date_trunc(TEMPORALES[nombre], Request.fecha), Date
@@ -373,7 +418,7 @@ class RequestDetail(db.Model):
 
     @classmethod
     def resumen(cls, desde=None, hasta=None, sector_id=None,
-                tipo_comida_id=None, tipo_menu_id=None, agrupar=()):
+                tipo_comida_id=None, tipo_menu_id=None, agrupar=()) -> list:
         """Conteos de comidas pedidas, autorizadas y entregadas, agrupados.
 
         Devuelve una lista de dicts: {"grupo", "pedidas", "autorizadas",
