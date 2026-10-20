@@ -184,6 +184,7 @@ class RequestState(db.Model):
 
     pedidos = db.relationship("Request", back_populates="estado_pedido")
 
+    @classmethod
     def find_by_name(cls, nombre: str):
         """Devuelve el registro con ese nombre exacto o None."""
         return db.session.scalar(db.select(cls).where(cls.nombre == nombre))
