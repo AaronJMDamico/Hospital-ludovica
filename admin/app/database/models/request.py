@@ -164,6 +164,7 @@ class Request(db.Model):
             db.select(cls).where(cls.id == pedido_id).with_for_update()
         ).scalar_one_or_none()
 
+    @classmethod
     def find_by_id_locked(cls, pedido_id: int,
                           sector_id: int | None = None) -> "Request | None":
         """Busca el pedido bloqueando la fila; con sector_id, solo si es de ese sector."""
