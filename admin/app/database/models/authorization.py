@@ -1,5 +1,5 @@
 """Modelos de autorización de pedidos y su detalle nominado."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import selectinload
 
@@ -10,19 +10,29 @@ ESTADO_CONFIRMADO = "Confirmado"
 
 
 class Authorization(db.Model):
-    """Resolución (autorización o rechazo) de un pedido por Alimentación."""
+    """Resolución (autorización o rechazo) de un pedido por Alimentación.
+
+    Cada pedido tiene a lo sumo una autorización (``pedido_id`` es único).
+    Registra quién resolvió (``usuario``), cuándo (``fecha_hora``) y, si fue
+    un rechazo, el ``motivo_rechazo``. El resultado por cada solicitud
+    nominada se guarda en ``AuthorizationDetail``.
+    """
+
+    # ------------------------------------------------------------------
+    # Tabla y columnas
+    # ------------------------------------------------------------------
 
     __tablename__ = "autorizacion"
 
     id = db.Column(db.Integer, primary_key=True)
-    pedido_id = db.Column(
-        db.Integer, db.ForeignKey("pedido.id"), unique=True, nullable=False
-    )
-    usuario_id = db.Column(db.Integer, db.ForeignKey(
-        "usuario.id"), nullable=False)
-    fecha_hora = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False)
+    pedido_id = db.Column(db.Integer, db.ForeignKey("pedido.id"), unique=True, nullable=False)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
+    fecha_hora = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     motivo_rechazo = db.Column(db.String(255), nullable=True)
+
+    # ------------------------------------------------------------------
+    # Relaciones
+    # ------------------------------------------------------------------
 
     pedido = db.relationship("Request", back_populates="autorizacion")
     usuario = db.relationship("User", back_populates="autorizaciones")
@@ -33,8 +43,17 @@ class Authorization(db.Model):
         cascade="all, delete-orphan",
     )
 
+    # ------------------------------------------------------------------
+    # Representación
+    # ------------------------------------------------------------------
+
     def __repr__(self):
+        """Representación legible de la autorización para depuración."""
         return f"<Autorizacion pedido_id={self.pedido_id}>"
+
+    # ------------------------------------------------------------------
+    # Búsquedas por clave
+    # ------------------------------------------------------------------
 
     @classmethod
     def por_pedido_id(cls, pedido_id: int):
@@ -43,27 +62,36 @@ class Authorization(db.Model):
 
 
 class AuthorizationDetail(db.Model):
-    """Autorización o no autorización de una solicitud nominada puntual."""
+    """Autorización o no autorización de una solicitud nominada puntual.
+
+    Cada detalle se vincula con un único ``RequestDetail`` (``pedido_detalle_id``
+    es único) y, si la comida autorizada fue retirada, con un
+    ``DeliveryDetail`` en ``entrega_detalle``.
+    """
+
+    # ------------------------------------------------------------------
+    # Tabla y columnas
+    # ------------------------------------------------------------------
 
     __tablename__ = "autorizacion_detalle"
 
     id = db.Column(db.Integer, primary_key=True)
-    autorizacion_id = db.Column(
-        db.Integer, db.ForeignKey("autorizacion.id"), nullable=False
-    )
-    pedido_detalle_id = db.Column(
-        db.Integer, db.ForeignKey("pedido_detalle.id"), unique=True, nullable=False
-    )
+    autorizacion_id = db.Column(db.Integer, db.ForeignKey("autorizacion.id"), nullable=False)
+    pedido_detalle_id = db.Column(db.Integer, db.ForeignKey("pedido_detalle.id"), unique=True, nullable=False)
     autorizada = db.Column(db.Boolean, nullable=False, default=False)
 
-    autorizacion = db.relationship("Authorization", back_populates="detalles")
-    pedido_detalle = db.relationship(
-        "RequestDetail", back_populates="autorizacion_detalle"
-    )
+    # ------------------------------------------------------------------
+    # Relaciones
+    # ------------------------------------------------------------------
 
-    entrega_detalle = db.relationship(
-        "DeliveryDetail", back_populates="autorizacion_detalle", uselist=False
-    )
+    autorizacion = db.relationship("Authorization", back_populates="detalles")
+    pedido_detalle = db.relationship("RequestDetail", back_populates="autorizacion_detalle")
+
+    entrega_detalle = db.relationship("DeliveryDetail", back_populates="autorizacion_detalle", uselist=False)
+
+    # ------------------------------------------------------------------
+    # Búsquedas por clave
+    # ------------------------------------------------------------------
 
     @classmethod
     def por_pedido_detalle(cls, detalle_id: int):
@@ -71,12 +99,24 @@ class AuthorizationDetail(db.Model):
         return db.session.scalar(
             db.select(cls).where(cls.pedido_detalle_id == detalle_id))
 
+    # ------------------------------------------------------------------
+    # Totales
+    # ------------------------------------------------------------------
+
     @classmethod
     def calcular_totales(cls, pedido):
         """Calcula totales pedidos y autorizados a partir de las solicitudes.
 
         Las autorizadas son None mientras el pedido está pendiente; un
         pedido rechazado tiene 0.
+
+        Args:
+            pedido: Pedido (``Request``) cuyas solicitudes se totalizan.
+
+        Returns:
+            Diccionario con las claves ``pedidas``, ``autorizadas`` y
+            ``por_comida_menu`` (lista con el desglose por tipo de comida
+            y de menú).
         """
         pendiente = pedido.estado_pedido.nombre == ESTADO_CONFIRMADO
         grupos = {}
@@ -103,6 +143,10 @@ class AuthorizationDetail(db.Model):
             ),
             "por_comida_menu": por_comida_menu,
         }
+
+    # ------------------------------------------------------------------
+    # Listados y consultas de comidas autorizadas
+    # ------------------------------------------------------------------
 
     @staticmethod
     def _like(columna, texto):

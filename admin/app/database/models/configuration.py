@@ -6,7 +6,7 @@ que cada valor tenga su tipo real en la base de datos (entero,
 booleano, texto), evitando el casteo manual que exige un modelo
 clave/valor genérico.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.extensions import db
 
@@ -22,7 +22,12 @@ class Configuration(db.Model):
     ``Configuration.obtener()`` en lugar de una consulta arbitraria.
     """
 
+    # ------------------------------------------------------------------
+    # Tabla y columnas
+    # ------------------------------------------------------------------
+
     __tablename__ = "configuracion"
+
     __table_args__ = (
         db.CheckConstraint("items_por_pagina > 0",
                            name="ck_configuracion_items_positivos"),
@@ -30,14 +35,28 @@ class Configuration(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     items_por_pagina = db.Column(db.Integer, nullable=False, default=25)
-    sitio_en_mantenimiento = db.Column(
-        db.Boolean, nullable=False, default=False)
+    sitio_en_mantenimiento = db.Column(db.Boolean, nullable=False, default=False)
     mensaje_mantenimiento = db.Column(
         db.String(255),
         nullable=False,
         default="El sitio se encuentra en mantenimiento. Intente nuevamente más tarde.",
     )
-    fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    fecha_modificacion = db.Column(db.DateTime, onupdate=lambda: datetime.now(timezone.utc))
+
+    # ------------------------------------------------------------------
+    # Representación
+    # ------------------------------------------------------------------
+
+    def __repr__(self):
+        """Representación legible de la configuración para depuración."""
+        return (
+            f"<Configuration items_por_pagina={self.items_por_pagina} "
+            f"sitio_en_mantenimiento={self.sitio_en_mantenimiento}>"
+        )
+
+    # ------------------------------------------------------------------
+    # Búsquedas
+    # ------------------------------------------------------------------
 
     @classmethod
     def obtener(cls):
@@ -51,9 +70,3 @@ class Configuration(db.Model):
             del sistema, o ``None`` si el seed todavía no fue ejecutado.
         """
         return db.session.scalar(db.select(cls).order_by(cls.id).limit(1))
-
-    def __repr__(self):
-        return (
-            f"<Configuration items_por_pagina={self.items_por_pagina} "
-            f"sitio_en_mantenimiento={self.sitio_en_mantenimiento}>"
-        )

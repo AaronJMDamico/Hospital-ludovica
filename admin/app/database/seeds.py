@@ -342,7 +342,7 @@ def seed_rol_permisos():
     """
     permisos = {p.nombre: p for p in Permission.query.all()}
     roles = {r.nombre: r for r in Role.query.all()}
-    admin = Role.query.filter_by(nombre="Administrador").first()
+    admin = Role.find_by_name("Administrador")
     if admin is None:
         raise RuntimeError(
             "El rol Administrador no existe. Ejecutar seed_roles() antes de "
@@ -381,7 +381,7 @@ def seed_usuario_admin():
     apenas se realice el primer login; este seed solo garantiza que exista
     una puerta de entrada al sistema recién desplegado.
     """
-    rol_admin = Role.query.filter_by(nombre="Administrador").first()
+    rol_admin = Role.find_by_name("Administrador")
     if rol_admin is None:
         raise RuntimeError(
             "El rol Administrador no existe. Ejecutar seed_roles() antes de "
