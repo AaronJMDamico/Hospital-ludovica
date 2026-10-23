@@ -240,7 +240,7 @@ class Staff(db.Model):
                         cls.sector_id == sector_id,
                     ),
                     db.and_(
-                        cls.tipo_personal.has(nombre="Residente"),
+                        cls.tipo_personal.has(nombre="residente"),
                         cls.sector_id.is_(None),
                     ),
                 ),

@@ -33,7 +33,7 @@
 		<tbody>
 			{% for tipo in tipos_personal %}
 			<tr class="border-t border-gray-200 odd:bg-white even:bg-gray-100 hover:bg-blue-50">
-				<td class="px-6 py-4 font-medium text-gray-900">{{ tipo.nombre }}</td>
+				<td class="px-6 py-4 font-medium text-gray-900">{{ tipo.nombre|capitalize }}</td>
 				<td class="px-6 py-4">{{ "Sí" if tipo.requiere_sector else "No" }}</td>
 				<td class="px-6 py-4">
 					{% if tipo.id in protegidos %}
@@ -48,7 +48,7 @@
 						        data-delete-url="{{ url_for('staff_types.eliminar', tipo_id=tipo.id) }}"
 						        data-item-name="{{ tipo.nombre }}"
 						        aria-label="Eliminar el tipo de personal {{ tipo.nombre }}"
-						        class="ml-3 font-medium text-red-600 hover:underline">Eliminar</button>
+						        class="ml-3 cursor-pointer font-medium text-red-600 hover:underline">Eliminar</button>
 						{% endif %}
 					{% endif %}
 				</td>

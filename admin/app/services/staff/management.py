@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 CSV_COLUMNS = ["dni", "nombre", "apellido", "tipo_personal", "tipo_menu", "sector"]
 CSV_REQUIRED_COLUMNS = ["dni", "nombre", "apellido", "tipo_personal"]
-MENU_POR_DEFECTO = "General"
+MENU_POR_DEFECTO = "general"
 MAX_FILAS_CSV = 2000
 MAX_CSV_BYTES = 2 * 1024 * 1024
 
@@ -144,8 +144,8 @@ def build_csv_template():
     """
     filas = [
         ",".join(CSV_COLUMNS),
-        "30123456,Juan,Pérez,Personal Fijo,General,Quirofano",
-        "28987654,María,Gómez,Residente,Vegetariano,",
+        "30123456,Juan,Pérez,personal fijo,general,Quirofano",
+        "28987654,María,Gómez,residente,vegetariano,",
     ]
     return "\ufeff" + "\n".join(filas) + "\n"
 

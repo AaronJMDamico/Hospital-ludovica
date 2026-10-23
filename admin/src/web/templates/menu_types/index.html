@@ -32,7 +32,7 @@
 		<tbody>
 			{% for tipo in tipos_menu %}
 			<tr class="border-t border-gray-200 odd:bg-white even:bg-gray-100 hover:bg-blue-50">
-				<td class="px-6 py-4 font-medium text-gray-900">{{ tipo.nombre }}</td>
+				<td class="px-6 py-4 font-medium text-gray-900">{{ tipo.nombre|capitalize }}</td>
 				<td class="px-6 py-4">
 					{% if has_permission("tipo_menu_update") %}
 					<a class="font-medium text-blue-600 hover:underline" href="{{ url_for('menu_types.editar', tipo_id=tipo.id) }}">Editar</a>
@@ -46,7 +46,7 @@
 						        data-delete-url="{{ url_for('menu_types.eliminar', tipo_id=tipo.id) }}"
 						        data-item-name="{{ tipo.nombre }}"
 						        aria-label="Eliminar el tipo de menú {{ tipo.nombre }}"
-						        class="ml-3 font-medium text-red-600 hover:underline">Eliminar</button>
+						        class="ml-3 cursor-pointer font-medium text-red-600 hover:underline">Eliminar</button>
 						{% endif %}
 					{% endif %}
 				</td>
