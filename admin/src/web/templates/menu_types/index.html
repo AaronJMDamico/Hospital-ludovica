@@ -116,11 +116,11 @@
         <form id="catalog-delete-form" method="post" class="mt-5 flex flex-wrap justify-end gap-3">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="button" data-catalog-delete-close
-                    class="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200">
+                    class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200">
                 Cancelar
             </button>
             <button type="submit"
-                    class="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-300">
+			        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-300">
                 Eliminar
             </button>
         </form>
