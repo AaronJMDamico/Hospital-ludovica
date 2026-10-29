@@ -1,21 +1,48 @@
 """Validaciones de dominio para administrar sectores."""
 from app.database.models import Sector, User
 
+# ----------------------------------------------------------------------
+# Constantes
+# ----------------------------------------------------------------------
+
 ROL_JEFE = "Jefe de Servicio"
 
+
+# ----------------------------------------------------------------------
+# Errores
+# ----------------------------------------------------------------------
 
 class SectorError(Exception):
     """La operación de sectores viola una regla de negocio."""
 
 
+# ----------------------------------------------------------------------
+# Consultas y helpers internos
+# ----------------------------------------------------------------------
+
 def jefes_disponibles(sector_id=None):
     """Jefes de Servicio que pueden asignarse al sector indicado."""
     return User.find_available_by_role(ROL_JEFE, sector_id)
+
 
 def jefes_asignados(sector):
     """Usuarios con rol Jefe de Servicio asignados al sector."""
     return [u for u in sector.usuarios if u.rol.nombre == ROL_JEFE]
 
+
+def obtener_sector_activo(sector_id):
+    """Obtiene un sector existente y activo para una nueva asignación."""
+    sector = Sector.find_by_id(sector_id)
+    if sector is None:
+        raise SectorError("El sector indicado no existe.")
+    if not sector.activo:
+        raise SectorError("No se puede utilizar un sector inactivo.")
+    return sector
+
+
+# ----------------------------------------------------------------------
+# Validaciones
+# ----------------------------------------------------------------------
 
 def validar_datos(nombre, descripcion=None, activo=True, sector_id=None):
     """Valida y normaliza los campos del sector sin persistirlos."""
@@ -80,6 +107,18 @@ def validar_jefes(jefe_ids, sector_id=None, sector_activo=None):
     return usuarios
 
 
+def validar_eliminable(sector):
+    """Impide borrar sectores que tengan datos asociados o historial."""
+    if sector.tiene_asociados():
+        raise SectorError(
+            "El sector tiene registros asociados; debe desactivarse en lugar de eliminarse."
+        )
+
+
+# ----------------------------------------------------------------------
+# Alta y modificación
+# ----------------------------------------------------------------------
+
 def crear_sector(nombre, descripcion, activo, jefe_ids):
     """Crea el sector y asocia los jefes validados en una transacción."""
     datos = validar_datos(nombre, descripcion, activo)
@@ -111,23 +150,9 @@ def actualizar_sector(sector, nombre, descripcion, activo, jefe_ids):
     return sector
 
 
-def obtener_sector_activo(sector_id):
-    """Obtiene un sector existente y activo para una nueva asignación."""
-    sector = Sector.find_by_id(sector_id)
-    if sector is None:
-        raise SectorError("El sector indicado no existe.")
-    if not sector.activo:
-        raise SectorError("No se puede utilizar un sector inactivo.")
-    return sector
-
-
-def validar_eliminable(sector):
-    """Impide borrar sectores que tengan datos asociados o historial."""
-    if sector.tiene_asociados():
-        raise SectorError(
-            "El sector tiene registros asociados; debe desactivarse en lugar de eliminarse."
-        )
-
+# ----------------------------------------------------------------------
+# Baja
+# ----------------------------------------------------------------------
 
 def eliminar_sector(sector):
     """Elimina un sector solamente si no tiene registros asociados."""

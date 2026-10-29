@@ -56,11 +56,11 @@ from app.extensions import db
 
 TIPOS_PERSONAL = [
     # (nombre, requiere_sector)
-    ("Residente", False),
-    ("Personal Fijo", True),
+    ("residente", False),
+    ("personal fijo", True),
 ]
 
-TIPOS_MENU = ["General", "Vegetariano", "Celiaco"]
+TIPOS_MENU = ["general", "vegetariano", "celiaco"]
 
 TIPOS_COMIDA = ["Desayuno", "Almuerzo", "Merienda", "Cena"]
 
@@ -203,16 +203,16 @@ SECTORES_DEMO = [
 
 PERSONAL_DEMO = [
     # (sector, dni, nombre, apellido, tipo de menú)
-    ("Quirofano", "90000001", "Lucia", "Fernandez", "General"),
-    ("Quirofano", "90000002", "Martin", "Gomez", "Vegetariano"),
-    ("Laboratorio De Guardia", "90000003", "Sofia", "Ramirez", "General"),
-    ("Laboratorio De Guardia", "90000004", "Diego", "Acosta", "Celiaco"),
-    ("Hemoterapia", "90000005", "Carla", "Benitez", "Vegetariano"),
-    ("Hemoterapia", "90000006", "Pablo", "Sosa", "General"),
-    ("Rayos", "90000007", "Valeria", "Molina", "General"),
-    ("Rayos", "90000008", "Nicolas", "Ibarra", "Celiaco"),
-    ("Esterilizacion", "90000009", "Julieta", "Rios", "Vegetariano"),
-    ("Esterilizacion", "90000010", "Gaston", "Paz", "General"),
+    ("Quirofano", "90000001", "Lucia", "Fernandez", "general"),
+    ("Quirofano", "90000002", "Martin", "Gomez", "vegetariano"),
+    ("Laboratorio De Guardia", "90000003", "Sofia", "Ramirez", "general"),
+    ("Laboratorio De Guardia", "90000004", "Diego", "Acosta", "celiaco"),
+    ("Hemoterapia", "90000005", "Carla", "Benitez", "vegetariano"),
+    ("Hemoterapia", "90000006", "Pablo", "Sosa", "general"),
+    ("Rayos", "90000007", "Valeria", "Molina", "general"),
+    ("Rayos", "90000008", "Nicolas", "Ibarra", "celiaco"),
+    ("Esterilizacion", "90000009", "Julieta", "Rios", "vegetariano"),
+    ("Esterilizacion", "90000010", "Gaston", "Paz", "general"),
 ]
 
 # Cada sector pide dos días: uno en septiembre y otro en octubre (así se
@@ -251,6 +251,33 @@ def _get_or_create(modelo, defaults=None, **filtros):
     return instancia, True
 
 
+def _get_or_create_tipo(modelo, nombre, defaults=None):
+    """Busca o crea un tipo de catálogo con nombre canónico en minúsculas.
+
+    Si encuentra un registro anterior con distinta capitalización, lo
+    normaliza para mantener la misma representación en la base.
+
+    Args:
+        modelo: Modelo ``MenuType`` o ``StaffType``.
+        nombre: Nombre canónico del tipo.
+        defaults: Valores adicionales para una nueva fila.
+
+    Returns:
+        Tupla con el registro encontrado o creado y un booleano que indica
+        si se creó.
+    """
+    nombre = nombre.strip().lower()
+    instancia = db.session.scalar(db.select(modelo).where(
+        db.func.lower(modelo.nombre) == nombre))
+    if instancia is not None:
+        instancia.nombre = nombre
+        return instancia, False
+    instancia = modelo(nombre=nombre, **(defaults or {}))
+    db.session.add(instancia)
+    db.session.flush()
+    return instancia, True
+
+
 # ---------------------------------------------------------------------------
 # Seeds por módulo
 # ---------------------------------------------------------------------------
@@ -259,9 +286,8 @@ def _get_or_create(modelo, defaults=None, **filtros):
 def seed_tipos_personal():
     """Carga los tipos de personal predefinidos (Residente, Personal Fijo)."""
     for nombre, requiere_sector in TIPOS_PERSONAL:
-        _get_or_create(
-            StaffType, nombre=nombre, defaults={
-                "requiere_sector": requiere_sector}
+        _get_or_create_tipo(
+            StaffType, nombre, defaults={"requiere_sector": requiere_sector}
         )
     db.session.commit()
 
@@ -269,7 +295,7 @@ def seed_tipos_personal():
 def seed_tipos_menu():
     """Carga los tipos de menú predefinidos (General, Vegetariano, Celíaco)."""
     for nombre in TIPOS_MENU:
-        _get_or_create(MenuType, nombre=nombre)
+        _get_or_create_tipo(MenuType, nombre)
     db.session.commit()
 
 
@@ -342,7 +368,7 @@ def seed_rol_permisos():
     """
     permisos = {p.nombre: p for p in Permission.query.all()}
     roles = {r.nombre: r for r in Role.query.all()}
-    admin = Role.query.filter_by(nombre="Administrador").first()
+    admin = Role.find_by_name("Administrador")
     if admin is None:
         raise RuntimeError(
             "El rol Administrador no existe. Ejecutar seed_roles() antes de "
@@ -381,7 +407,7 @@ def seed_usuario_admin():
     apenas se realice el primer login; este seed solo garantiza que exista
     una puerta de entrada al sistema recién desplegado.
     """
-    rol_admin = Role.query.filter_by(nombre="Administrador").first()
+    rol_admin = Role.find_by_name("Administrador")
     if rol_admin is None:
         raise RuntimeError(
             "El rol Administrador no existe. Ejecutar seed_roles() antes de "
@@ -416,7 +442,7 @@ def seed_datos_demo():
     sectores y el usuario Administrador.
     """
     admin = User.query.filter_by(email=ADMIN_EMAIL).first()
-    tipo_fijo = StaffType.query.filter_by(nombre="Personal Fijo").first()
+    tipo_fijo = StaffType.query.filter_by(nombre="personal fijo").first()
     if admin is None or tipo_fijo is None:
         raise RuntimeError(
             "Faltan el usuario Administrador o los catálogos. Ejecutar el "
@@ -424,7 +450,7 @@ def seed_datos_demo():
         )
 
     sectores = {s.nombre: s for s in Sector.query.all()}
-    menus = {m.nombre: m for m in MenuType.query.all()}
+    menus = {m.nombre.lower(): m for m in MenuType.query.all()}
     comidas = {c.nombre: c for c in FoodType.query.all()}
     estados = {e.nombre: e for e in RequestState.query.all()}
     condiciones = {c.nombre: c for c in RequestCondition.query.all()}

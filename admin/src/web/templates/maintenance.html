@@ -6,18 +6,30 @@
 	<title>Sitio en mantenimiento</title>
 	<link rel="stylesheet" href="{{ url_for('static', filename='dist/output.css') }}">
 </head>
-<body class="flex items-center justify-center min-h-screen bg-gray-50">
-	<main class="max-w-md p-8 text-center">
-		<h1 class="mb-4 text-2xl font-semibold">Sitio en mantenimiento</h1>
-		<p class="text-gray-700">{{ mensaje }}</p>
+<body class="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+	<main class="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm sm:p-10">
+		<svg class="mx-auto mb-6 h-36 w-44" viewBox="0 0 176 144" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+			<rect x="20" y="14" width="136" height="112" rx="14" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="2"/>
+			<path d="M20 29C20 20.716 26.716 14 35 14H141C149.284 14 156 20.716 156 29V39H20V29Z" fill="#DBEAFE"/>
+			<circle cx="34" cy="27" r="3" fill="#60A5FA"/>
+			<circle cx="45" cy="27" r="3" fill="#93C5FD"/>
+			<circle cx="56" cy="27" r="3" fill="#BFDBFE"/>
+			<path d="M43 57H102M43 69H88" stroke="#93C5FD" stroke-width="5" stroke-linecap="round"/>
+			<path d="M54 92H82" stroke="#BFDBFE" stroke-width="5" stroke-linecap="round"/>
+			<circle cx="116" cy="91" r="24" fill="#DBEAFE" stroke="#3B82F6" stroke-width="3"/>
+			<circle cx="116" cy="91" r="9" fill="white" stroke="#3B82F6" stroke-width="3"/>
+			<path d="M116 59V67M116 115V123M84 91H92M140 91H148M93.4 68.4L99.1 74.1M132.9 107.9L138.6 113.6M138.6 68.4L132.9 74.1M99.1 107.9L93.4 113.6" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/>
+		</svg>
+		<h1 class="mb-3 text-2xl font-semibold text-gray-900">Sitio en mantenimiento</h1>
+		<p class="text-base leading-7 text-gray-700">{{ mensaje }}</p>
 		{% if logueado %}
 		<form method="post" action="{{ url_for('loginController.logout') }}" class="mt-6">
 			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-			<button type="submit" class="inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300">Cerrar sesión</button>
+			<button type="submit" class="inline-block rounded-lg cursor-pointer bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300">Cerrar sesión</button>
 		</form>
 		{% else %}
 		<p class="mt-6">
-			<a href="{{ url_for('loginController.login') }}" class="inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300">Ir al inicio de sesión</a>
+			<a href="{{ url_for('loginController.login') }}" class="inline-block rounded-lg cursor-pointer bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300">Ir al inicio de sesión</a>
 		</p>
 		{% endif %}
 	</main>

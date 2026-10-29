@@ -208,8 +208,8 @@ Servicio de Alimentación y Sector Comedor pueden consultar todos los sectores.
       "nombre": "Ana",
       "apellido": "Pérez",
       "activo": true,
-      "tipo_personal": {"id": 1, "nombre": "Personal Fijo"},
-      "tipo_menu": {"id": 1, "nombre": "General"},
+      "tipo_personal": {"id": 1, "nombre": "personal fijo"},
+      "tipo_menu": {"id": 1, "nombre": "general"},
       "sector": {"id": 3, "nombre": "Sector Comedor"}
     }
   ],
@@ -446,10 +446,11 @@ Devuelve un sector, esté activo o no (para poder consultar datos históricos). 
 
 ### GET /api/menu-types
 
-Lista completa de los tipos de menú (General, Vegetariano y Celiaco).
+Lista completa de los tipos de menú (general, vegetariano y celiaco). Los nombres
+se devuelven en minúsculas.
 
 ```json
-{"items": [{"id": 1, "nombre": "General"}], "total": 1}
+{"items": [{"id": 1, "nombre": "general"}], "total": 1}
 ```
 
 ### GET /api/personnel-types
@@ -457,7 +458,7 @@ Lista completa de los tipos de menú (General, Vegetariano y Celiaco).
 Lista completa de los tipos de personal. `requiere_sector` indica si las personas de ese tipo deben tener un sector asignado.
 
 ```json
-{"items": [{"id": 1, "nombre": "Residente", "requiere_sector": false}], "total": 1}
+{"items": [{"id": 1, "nombre": "residente", "requiere_sector": false}], "total": 1}
 ```
 
 ### GET /api/configuration
@@ -500,7 +501,7 @@ Lista las comidas autorizadas: solo las solicitudes autorizadas de pedidos en es
       "sector": {"id": 3, "nombre": "Quirofano"},
       "persona": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
       "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
-      "tipo_menu": {"id": 1, "nombre": "General"},
+      "tipo_menu": {"id": 1, "nombre": "general"},
       "entregada": false,
       "entrega_id": null
     }
@@ -539,7 +540,7 @@ Devuelve las comidas autorizadas de una persona en una fecha. `person_id` es el 
       "sector": {"id": 3, "nombre": "Quirofano"},
       "persona": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
       "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
-      "tipo_menu": {"id": 1, "nombre": "General"},
+      "tipo_menu": {"id": 1, "nombre": "general"},
       "entregada": true,
       "entrega_id": 5
     }
@@ -582,7 +583,7 @@ Registra en una sola operación la entrega de una comida a una o varias personas
       "autorizacion_detalle_id": 12,
       "persona": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
       "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
-      "tipo_menu": {"id": 1, "nombre": "General"}
+      "tipo_menu": {"id": 1, "nombre": "general"}
     }
   ],
   "total": 1
@@ -619,7 +620,7 @@ Lista las entregas registradas, las más recientes primero. Está paginado segú
           "autorizacion_detalle_id": 12,
           "persona": {"id": 7, "dni": "30111222", "nombre": "Ana", "apellido": "Pérez"},
           "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
-          "tipo_menu": {"id": 1, "nombre": "General"}
+          "tipo_menu": {"id": 1, "nombre": "general"}
         }
       ],
       "total": 1

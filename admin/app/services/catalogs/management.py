@@ -39,9 +39,21 @@ def _exigir_permiso(actor, permiso):
 
 
 def _normalizar_nombre(nombre):
+    """Normaliza y valida el nombre de un tipo de catálogo.
+
+    Args:
+        nombre: Nombre recibido desde el formulario.
+
+    Returns:
+        El nombre sin espacios externos y convertido a minúsculas.
+
+    Raises:
+        CatalogosError: Si el nombre no es texto, está vacío o supera el
+            máximo permitido.
+    """
     if not isinstance(nombre, str):
         raise CatalogosError("El nombre debe ser texto.")
-    nombre = nombre.strip()
+    nombre = nombre.strip().lower()
     if not nombre:
         raise CatalogosError("El nombre no puede estar vacío.")
     if len(nombre) > MAX_NOMBRE:

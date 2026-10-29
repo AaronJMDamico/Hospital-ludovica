@@ -2,7 +2,7 @@
 from datetime import date
 
 COMIDAS = ("Desayuno", "Almuerzo", "Merienda", "Cena")
-MENUS = ("General", "Vegetariano", "Celiaco")
+MENUS = ("general", "vegetariano", "celiaco")
 ESTADOS = ("Confirmado", "Autorizado", "Rechazado")
 PERIODICIDADES = ("diaria", "semanal", "mensual")
 MAX_DIAS_RANGO = 31
@@ -263,7 +263,7 @@ def validar_filtros_pedidos(args):
         menu = _canonizar_opcion(tipo_menu, MENUS)
         if menu is None:
             errores["tipo_menu"] = (
-                "El tipo de menú debe ser General, Vegetariano o Celiaco."
+                "El tipo de menú debe ser general, vegetariano o celiaco."
             )
         else:
             filtros["tipo_menu"] = menu

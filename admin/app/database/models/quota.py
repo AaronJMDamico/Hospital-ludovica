@@ -1,5 +1,6 @@
 """Modelo de cupos de comensales por sector y tipo de comida."""
-from datetime import date, datetime
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func
 from sqlalchemy.orm import selectinload
@@ -8,9 +9,19 @@ from app.extensions import db
 
 
 class Quota(db.Model):
-    """Cantidad máxima de solicitudes regulares para un sector y comida."""
+    """Cantidad máxima de solicitudes regulares para un sector y comida.
+
+    Hay a lo sumo un cupo por combinación de sector y tipo de comida
+    (restricción ``uq_cupo_sector_comida``) y su cantidad debe ser positiva
+    (restricción ``ck_cupo_cantidad_positiva``).
+    """
+
+    # ------------------------------------------------------------------
+    # Tabla y columnas
+    # ------------------------------------------------------------------
 
     __tablename__ = "cupo"
+
     __table_args__ = (
         db.UniqueConstraint(
             "sector_id", "tipo_comida_id", name="uq_cupo_sector_comida"
@@ -20,21 +31,30 @@ class Quota(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     cantidad = db.Column(db.Integer, nullable=False)
-    fecha_creacion = db.Column(
-        db.DateTime, default=datetime.utcnow, nullable=False)
-    fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    fecha_creacion = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    fecha_modificacion = db.Column(db.DateTime, onupdate=lambda: datetime.now(timezone.utc))
 
-    sector_id = db.Column(db.Integer, db.ForeignKey(
-        "sector.id"), nullable=False)
-    tipo_comida_id = db.Column(
-        db.Integer, db.ForeignKey("tipo_comida.id"), nullable=False
-    )
+    sector_id = db.Column(db.Integer, db.ForeignKey("sector.id"), nullable=False)
+    tipo_comida_id = db.Column(db.Integer, db.ForeignKey("tipo_comida.id"), nullable=False)
+
+    # ------------------------------------------------------------------
+    # Relaciones
+    # ------------------------------------------------------------------
 
     sector = db.relationship("Sector", back_populates="cupos")
     tipo_comida = db.relationship("FoodType", back_populates="cupos")
 
+    # ------------------------------------------------------------------
+    # Representación
+    # ------------------------------------------------------------------
+
     def __repr__(self):
+        """Representación legible del cupo para depuración."""
         return f"<Cupo sector_id={self.sector_id} tipo_comida_id={self.tipo_comida_id}>"
+
+    # ------------------------------------------------------------------
+    # Búsquedas por clave (un solo cupo)
+    # ------------------------------------------------------------------
 
     @classmethod
     def find_by_id(cls, quota_id):
@@ -51,6 +71,10 @@ class Quota(db.Model):
             )
         )
 
+    # ------------------------------------------------------------------
+    # Listados y consultas
+    # ------------------------------------------------------------------
+
     @classmethod
     def cantidades_por_sector(cls, sector_id):
         """Devuelve los cupos del sector indexados por tipo de comida."""
@@ -60,6 +84,16 @@ class Quota(db.Model):
             )
         ).all()
         return {tipo_comida_id: cantidad for tipo_comida_id, cantidad in filas}
+
+    @classmethod
+    def find_by_sector(cls, sector_id):
+        """Cupos del sector ordenados por tipo de comida."""
+        return db.session.scalars(
+            db.select(cls)
+            .where(cls.sector_id == sector_id)
+            .options(selectinload(cls.tipo_comida))
+            .order_by(cls.tipo_comida_id)
+        ).all()
 
     @classmethod
     def consulta(cls, sector_id=None, tipo_comida_id=None):
@@ -82,6 +116,10 @@ class Quota(db.Model):
         """Select que no devuelve filas (filtro sin coincidencias)."""
         return db.select(cls).where(False)
 
+    # ------------------------------------------------------------------
+    # Validaciones
+    # ------------------------------------------------------------------
+
     @classmethod
     def existe_combinacion(cls, sector_id, tipo_comida_id, excluir_id=None) -> bool:
         """Indica si otro cupo ya usa esa combinación de sector y comida."""
@@ -92,6 +130,10 @@ class Quota(db.Model):
         if excluir_id is not None:
             consulta = consulta.where(cls.id != excluir_id)
         return db.session.scalar(consulta) is not None
+
+    # ------------------------------------------------------------------
+    # Consumo y bloqueo del cupo
+    # ------------------------------------------------------------------
 
     @classmethod
     def entregadas_hoy(cls, sector_id, tipo_comida_id) -> int:
@@ -105,6 +147,8 @@ class Quota(db.Model):
         from app.database.models.delivery import DeliveryDetail
         from app.database.models.request import Request, RequestDetail
         from app.database.models.catalogues import RequestCondition
+
+        hoy = datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).date()
 
         return int(db.session.scalar(
             db.select(func.count(DeliveryDetail.id))
@@ -125,19 +169,9 @@ class Quota(db.Model):
                 RequestDetail.tipo_comida_id == tipo_comida_id,
                 RequestCondition.nombre == "Regular",
                 Request.sector_id == sector_id,
-                Request.fecha == date.today(),
+                Request.fecha == hoy,
             )
         ) or 0)
-
-    @classmethod
-    def find_by_sector(cls, sector_id):
-        """Cupos del sector ordenados por tipo de comida."""
-        return db.session.scalars(
-            db.select(cls)
-            .where(cls.sector_id == sector_id)
-            .options(selectinload(cls.tipo_comida))
-            .order_by(cls.tipo_comida_id)
-        ).all()
 
     @classmethod
     def cantidad_bloqueada(cls, sector_id: int, tipo_comida_id: int) -> int:

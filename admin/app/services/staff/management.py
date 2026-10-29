@@ -12,14 +12,28 @@ from app.forms.staff.validators import clean_text, validate_staff_data
 
 logger = logging.getLogger(__name__)
 
+# ----------------------------------------------------------------------
+# Constantes de dominio
+# ----------------------------------------------------------------------
+
 CSV_COLUMNS = ["dni", "nombre", "apellido", "tipo_personal", "tipo_menu", "sector"]
 CSV_REQUIRED_COLUMNS = ["dni", "nombre", "apellido", "tipo_personal"]
-MENU_POR_DEFECTO = "General"
+MENU_POR_DEFECTO = "general"
 MAX_FILAS_CSV = 2000
 MAX_CSV_BYTES = 2 * 1024 * 1024
 
 
+# ----------------------------------------------------------------------
+# Catálogos para el formulario
+# ----------------------------------------------------------------------
+
 def get_form_catalogs():
+    """Devuelve los catálogos que alimentan los selects del formulario de personal.
+
+    Returns:
+        dict: con las claves ``tipos_personal``, ``tipos_menu`` y
+        ``sectores`` (solo sectores activos), listos para el template.
+    """
     return {
         "tipos_personal": StaffType.listar(),
         "tipos_menu": MenuType.listar(),
@@ -27,8 +41,19 @@ def get_form_catalogs():
     }
 
 
+# ----------------------------------------------------------------------
+# Reglas de negocio compartidas
+# ----------------------------------------------------------------------
+
 def _build_staff(data):
     """Aplica todas las reglas de negocio y arma (sin persistir) una persona.
+
+    Valida los datos, verifica que el tipo de personal, el tipo de menú y el
+    sector existan, que el sector sea coherente con el tipo de personal y
+    que el DNI no esté en uso.
+
+    Args:
+        data (Mapping): datos crudos del formulario o de una fila del CSV.
 
     Returns:
         tuple[Staff | None, dict]: la instancia lista para agregar a la
@@ -80,6 +105,10 @@ def _build_staff(data):
     return staff, {}
 
 
+# ----------------------------------------------------------------------
+# Alta manual
+# ----------------------------------------------------------------------
+
 def create_staff(data, actor_id):
     """Da de alta una persona del personal y registra la operación.
 
@@ -103,12 +132,20 @@ def create_staff(data, actor_id):
     return staff, {}
 
 
+# ----------------------------------------------------------------------
+# Importación por CSV
+# ----------------------------------------------------------------------
+
 def build_csv_template():
-    """Devuelve el contenido del CSV de ejemplo (con BOM para Excel)."""
+    """Devuelve el contenido del CSV de ejemplo (con BOM para Excel).
+
+    Returns:
+        str: texto del archivo, con el encabezado y dos filas de muestra.
+    """
     filas = [
         ",".join(CSV_COLUMNS),
-        "30123456,Juan,Pérez,Personal Fijo,General,Quirofano",
-        "28987654,María,Gómez,Residente,Vegetariano,",
+        "30123456,Juan,Pérez,personal fijo,general,Quirofano",
+        "28987654,María,Gómez,residente,vegetariano,",
     ]
     return "\ufeff" + "\n".join(filas) + "\n"
 
