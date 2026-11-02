@@ -99,9 +99,12 @@ def listar_tipos_personal():
 
 
 @api_bp.get("/configuration")
-@token_required
 def leer_configuracion():
-    """Devuelve los ajustes generales; cualquier usuario autenticado puede leerlos."""
+    """Devuelve ajustes generales sin requerir autenticación.
+
+    Expone solo parámetros necesarios para las interfaces, de modo que el
+    portal pueda consultar el modo mantenimiento antes del inicio de sesión.
+    """
     config = Configuration.obtener()
     if config is None:
         current_app.logger.error("Falta la fila de configuración del sistema.")
