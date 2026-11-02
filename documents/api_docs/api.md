@@ -8,7 +8,7 @@
 - **URL base**: `/api`. En desarrollo: `http://localhost:5000/api`.
 - **Formato**: todas las respuestas son JSON. Los pedidos con body (por ejemplo el login) deben enviarse con `Content-Type: application/json`.
 - **Fechas**: ISO 8601 en UTC, terminadas en `Z` (por ejemplo `2026-10-11T02:15:30.123456Z`).
-- **Autenticación**: token Bearer en el header `Authorization: Bearer <token>`. Todos los endpoints lo exigen, salvo el login y `/api/health`.
+- **Autenticación**: token Bearer en el header `Authorization: Bearer <token>`. Todos los endpoints lo exigen, salvo el login, `/api/health` y `GET /api/configuration`.
 - **Roles con acceso**: `Jefe de Servicio`, `Servicio de Alimentacion` y `Sector Comedor`. Son los nombres exactos que devuelve la API (sin tilde en "Alimentacion"). Un usuario con otro rol no puede usar la API.
 
 ### Formato de error
@@ -150,7 +150,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/sectors/{id}` | Servicio de Alimentación y Sector Comedor | Devuelve un sector. |
 | GET | `/api/menu-types` | Los tres roles | Lista los tipos de menú. |
 | GET | `/api/personnel-types` | Los tres roles | Lista los tipos de personal. |
-| GET | `/api/configuration` | Usuario autenticado | Devuelve los ajustes generales. |
+| GET | `/api/configuration` | Público | Devuelve los ajustes generales necesarios para las interfaces. |
 | GET | `/api/quotas` | Roles autenticados con permiso de consulta | Lista los cupos (el Jefe de Servicio solo ve los de su sector). |
 | GET | `/api/quotas/{id}` | Roles autenticados con permiso de consulta | Devuelve un cupo (el Jefe de Servicio, solo de su sector). |
 | POST | `/api/quotas` | Servicio de Alimentación | Crea un cupo. |
@@ -463,7 +463,10 @@ Lista completa de los tipos de personal. `requiere_sector` indica si las persona
 
 ### GET /api/configuration
 
-Ajustes generales del sistema que necesitan las interfaces.
+Ajustes generales del sistema que necesitan las interfaces. No requiere autenticación para que el
+portal pueda consultar los parámetros y mostrar el modo mantenimiento antes del login. La respuesta
+no incluye datos sensibles. Este endpoint permanece disponible durante el mantenimiento; los demás
+endpoints de la API responden 503 con el mensaje configurado.
 
 ```json
 {

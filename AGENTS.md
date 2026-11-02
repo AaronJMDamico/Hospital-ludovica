@@ -8,7 +8,11 @@
 
 Repositorio del **Grupo 17** (Proyecto 2026, LINTI - UNLP): aplicación web para digitalizar el
 circuito de solicitud, autorización y entrega de comidas del Servicio de Alimentación y
-Dietética del Hospital "Sor María Ludovica". Todo el código de la app vive en `admin/`.
+Dietética del Hospital "Sor María Ludovica". El repositorio contiene dos aplicaciones:
+
+- `admin/`: aplicación privada Flask/Jinja para el Administrador y backend de la API JSON.
+- `portal/`: SPA pública para Jefe de Servicio, Servicio de Alimentación y Sector Comedor; consume
+  la API de Flask y no accede directamente a PostgreSQL.
 
 Documentación de negocio (leer antes de tocar lógica):
 - `documents/proposito_del_proyecto.md` — objetivos, roles y reglas del dominio.
@@ -16,9 +20,13 @@ Documentación de negocio (leer antes de tocar lógica):
 
 ## 2. Stack tecnológico
 
-**Python** ≥ 3.14 + **Poetry** · **Flask 3** (SQLAlchemy + Flask-Migrate, WTForms/CSRF, sesiones en
-filesystem, bcrypt) · **PostgreSQL** · **Jinja2 + Tailwind CSS 4 + Flowbite** (Node.js solo compila
-el CSS).
+**Backend y aplicación privada (`admin/`)**: **Python** ≥ 3.14 + **Poetry** · **Flask 3**
+(SQLAlchemy + Flask-Migrate, WTForms/CSRF, sesiones en filesystem, bcrypt) · **PostgreSQL** ·
+**Jinja2 + Tailwind CSS 4 + Flowbite** (Node.js compila el CSS de Flask).
+
+**Aplicación pública (`portal/`)**: **JavaScript + Vue 3.5.x + Vite + Vue Router + Pinia** · npm ·
+Tailwind CSS 4, integrado en Vite mediante `@tailwindcss/vite` e importado desde
+`portal/src/assets/main.css`. El portal se comunica con Flask mediante la API JSON.
 
 ## 3. Comandos esenciales
 
@@ -52,6 +60,17 @@ de datos necesita permisos de escritura y de modificación del esquema.
 
 Para despliegues, instalar solo dependencias de la aplicación con `poetry install --only main`.
 
+Los comandos del portal se ejecutan desde `portal/`:
+
+```bash
+npm install       # instala las dependencias del portal según package-lock.json
+npm run dev       # inicia Vite para desarrollo
+npm run build     # genera los archivos estáticos en dist/
+npm run preview   # sirve localmente el build de producción
+```
+
+El portal debe compilarse con `npm run build` antes de desplegarlo. No editar manualmente `portal/dist/`.
+
 ## 4. Arquitectura y convenciones
 
 ### Ubicaciones clave de `admin/`
@@ -70,6 +89,38 @@ Para despliegues, instalar solo dependencias de la aplicación con `poetry insta
 - `src/web/templates/` — Jinja2; componentes y macros reutilizables en `components/` y `macros/`.
 - `static/src/input.css` — fuente de Tailwind; `static/dist/` es generado con npm (no editar a mano).
 - `migrations/versions/` — migraciones de Alembic.
+
+### Ubicaciones clave de `portal/`
+
+- `package.json` y `package-lock.json` — dependencias y scripts de npm. Respetar el requisito del
+  issue de fijar versiones exactas en `package.json` y conservar actualizado el lockfile.
+- `vite.config.js` — plugins y configuración de Vite.
+- `src/main.js` y `src/App.vue` — entrada y raíz de la SPA.
+- `src/router/index.js` — rutas del portal, roles autorizados en `meta.roles` y guard de navegación.
+- `src/views/` — vistas de página; la vista de acceso denegado está en `AccessDeniedView.vue` y se
+  expone en `/403`.
+- `src/request/`, `src/auth/`, `src/delivery/` y `src/reports/` — módulos funcionales organizados
+  con nombres en inglés.
+- `src/components/` — componentes reutilizables; `src/services/` — comunicación con la API;
+  `src/stores/` — estado compartido.
+- `src/assets/` — estilos y recursos fuente. `dist/` es generado por Vite y no se edita a mano.
+
+### Convenciones del portal
+
+1. Vue Router contiene rutas de pantallas del portal, no endpoints Flask. Los endpoints `/api/...`
+   se llaman desde los servicios del portal.
+2. Cada ruta protegida declara `meta.roles` con los nombres exactos de rol devueltos por la API:
+   `Jefe de Servicio`, `Servicio de Alimentacion` y `Sector Comedor`. Las rutas públicas (por
+   ejemplo, login y `/403`) no requieren roles.
+3. El guard del router mejora la navegación, pero no reemplaza los permisos que valida la API.
+   El guard actual espera el usuario en `sessionStorage` bajo la clave `usuario`, con la forma
+   devuelta por la API (`usuario.rol.nombre`). Al implementar o cambiar la sesión, actualizar esta
+   convención junto con el guard.
+4. Centralizar las solicitudes HTTP en `src/services/` (el cliente común previsto por el issue):
+   leer `VITE_API_BASE_URL` del entorno, adjuntar Bearer token cuando corresponda y normalizar los
+   errores de la API. No incluir URLs de API fijas ni credenciales en el código.
+5. Las variables `VITE_*` son visibles para el navegador y no deben contener secretos. Documentar
+   las variables del portal en `portal/.env.example`; no confundirlas con las variables de Flask.
 
 ### Reglas clave
 
