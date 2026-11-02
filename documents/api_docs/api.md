@@ -50,13 +50,15 @@ Se define con variables de entorno (ver `.env.example`).
 |---|---|---|
 | `API_TOKEN_TTL_HOURS` | `8` | Horas de vigencia de un token. Tiene que ser un número positivo; si no, la aplicación no arranca. |
 | `API_CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos para CORS, separados por coma. Vacía deshabilita CORS. No admite `*`: si se define, la aplicación no arranca. |
+| `GOOGLE_CLIENT_ID` | — | Client ID de OAuth 2.0 de Google Identity Services usado para verificar la audiencia (`aud`) de los ID tokens en `POST /api/auth/google`. |
 
 **CORS**: solo se aplica a las rutas `/api`. Se permiten los métodos `GET`, `POST`, `PUT`, `DELETE` y `OPTIONS`, y los headers `Authorization` y `Content-Type`. Un origen que no está en la lista no recibe los headers de CORS.
 
 
 ## 3. Autenticación
 
-El cliente inicia sesión con email y contraseña, recibe un token y lo envía en cada pedido. El token:
+El cliente inicia sesión con email y contraseña (`POST /api/auth/login`) o con una cuenta de Google (`POST /api/auth/google`), 
+recibe un token y lo envía en cada pedido. El token:
 
 - Dura lo configurado en `API_TOKEN_TTL_HOURS`.
 - Se guarda en la base solo como hash (SHA-256); el texto plano se entrega una única vez, en el login.
@@ -104,6 +106,49 @@ Inicia sesión. Es público.
 | 401 | Email o contraseña incorrectos. Es el mismo mensaje si el email no existe. |
 | 403 | La cuenta está bloqueada (solo se informa si la contraseña es correcta) o el rol no tiene acceso a la API (por ejemplo, Administrador). |
 
+### POST /api/auth/google
+
+Inicia sesión mediante Google Identity Services verificando el ID token en el servidor. Es público.
+
+El servidor valida con `google-auth` la firma, el emisor (`accounts.google.com` / `https://accounts.google.com`), el vencimiento (`exp`/`iat`) y que la audiencia (`aud`) coincida con `GOOGLE_CLIENT_ID`. Luego comprueba que el email esté verificado por Google y corresponda a un usuario ya registrado en el sistema, activo y con rol operativo (no realiza alta automática de usuarios).
+
+**Body**
+
+```json
+{"id_token": "eyJhbGciOiJSUzI1NiIs..."}
+```
+
+- `id_token`: texto obligatorio (JWT emitido por Google Identity Services), hasta 4096 caracteres.
+
+**Respuesta 200**
+
+Devuelve exactamente la misma estructura que `POST /api/auth/login` (`token`, `tipo`, `expira` y `usuario`).
+
+```json
+{
+  "token": "u3Gq...",
+  "tipo": "Bearer",
+  "expira": "2026-10-11T02:15:30.123456Z",
+  "usuario": {
+    "id": 3,
+    "nombre": "Ana",
+    "apellido": "Pérez",
+    "email": "ana.perez@hospital.gob.ar",
+    "rol": {"id": 2, "nombre": "Jefe de Servicio"},
+    "sector": {"id": 5, "nombre": "Quirofano"}
+  }
+}
+```
+
+**Errores**
+
+| Código | Motivo |
+|---|---|
+| 400 | El body no es un objeto JSON, o `id_token` falta, está vacío o supera el largo máximo (`detalles` indica el campo). |
+| 401 | El ID token de Google es inválido o está vencido (firma inválida, emisor incorrecto, expirado o audiencia distinta de `GOOGLE_CLIENT_ID`). |
+| 403 | El email de Google no está verificado, no pertenece a un usuario registrado, la cuenta está desactivada/bloqueada o el usuario tiene rol `Administrador`. |
+| 503 | `GOOGLE_CLIENT_ID` no está configurado en el servidor o no se pudieron obtener los certificados públicos de Google. |
+
 ### POST /api/auth/logout
 
 Cierra la sesión: revoca el token usado en el pedido. Las demás sesiones del usuario siguen activas.
@@ -144,6 +189,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 |---|---|---|---|
 | GET | `/api/health` | Público | Verifica que la API está activa. |
 | POST | `/api/auth/login` | Público | Inicia sesión y devuelve un token. |
+| POST | `/api/auth/google` | Público | Inicia sesión con un ID token de Google y devuelve un token. |
 | POST | `/api/auth/logout` | Usuario autenticado | Revoca el token usado. |
 | GET | `/api/auth/me` | Usuario autenticado | Devuelve el usuario del token. |
 | GET | `/api/sectors` | Servicio de Alimentación y Sector Comedor | Lista los sectores. |
