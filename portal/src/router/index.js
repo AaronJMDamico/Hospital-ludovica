@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import AccessDeniedView from '../views/AccessDeniedView.vue'
+import LoginView from '../views/LoginView.vue'
+import { getToken, getUsuario } from '../services/tokenStorage'
 
 /** Roles operativos que pueden utilizar el portal. */
 export const roles = {
@@ -18,6 +20,12 @@ const router = createRouter({
   // Para permitir varios roles, incluirlos en el arreglo: [roles.jefeServicio, roles.servicioAlimentacion].
   routes: [
     {
+      path: '/login',
+      name: 'login',
+      component: LoginView,
+      meta: { public: true },
+    },
+    {
       path: '/',
       name: 'home',
       component: HomeView,
@@ -34,34 +42,39 @@ const router = createRouter({
       path: '/403',
       name: 'forbidden',
       component: AccessDeniedView,
+      meta: { public: true },
+    },
+    {
+      path: '/prueba-http',
+      name: 'http-test',
+      component: () => import('../views/HttpClientTestView.vue'),
+      meta: { public: true },
     },
   ],
 })
 
 /**
  * Bloquea rutas sin sesión y redirige a acceso denegado si el rol no está autorizado.
- * El usuario se espera en sessionStorage con la estructura devuelta por la API.
+ * La sesión se obtiene del módulo de almacenamiento con la estructura devuelta por la API.
  */
 router.beforeEach((to) => {
-  const rolesPermitidos = to.meta.roles
+  if (to.meta.public) return true
 
-  if (!rolesPermitidos) return true
+  const rolesPermitidos = to.meta.roles ?? []
+  if (rolesPermitidos.length === 0) return { name: 'forbidden' }
 
-  try {
-    const usuarioGuardado = sessionStorage.getItem('usuario')
-    if (!usuarioGuardado) return false
-
-    const usuario = JSON.parse(usuarioGuardado)
-    const rolUsuario = usuario?.rol?.nombre
-
-    if (!rolesPermitidos.includes(rolUsuario)) {
-      return { name: 'forbidden' }
-    }
-
-    return true
-  } catch {
-    return false
+  const usuario = getUsuario()
+  if (!getToken() || !usuario) {
+    return { name: 'login', query: { redirect: to.fullPath } }
   }
+
+  const rolUsuario = usuario?.rol?.nombre
+
+  if (!rolesPermitidos.includes(rolUsuario)) {
+    return { name: 'forbidden' }
+  }
+
+  return true
 })
 
 export default router
