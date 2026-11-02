@@ -9,10 +9,20 @@ from app.database.models.user import User
 from app.services.api.api_token import emitir_token, revocar_token
 from app.utils.api.decorators import MENSAJE_ROL, ROLES_API, token_required
 from app.utils.api.errors import api_error
-from app.utils.api.validators.auth import validar_login
+from app.services.api.google_auth import (
+    GoogleNoDisponible,
+    GoogleTokenInvalido,
+    UsuarioGoogleRechazado,
+    obtener_usuario_operativo,
+    verificar_id_token,
+)
+from app.utils.api.validators.auth import validar_login, validar_login_google
+
 
 _MENSAJE_CREDENCIALES = "Correo electrónico o contraseña incorrectos"
 _MENSAJE_BLOQUEADO = "Tu cuenta está desactivada. Contactá al administrador."
+_MENSAJE_GOOGLE_INVALIDO = "El token de Google es inválido o está vencido."
+_MENSAJE_GOOGLE_NO_DISPONIBLE = "El inicio de sesión con Google no está disponible en este momento."
 
 # Hash ficticio para verificar la contraseña cuando el email no existe:
 # así el tiempo de respuesta no revela si el usuario existe o no.
@@ -40,6 +50,28 @@ def _serializar_usuario(usuario):
     }
 
 
+def _respuesta_token(usuario):
+    """Emite un token Bearer y arma la respuesta de login de la API.
+
+    Compartida por el login con contraseña y el login con Google para
+    que ambos devuelvan exactamente el mismo cuerpo.
+
+    Args:
+        usuario: Usuario ya autenticado y habilitado para usar la API.
+
+    Returns:
+        Tupla ``(respuesta JSON, 200)`` con el token, su tipo, su
+        vencimiento en UTC y el usuario serializado.
+    """
+    token, registro = emitir_token(usuario)
+    return jsonify({
+        "token": token,
+        "tipo": "Bearer",
+        "expira": registro.fecha_expiracion.isoformat() + "Z",
+        "usuario": _serializar_usuario(usuario),
+    }), 200
+
+
 @api_bp.post("/auth/login")
 def login():
     """Autentica con email y contraseña y emite un token Bearer.
@@ -62,14 +94,47 @@ def login():
     if usuario.rol.nombre not in ROLES_API:
         current_app.logger.warning("Login de API rechazado: rol sin acceso.")
         return api_error(403, MENSAJE_ROL)
-    token, registro = emitir_token(usuario)
     current_app.logger.info("Login de API exitoso (usuario_id=%s).", usuario.id)
-    return jsonify({
-        "token": token,
-        "tipo": "Bearer",
-        "expira": registro.fecha_expiracion.isoformat() + "Z",
-        "usuario": _serializar_usuario(usuario),
-    }), 200
+    return _respuesta_token(usuario)
+
+
+@api_bp.post("/auth/google")
+def login_google():
+    """Autentica con un ID token de Google Identity Services.
+
+    Es un endpoint público: no requiere token Bearer ni sesión web.
+    Verifica en el servidor la firma, el emisor, el vencimiento y la
+    audiencia del ID token antes de evaluar al usuario.
+
+    Returns:
+        Respuesta JSON: 200 con el token Bearer y el usuario; 400 si falta
+        el ID token; 401 si es inválido o está vencido; 403 si el email no
+        está verificado o el usuario no existe, está bloqueado o es
+        Administrador; 503 si la verificación no está disponible.
+    """
+    cuerpo = request.get_json(silent=True)
+    datos, errores = validar_login_google(cuerpo)
+    if errores:
+        return api_error(400, "Solicitud inválida", detalles=errores)
+    try:
+        claims = verificar_id_token(
+            datos["id_token"],
+            client_id=current_app.config.get("GOOGLE_CLIENT_ID"),
+        )
+    except GoogleNoDisponible as error:
+        current_app.logger.error("Login con Google no disponible: %s", error)
+        return api_error(503, _MENSAJE_GOOGLE_NO_DISPONIBLE)
+    except GoogleTokenInvalido as error:
+        current_app.logger.warning("Login con Google rechazado: %s", error)
+        return api_error(401, _MENSAJE_GOOGLE_INVALIDO)
+
+    try:
+        usuario = obtener_usuario_operativo(claims)
+    except UsuarioGoogleRechazado as error:
+        current_app.logger.warning("Login con Google rechazado: %s", error)
+        return api_error(403, str(error))
+    current_app.logger.info("Login con Google exitoso (usuario_id=%s).", usuario.id)
+    return _respuesta_token(usuario)
 
 
 @api_bp.post("/auth/logout")
