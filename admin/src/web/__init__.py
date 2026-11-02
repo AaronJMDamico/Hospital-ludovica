@@ -71,6 +71,9 @@ def create_app(env="development", static_folder="../../static"):
     app = Flask(__name__, static_folder=static_folder)
 
     app.config.from_object(app_configs[env])
+    app.config["API_TOKEN_TTL_HOURS"] = _ttl_token_horas()
+    if os.environ.get("GOOGLE_CLIENT_ID"):
+        app.config["GOOGLE_CLIENT_ID"] = os.environ["GOOGLE_CLIENT_ID"].strip()
 
     db.init_app(app)
     migrate.init_app(app, db)

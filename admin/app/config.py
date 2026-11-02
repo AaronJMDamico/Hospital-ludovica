@@ -24,6 +24,7 @@ class Config:
         "DATABASE_URL",
         "postgresql+psycopg://postgres:postgres@localhost:5432/alimentacion",
     )
+    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
 
     # Sesiones del lado del servidor (Flask-Session).
     SESSION_TYPE = "filesystem"
