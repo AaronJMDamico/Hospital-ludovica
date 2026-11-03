@@ -5,11 +5,8 @@ Un pedido en estado Confirmado está pendiente. Resolverlo agrega filas
 las solicitudes originales (``RequestDetail``) nunca se modifican.
 """
 from sqlalchemy.exc import IntegrityError
-
 from app.database.models import Authorization, AuthorizationDetail, Request
 from app.database.models.catalogues import RequestState
-from app.extensions import db
-from app.services.audit import registrar_operacion
 from app.services.users.management import ReglaError
 from app.utils.api.validators.authorization_validators import validar_decisiones, validar_motivo
 
@@ -61,7 +58,7 @@ class AutorizacionDatosError(AutorizacionError):
 
 def _estado(nombre):
     """Devuelve el estado de pedido con ese nombre (debe estar seedado)."""
-    estado = RequestState.por_nombre(nombre)
+    estado = RequestState.find_by_name(nombre)
     if estado is None:
         raise RuntimeError(f"Falta el estado de pedido '{nombre}' en el seed.")
     return estado
@@ -87,7 +84,7 @@ def fechas_con_pedidos(filtros, pagina, por_pagina):
 
 def obtener_pedido(pedido_id):
     """Devuelve un pedido por id o lanza ``PedidoNoEncontradoError``."""
-    pedido = Request.por_id(pedido_id)
+    pedido = Request.find_by_id(pedido_id)
     if pedido is None:
         raise PedidoNoEncontradoError()
     return pedido
@@ -127,70 +124,45 @@ def resolver_pedido(actor, pedido_id, solicitudes):
     error no se guarda nada. Devuelve el pedido actualizado.
     """
     _exigir_permiso(actor, PERMISO_AUTORIZAR)
-    try:
-        pedido = _pedido_pendiente(pedido_id)
-        decisiones, errores = validar_decisiones(solicitudes)
-        if errores:
-            raise AutorizacionDatosError("Solicitud inválida", errores)
-        ids_pedido = {detalle.id for detalle in pedido.detalles}
-        ajenas = sorted(set(decisiones) - ids_pedido)
-        if ajenas:
-            raise AutorizacionDatosError(
-                "Hay solicitudes que no pertenecen al pedido.",
-                {"detalle_ids": ajenas},
-            )
-        faltantes = sorted(ids_pedido - set(decisiones))
-        if faltantes:
-            raise AutorizacionDatosError(
-                "Faltan decisiones para solicitudes del pedido.",
-                {"detalle_ids": faltantes},
-            )
-        autorizacion = Authorization(pedido_id=pedido.id, usuario_id=actor.id)
-        db.session.add(autorizacion)
-        db.session.flush()
-        for detalle_id, autorizada in decisiones.items():
-            db.session.add(AuthorizationDetail(
-                autorizacion_id=autorizacion.id,
-                pedido_detalle_id=detalle_id,
-                autorizada=autorizada,
-            ))
-        pedido.estado_pedido_id = _estado(ESTADO_AUTORIZADO).id
-        cantidad = sum(1 for valor in decisiones.values() if valor)
-        registrar_operacion(
-            actor.id, "pedido", pedido.id, "autorizar",
-            {"autorizadas": cantidad, "no_autorizadas": len(
-                decisiones) - cantidad},
+    pedido = _pedido_pendiente(pedido_id)
+    decisiones, errores = validar_decisiones(solicitudes)
+    if errores:
+        raise AutorizacionDatosError("Solicitud inválida", errores)
+    ids_pedido = {detalle.id for detalle in pedido.detalles}
+    ajenas = sorted(set(decisiones) - ids_pedido)
+    if ajenas:
+        raise AutorizacionDatosError(
+            "Hay solicitudes que no pertenecen al pedido.",
+            {"detalle_ids": ajenas},
         )
-        db.session.commit()
+    faltantes = sorted(ids_pedido - set(decisiones))
+    if faltantes:
+        raise AutorizacionDatosError(
+            "Faltan decisiones para solicitudes del pedido.",
+            {"detalle_ids": faltantes},
+        )
+    estado_aut = _estado(ESTADO_AUTORIZADO)
+    try:
+        Authorization.registrar_autorizacion(
+            pedido, actor.id, decisiones, estado_aut.id
+        )
     except IntegrityError:
-        db.session.rollback()
         raise PedidoYaResueltoError("El pedido ya fue resuelto.")
-    except Exception:
-        db.session.rollback()
-        raise
-    return Request.por_id(pedido_id)
+    return Request.find_by_id(pedido_id)
 
 
 def rechazar_pedido(actor, pedido_id, motivo=None):
     """Rechaza un pedido completo, con motivo opcional. Devuelve el pedido."""
     _exigir_permiso(actor, PERMISO_RECHAZAR)
+    pedido = _pedido_pendiente(pedido_id)
+    motivo, error = validar_motivo(motivo)
+    if error:
+        raise AutorizacionDatosError("Solicitud inválida", [error])
+    estado_rech = _estado(ESTADO_RECHAZADO)
     try:
-        pedido = _pedido_pendiente(pedido_id)
-        motivo, error = validar_motivo(motivo)
-        if error:
-            raise AutorizacionDatosError("Solicitud inválida", [error])
-        db.session.add(Authorization(
-            pedido_id=pedido.id, usuario_id=actor.id, motivo_rechazo=motivo
-        ))
-        pedido.estado_pedido_id = _estado(ESTADO_RECHAZADO).id
-        registrar_operacion(
-            actor.id, "pedido", pedido.id, "rechazar", {"motivo": motivo}
+        Authorization.registrar_rechazo(
+            pedido, actor.id, motivo, estado_rech.id
         )
-        db.session.commit()
     except IntegrityError:
-        db.session.rollback()
         raise PedidoYaResueltoError("El pedido ya fue resuelto.")
-    except Exception:
-        db.session.rollback()
-        raise
-    return Request.por_id(pedido_id)
+    return Request.find_by_id(pedido_id)

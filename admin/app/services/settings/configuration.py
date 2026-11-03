@@ -1,7 +1,5 @@
 """Servicio de ajustes del sistema: lectura, valores por defecto y escritura validada."""
 from app.database.models import Configuration
-from app.extensions import db
-from app.services.audit import registrar_operacion
 from app.services.users.management import ReglaError
 
 PERMISO_ACTUALIZAR = "configuracion_update"
@@ -18,6 +16,7 @@ class AjustesPermisoError(ReglaError):
 
 
 def _validar_items(valor):
+    """Validar los valores de elementos por página."""
     if isinstance(valor, bool) or not isinstance(valor, int):
         raise AjustesError(
             "Los elementos por página deben ser un número entero.")
@@ -29,12 +28,14 @@ def _validar_items(valor):
 
 
 def _validar_mantenimiento(valor):
+    """Validar los valores para el modo mantenimiento."""
     if not isinstance(valor, bool):
         raise AjustesError("El modo mantenimiento debe ser verdadero o falso.")
     return valor
 
 
 def _validar_mensaje(valor):
+    """Validar los mensajes de mantenimiento."""
     if not isinstance(valor, str):
         raise AjustesError("El mensaje de mantenimiento debe ser texto.")
     valor = valor.strip()
@@ -94,12 +95,5 @@ def actualizar_ajustes(actor, **cambios):
     if not diffs:
         return config
 
-    try:
-        registrar_operacion(
-            actor.id, "configuracion", config.id, "actualizar", diffs
-        )
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        raise
+    config.guardar_con_auditoria(actor.id, diffs)
     return config

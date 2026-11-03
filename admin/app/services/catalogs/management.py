@@ -10,8 +10,6 @@ from app.database.models import (
     MenuType,
     StaffType,
 )
-from app.extensions import db
-from app.services.audit import registrar_operacion
 from app.services.users.management import ReglaError
 
 PERMISO_MENU_NEW = "tipo_menu_new"
@@ -33,6 +31,7 @@ class CatalogosPermisoError(ReglaError):
 
 
 def _exigir_permiso(actor, permiso):
+    """Verifica que el usuario cuente con el permiso requerido."""
     if actor is None or not actor.has_permission(permiso):
         raise CatalogosPermisoError(
             "No tiene permiso para modificar este catálogo.")
@@ -63,24 +62,17 @@ def _normalizar_nombre(nombre):
 
 
 def _exigir_unico(modelo, nombre, excluir_id=None):
+    """Verifica que el nombre normalizado no esté en uso en el catálogo."""
     if modelo.existe_con_nombre(nombre, excluir_id=excluir_id):
         raise CatalogosError(
             f'Ya existe un registro con el nombre "{nombre}".')
 
 
 def _exigir_booleano(valor, campo):
+    """Verifica que el valor recibido sea estrictamente booleano."""
     if not isinstance(valor, bool):
         raise CatalogosError(f"El campo {campo} debe ser verdadero o falso.")
     return valor
-
-
-def _guardar(actor, entidad, entidad_id, accion, detalle):
-    try:
-        registrar_operacion(actor.id, entidad, entidad_id, accion, detalle)
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        raise
 
 
 def _referencias_tipo_menu(tipo_id):
@@ -99,11 +91,7 @@ def crear_tipo_menu(actor, nombre):
     _exigir_permiso(actor, PERMISO_MENU_NEW)
     nombre = _normalizar_nombre(nombre)
     _exigir_unico(MenuType, nombre)
-    tipo = MenuType(nombre=nombre)
-    db.session.add(tipo)
-    db.session.flush()
-    _guardar(actor, "tipo_menu", tipo.id, "crear", {"nombre": nombre})
-    return tipo
+    return MenuType.crear_con_auditoria(actor.id, nombre)
 
 
 def actualizar_tipo_menu(actor, tipo_id, nombre):
@@ -117,9 +105,7 @@ def actualizar_tipo_menu(actor, tipo_id, nombre):
     anterior = tipo.nombre
     if anterior == nombre:
         return tipo
-    tipo.nombre = nombre
-    _guardar(actor, "tipo_menu", tipo.id, "actualizar",
-             {"nombre": {"anterior": anterior, "nuevo": nombre}})
+    tipo.actualizar_con_auditoria(actor.id, anterior, nombre)
     return tipo
 
 
@@ -134,9 +120,7 @@ def eliminar_tipo_menu(actor, tipo_id):
         raise CatalogosError(
             "No se puede eliminar porque está en uso en: "
             + ", ".join(usos) + ".")
-    nombre = tipo.nombre
-    db.session.delete(tipo)
-    _guardar(actor, "tipo_menu", tipo_id, "eliminar", {"nombre": nombre})
+    tipo.eliminar_con_auditoria(actor.id)
 
 
 # ---------------------------------------------------------------------------
@@ -150,12 +134,7 @@ def crear_tipo_personal(actor, nombre, requiere_sector):
     nombre = _normalizar_nombre(nombre)
     requiere_sector = _exigir_booleano(requiere_sector, "requiere_sector")
     _exigir_unico(StaffType, nombre)
-    tipo = StaffType(nombre=nombre, requiere_sector=requiere_sector)
-    db.session.add(tipo)
-    db.session.flush()
-    _guardar(actor, "tipo_personal", tipo.id, "crear",
-             {"nombre": nombre, "requiere_sector": requiere_sector})
-    return tipo
+    return StaffType.crear_con_auditoria(actor.id, nombre, requiere_sector)
 
 
 def actualizar_tipo_personal(actor, tipo_id, nombre, requiere_sector):
@@ -182,7 +161,7 @@ def actualizar_tipo_personal(actor, tipo_id, nombre, requiere_sector):
         tipo.requiere_sector = requiere_sector
     if not diffs:
         return tipo
-    _guardar(actor, "tipo_personal", tipo.id, "actualizar", diffs)
+    tipo.actualizar_con_auditoria(actor.id, diffs)
     return tipo
 
 
@@ -198,6 +177,4 @@ def eliminar_tipo_personal(actor, tipo_id):
     if StaffType.ids_en_uso() & {tipo.id}:
         raise CatalogosError(
             "No se puede eliminar porque está en uso en: personal.")
-    nombre = tipo.nombre
-    db.session.delete(tipo)
-    _guardar(actor, "tipo_personal", tipo_id, "eliminar", {"nombre": nombre})
+    tipo.eliminar_con_auditoria(actor.id)
