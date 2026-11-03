@@ -15,6 +15,7 @@ from app.utils.decorators import admin_permission_required
 @settings_bp.route("/", methods=["GET", "POST"])
 @admin_permission_required("configuracion_show")
 def index():
+    """Muestra y procesa el formulario de parámetros generales del sistema."""
     puede_editar = g.current_user.has_permission("configuracion_update")
     form = SettingsForm(obj=obtener_ajustes())
     if form.validate_on_submit():

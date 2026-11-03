@@ -1,17 +1,12 @@
 """Endpoints de entregas de comidas del Sector Comedor."""
 from flask import g, jsonify, request
-
 from app.controllers.api import api_bp
 from app.database.models import Delivery
-from app.extensions import db
 from app.services.api.deliveries import (
     ErrorEntrega,
     buscar_entregas,
     registrar_entrega,
 )
-
-"""Endpoints de resumen de entregas de la API."""
-
 from app.services.summaries import (
     ResumenError,
     ResumenPermisoError,
@@ -20,6 +15,7 @@ from app.services.summaries import (
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 from app.utils.api.validators.deliveries import validar_entrega, validar_filtros_entregas
+
 
 def _serializar_persona(persona):
     """Serializa a una persona (personal)."""
@@ -91,7 +87,7 @@ def listar_entregas():
 @api_permission_required("entrega_show")
 def detalle_entrega(delivery_id):
     """Devuelve el detalle completo de una entrega."""
-    entrega = db.session.get(Delivery, delivery_id)
+    entrega = Delivery.find_by_id(delivery_id)
     if entrega is None:
         return api_error(404, "El recurso no existe")
     return jsonify(_serializar_entrega(entrega)), 200

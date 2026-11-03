@@ -2,11 +2,9 @@
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
-
 from flask import current_app
-
 from app.database.models import AccessToken
-from app.extensions import db
+
 
 TOKEN_BYTES = 32
 
@@ -35,15 +33,12 @@ def emitir_token(usuario) -> tuple[str, AccessToken]:
     token = secrets.token_urlsafe(TOKEN_BYTES)
     ahora = _ahora_utc()
     ttl_horas = current_app.config.get("API_TOKEN_TTL_HOURS", 8)
-    registro = AccessToken(
+    registro = AccessToken.crear(
         token_hash=hash_token(token),
         usuario_id=usuario.id,
         fecha_creacion=ahora,
         fecha_expiracion=ahora + timedelta(hours=ttl_horas),
-        revocado=False,
     )
-    db.session.add(registro)
-    db.session.commit()
     return token, registro
 
 
@@ -57,11 +52,7 @@ def obtener_token_valido(token: str | None) -> AccessToken | None:
     try:
         if not isinstance(token, str) or not token:
             return None
-        registro = db.session.scalar(
-            db.select(AccessToken).where(
-                AccessToken.token_hash == hash_token(token)
-            )
-        )
+        registro = AccessToken.por_hash(hash_token(token))
         if registro is None:
             return None
         if registro.revocado:
@@ -77,8 +68,7 @@ def obtener_token_valido(token: str | None) -> AccessToken | None:
 
 def revocar_token(registro: AccessToken) -> None:
     """Marca el token como revocado. Es idempotente y solo afecta a ese registro."""
-    registro.revocado = True
-    db.session.commit()
+    registro.revocar()
 
 
 def extraer_token_bearer(encabezado: str | None) -> str | None:

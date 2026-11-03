@@ -5,6 +5,7 @@ from app.controllers.staff import staff_bp
 from app.database.models import Staff
 from app.forms.staff.update import SIN_VALOR, StaffUpdateForm, load_choices
 from app.utils.decorators import permission_required
+from app.services.staff.management import update_staff
 
 
 @staff_bp.route("/<int:staff_id>/editar", methods=["GET", "POST"])
@@ -30,22 +31,10 @@ def update(staff_id):
         form.usuario_id.data = staff.usuario_id or SIN_VALOR
         form.activo.data = int(staff.activo)
 
-    form_valid = form.validate_on_submit()
-
-    if form.is_submitted():
-        dni_data = (form.dni.data or "").strip()
-        if dni_data and Staff.dni_en_uso(dni_data, excluir_id=staff.id):
-            form.dni.errors.append("El DNI ya está registrado por otro miembro del personal.")
-
-        if form.usuario_id.data and Staff.usuario_en_uso(form.usuario_id.data, excluir_id=staff.id):
-            form.usuario_id.errors.append("Ese usuario ya está asociado a otra persona.")
-
-        hay_errores = any(field.errors for field in form)
-        if not form_valid or hay_errores:
-            return render_template("staff/update.html", form=form, staff=staff)
-
+    if form.validate_on_submit():
         try:
-            staff.actualizar(
+            errores = update_staff(
+                staff,
                 nombre=form.nombre.data,
                 apellido=form.apellido.data,
                 dni=form.dni.data,
@@ -57,6 +46,11 @@ def update(staff_id):
             )
         except Exception:
             flash("No fue posible actualizar el personal. Error interno.", "danger")
+            return render_template("staff/update.html", form=form, staff=staff)
+
+        if errores:
+            for campo, mensaje in errores.items():
+                getattr(form, campo).errors.append(mensaje)
             return render_template("staff/update.html", form=form, staff=staff)
 
         flash("Personal actualizado correctamente.", "success")

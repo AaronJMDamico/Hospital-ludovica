@@ -47,6 +47,7 @@ class PedidoForm(FlaskForm):
     items = FieldList(FormField(ItemPedidoForm), min_entries=1, max_entries=MAX_ITEMS)
 
     def validate_items(self, field):
+        """Verifica que no se repita la misma persona y tipo de comida."""
         vistos = set()
         for item in field:
             clave = (item.persona_id.data, item.tipo_comida.data)

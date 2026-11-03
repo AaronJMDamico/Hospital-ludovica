@@ -1,3 +1,4 @@
+"""Validadores de entrada para el módulo de comidas autorizadas de la API."""
 from datetime import datetime, date
 
 

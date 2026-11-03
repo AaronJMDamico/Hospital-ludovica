@@ -1,3 +1,4 @@
+"""Validadores de entrada para el módulo de entregas de la API."""
 from datetime import datetime
 
 PERSONAS_ENTREGA_MAX = 100

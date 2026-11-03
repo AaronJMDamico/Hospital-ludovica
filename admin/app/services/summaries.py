@@ -184,10 +184,12 @@ def _parsear_filtros(args) -> Filtros:
 # --------------------------------------------------------------------------
 
 def _es_jefe_de_servicio(actor) -> bool:
+    """Indica si el usuario tiene el rol Jefe de Servicio."""
     return _rol_nombre(actor) == ROL_JEFE_SERVICIO
 
 
 def _rol_nombre(actor):
+    """Devuelve el nombre del rol del usuario o cadena vacía."""
     return actor.rol.nombre if actor is not None and actor.rol else None
 
 
@@ -358,6 +360,7 @@ def obtener_resumen_entregas_diarias(actor, args):
     }
 
 def opciones_filtros(actor):
+    """Devuelve las listas de opciones disponibles para los filtros de resúmenes."""
     es_jefe = _es_jefe_de_servicio(actor)
     return {
         "sectores": [] if es_jefe else Sector.all_active(),

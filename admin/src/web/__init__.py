@@ -1,3 +1,4 @@
+"""Crea y configura la instancia principal de la aplicación Flask."""
 import math
 import os
 from datetime import timedelta
@@ -134,7 +135,7 @@ def create_app(env="development", static_folder="../../static"):
 
         user_id = session.get("user_id")
         if user_id:
-            user = db.session.get(User, user_id)
+            user = User.find_by_id(user_id)
             if user and user.activo:
                 g.current_user = user
             else:

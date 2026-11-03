@@ -1,3 +1,4 @@
+"""Controlador para el alta individual de personal."""
 from flask import request, g, flash, redirect, url_for, render_template
 
 from app.controllers.staff import staff_bp

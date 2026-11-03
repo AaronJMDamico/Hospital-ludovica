@@ -4,8 +4,7 @@ from flask import render_template, flash, redirect, url_for
 from app.controllers.user import user_bp
 from app.forms.user.create import UserCreateForm
 from app.forms.user.choices import load_choices
-from app.services.users import management
-from app.services.users.management import ReglaError
+from app.services.users.management import ReglaError, crear_usuario
 from app.utils.decorators import admin_permission_required
 
 
@@ -18,7 +17,7 @@ def create():
 
     if form.validate_on_submit():
         try:
-            management.crear_usuario(
+            crear_usuario(
                 email=form.email.data,
                 nombre=form.nombre.data,
                 apellido=form.apellido.data,
