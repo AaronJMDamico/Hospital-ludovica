@@ -97,6 +97,91 @@ class Staff(db.Model):
         self.activo = False
         self.save()
 
+    def modificar_con_auditoria(self, actor_id: int, *, dni: str, nombre: str,
+                                apellido: str, tipo_personal_id: int,
+                                tipo_menu_id: int, sector_id: int | None) -> None:
+        """Actualiza los datos, registra la operación en auditoría y confirma."""
+        anterior = {
+            "dni": self.dni,
+            "nombre": self.nombre,
+            "apellido": self.apellido,
+            "tipo_personal_id": self.tipo_personal_id,
+            "tipo_menu_id": self.tipo_menu_id,
+            "sector_id": self.sector_id,
+        }
+        self.dni = dni
+        self.nombre = nombre
+        self.apellido = apellido
+        self.tipo_personal_id = tipo_personal_id
+        self.tipo_menu_id = tipo_menu_id
+        self.sector_id = sector_id
+        try:
+            db.session.flush()
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="personal",
+                entidad_id=self.id,
+                accion="modificar",
+                detalle={
+                    "anterior": anterior,
+                    "nuevo": {
+                        "dni": self.dni,
+                        "nombre": self.nombre,
+                        "apellido": self.apellido,
+                        "tipo_personal_id": self.tipo_personal_id,
+                        "tipo_menu_id": self.tipo_menu_id,
+                        "sector_id": self.sector_id,
+                    },
+                },
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+    def tiene_historial(self) -> bool:
+        """Indica si la persona figura en pedidos o retiró entregas."""
+        from app.database.models.delivery import Delivery
+        from app.database.models.request import RequestDetail
+
+        tiene_pedidos = db.session.scalar(
+            db.select(db.exists().where(RequestDetail.persona_id == self.id))
+        )
+        tiene_entregas = db.session.scalar(
+            db.select(db.exists().where(Delivery.responsable_id == self.id))
+        )
+        return bool(tiene_pedidos or tiene_entregas)
+
+    def eliminar_o_desactivar(self, actor_id: int) -> bool:
+        """Desactiva la persona si tiene historial o la elimina físicamente si no.
+
+        Registra la operación en auditoría y confirma la transacción.
+
+        Returns:
+            ``True`` si tenía historial (quedó inactiva), ``False`` si se eliminó.
+        """
+        con_historial = self.tiene_historial()
+        accion = "desactivar" if con_historial else "eliminar"
+        if con_historial:
+            self.activo = False
+        else:
+            db.session.delete(self)
+
+        try:
+            db.session.flush()
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="personal",
+                entidad_id=self.id,
+                accion=accion,
+                detalle={"tenia_historial": con_historial},
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+        return con_historial
+
     # ------------------------------------------------------------------
     # Importación en lote
     # ------------------------------------------------------------------
@@ -151,6 +236,19 @@ class Staff(db.Model):
     def obtener_o_404(cls, staff_id: int) -> "Staff":
         """Devuelve el personal o corta con 404 si no existe."""
         return db.get_or_404(cls, staff_id)
+
+    @classmethod
+    def obtener_con_relaciones(cls, staff_id: int) -> "Staff | None":
+        """Devuelve la persona con su tipo, menú y sector cargados, o None."""
+        return db.session.scalar(
+            db.select(cls)
+            .where(cls.id == staff_id)
+            .options(
+                joinedload(cls.tipo_personal),
+                joinedload(cls.tipo_menu),
+                joinedload(cls.sector),
+            )
+        )
 
     # ------------------------------------------------------------------
     # Validaciones de unicidad
@@ -248,3 +346,68 @@ class Staff(db.Model):
             .options(selectinload(cls.tipo_personal), selectinload(cls.tipo_menu))
             .order_by(cls.apellido, cls.nombre, cls.id)
         ).all()
+
+    @classmethod
+    def paginar_api(cls, filtros: dict, sector_jefe: int | None = None):
+        """Página de personal filtrada y con alcance de sector para la API."""
+        from app.database.models.catalogues import StaffType
+
+        stmt = db.select(cls).join(StaffType).options(
+            joinedload(cls.tipo_personal),
+            joinedload(cls.tipo_menu),
+            joinedload(cls.sector),
+        )
+
+        if filtros["dni"]:
+            stmt = stmt.where(cls.dni.contains(filtros["dni"], autoescape=True))
+        if filtros["nombre"]:
+            stmt = stmt.where(
+                cls.nombre.icontains(filtros["nombre"], autoescape=True)
+            )
+        if filtros["apellido"]:
+            stmt = stmt.where(
+                cls.apellido.icontains(filtros["apellido"], autoescape=True)
+            )
+        for termino in filtros["q"].split():
+            stmt = stmt.where(
+                db.or_(
+                    cls.nombre.icontains(termino, autoescape=True),
+                    cls.apellido.icontains(termino, autoescape=True),
+                )
+            )
+        if filtros["sector"] is not None:
+            stmt = stmt.where(cls.sector_id == filtros["sector"])
+        if filtros["tipo_personal"] is not None:
+            valor = filtros["tipo_personal"]
+            condicion_tipo = (
+                StaffType.id == valor
+                if isinstance(valor, int)
+                else db.func.lower(StaffType.nombre) == valor.lower()
+            )
+            stmt = stmt.where(condicion_tipo)
+        if filtros["estado"] == "activo":
+            stmt = stmt.where(cls.activo.is_(True))
+        elif filtros["estado"] == "inactivo":
+            stmt = stmt.where(cls.activo.is_(False))
+
+        if sector_jefe is not None:
+            stmt = stmt.where(
+                db.or_(
+                    db.and_(
+                        StaffType.requiere_sector.is_(True),
+                        cls.sector_id == sector_jefe,
+                    ),
+                    db.and_(
+                        db.func.lower(StaffType.nombre) == StaffType.RESIDENTE,
+                        cls.sector_id.is_(None),
+                    ),
+                )
+            )
+
+        stmt = stmt.order_by(cls.apellido, cls.nombre, cls.id)
+        return db.paginate(
+            stmt,
+            page=filtros["pagina"],
+            per_page=filtros["por_pagina"],
+            error_out=False,
+        )

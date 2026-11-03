@@ -1,116 +1,78 @@
-"""Consultas de personal para la API."""
+"""Servicios y reglas de negocio de personal para la API."""
 
-from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import joinedload
-
-from app.database.models import Delivery, MenuType, RequestDetail, Sector, Staff, StaffType
-from app.extensions import db
-from app.services.audit import registrar_operacion
-
-
-def _coincide_tipo(tipo_personal, valor):
-    if isinstance(valor, int):
-        return tipo_personal.id == valor
-    return db.func.lower(StaffType.nombre) == valor.lower()
-
-
-def consulta_personal(filtros, sector_jefe=None):
-    """Construye la consulta de personal aplicando filtros y alcance."""
-    stmt = db.select(Staff).join(StaffType).options(
-        joinedload(Staff.tipo_personal),
-        joinedload(Staff.tipo_menu),
-        joinedload(Staff.sector),
-    )
-
-    if filtros["dni"]:
-        stmt = stmt.where(Staff.dni.contains(filtros["dni"], autoescape=True))
-    if filtros["nombre"]:
-        stmt = stmt.where(
-            Staff.nombre.icontains(filtros["nombre"], autoescape=True)
-        )
-    if filtros["apellido"]:
-        stmt = stmt.where(
-            Staff.apellido.icontains(filtros["apellido"], autoescape=True)
-        )
-    for termino in filtros["q"].split():
-        stmt = stmt.where(
-            or_(
-                Staff.nombre.icontains(termino, autoescape=True),
-                Staff.apellido.icontains(termino, autoescape=True),
-            )
-        )
-    if filtros["sector"] is not None:
-        stmt = stmt.where(Staff.sector_id == filtros["sector"])
-    if filtros["tipo_personal"] is not None:
-        stmt = stmt.where(_coincide_tipo(StaffType, filtros["tipo_personal"]))
-    if filtros["estado"] == "activo":
-        stmt = stmt.where(Staff.activo.is_(True))
-    elif filtros["estado"] == "inactivo":
-        stmt = stmt.where(Staff.activo.is_(False))
-
-    if sector_jefe is not None:
-        stmt = stmt.where(
-            db.or_(
-                db.and_(
-                    StaffType.requiere_sector.is_(True),
-                    Staff.sector_id == sector_jefe,
-                ),
-                db.and_(
-                    db.func.lower(StaffType.nombre) == "residente",
-                    Staff.sector_id.is_(None),
-                ),
-            )
-        )
-
-    return stmt.order_by(Staff.apellido, Staff.nombre, Staff.id)
-
-
-def consulta_personal_de_sector(sector_id, filtros):
-    """Construye la consulta de personal asignado a un sector."""
-    return consulta_personal(
-        {**filtros, "sector": sector_id},
-        sector_jefe=None,
-    )
-
-
-def obtener_personal(person_id):
-    return db.session.scalar(
-        db.select(Staff)
-        .where(Staff.id == person_id)
-        .options(
-            joinedload(Staff.tipo_personal),
-            joinedload(Staff.tipo_menu),
-            joinedload(Staff.sector),
-        )
-    )
+from app.database.models import MenuType, Sector, Staff, StaffType
+from app.utils.api.decorators import MENSAJE_PERMISO
 
 
 class ErrorPersonal(Exception):
     """Error de negocio de personal con código HTTP y detalles."""
 
     def __init__(self, codigo, mensaje, detalles=None):
+        """Inicializa el error con código HTTP, mensaje y detalles opcionales."""
         super().__init__(mensaje)
         self.codigo = codigo
         self.mensaje = mensaje
         self.detalles = detalles
 
 
+def listar_personal(filtros, sector_jefe=None):
+    """Devuelve la página de personal aplicando filtros y alcance."""
+    return Staff.paginar_api(filtros, sector_jefe=sector_jefe)
+
+
+def listar_personal_de_sector(sector_id, filtros):
+    """Devuelve la página de personal asignado a un sector específico."""
+    return Staff.paginar_api(
+        {**filtros, "sector": sector_id},
+        sector_jefe=None,
+    )
+
+
+def obtener_personal(person_id):
+    """Obtiene un miembro del personal por su ID con sus relaciones cargadas."""
+    return Staff.obtener_con_relaciones(person_id)
+
+
+def obtener_personal_con_alcance(person_id, sector_jefe=None):
+    """Obtiene una persona por ID validando el alcance por sector del Jefe.
+
+    Returns:
+        La instancia ``Staff`` si existe y el actor tiene alcance, o ``None`` si no existe.
+
+    Raises:
+        ErrorPersonal: Con código 403 si el Jefe de Servicio no tiene alcance sobre la persona.
+    """
+    persona = obtener_personal(person_id)
+    if persona is None or sector_jefe is None:
+        return persona
+
+    es_fijo_del_sector = (
+        persona.tipo_personal.requiere_sector
+        and persona.sector_id == sector_jefe
+    )
+    es_residente_sin_sector = (
+        persona.tipo_personal.es_residente()
+        and persona.sector_id is None
+    )
+    if not (es_fijo_del_sector or es_residente_sin_sector):
+        raise ErrorPersonal(403, MENSAJE_PERMISO)
+    return persona
+
+
 def crear_personal(actor, datos, sector_jefe=None):
     """Crea una persona aplicando las reglas de alcance de la API."""
-    tipo = db.session.get(StaffType, datos["tipo_personal_id"])
-    menu = db.session.get(MenuType, datos["tipo_menu_id"])
+    tipo = StaffType.find_by_id(datos["tipo_personal_id"])
+    menu = MenuType.find_by_id(datos["tipo_menu_id"])
     if tipo is None:
         raise ErrorPersonal(400, "El tipo de personal no existe.")
     if menu is None:
         raise ErrorPersonal(400, "El tipo de menú no existe.")
 
-    if db.session.scalar(
-        db.select(Staff).where(Staff.dni == datos["dni"])
-    ) is not None:
+    if Staff.dni_en_uso(datos["dni"]):
         raise ErrorPersonal(409, "Ya existe una persona con ese DNI.")
 
-    es_residente = tipo.nombre.casefold() == "residente"
+    es_residente = tipo.es_residente()
     sector_id = datos.get("sector_id")
     if sector_jefe is not None:
         if es_residente:
@@ -128,7 +90,7 @@ def crear_personal(actor, datos, sector_jefe=None):
     if not tipo.requiere_sector and sector_id is not None:
         raise ErrorPersonal(400, "Los Residentes no tienen sector asignado.")
 
-    sector = db.session.get(Sector, sector_id) if sector_id is not None else None
+    sector = Sector.find_by_id(sector_id) if sector_id is not None else None
     if sector_id is not None and sector is None:
         raise ErrorPersonal(400, "El sector no existe.")
     if sector is not None and not sector.activo:
@@ -144,46 +106,25 @@ def crear_personal(actor, datos, sector_jefe=None):
         activo=True,
     )
     try:
-        db.session.add(persona)
-        db.session.flush()
-        registrar_operacion(
-            actor.id,
-            "personal",
-            persona.id,
-            "crear",
-            {
-                "dni": persona.dni,
-                "tipo_personal_id": persona.tipo_personal_id,
-                "tipo_menu_id": persona.tipo_menu_id,
-                "sector_id": persona.sector_id,
-            },
-        )
-        db.session.commit()
+        persona.alta(actor.id)
     except IntegrityError:
-        db.session.rollback()
         raise ErrorPersonal(409, "Ya existe una persona con ese DNI.")
     return persona
 
 
 def actualizar_personal(actor, persona, datos, sector_jefe=None):
     """Actualiza una persona aplicando las reglas de alcance de la API."""
-    tipo = db.session.get(StaffType, datos["tipo_personal_id"])
-    menu = db.session.get(MenuType, datos["tipo_menu_id"])
+    tipo = StaffType.find_by_id(datos["tipo_personal_id"])
+    menu = MenuType.find_by_id(datos["tipo_menu_id"])
     if tipo is None:
         raise ErrorPersonal(400, "El tipo de personal no existe.")
     if menu is None:
         raise ErrorPersonal(400, "El tipo de menú no existe.")
 
-    duplicado = db.session.scalar(
-        db.select(Staff).where(
-            Staff.dni == datos["dni"],
-            Staff.id != persona.id,
-        )
-    )
-    if duplicado is not None:
+    if Staff.dni_en_uso(datos["dni"], excluir_id=persona.id):
         raise ErrorPersonal(409, "Ya existe una persona con ese DNI.")
 
-    es_residente = tipo.nombre.casefold() == "residente"
+    es_residente = tipo.es_residente()
     sector_id = datos.get("sector_id")
     if sector_jefe is not None:
         if persona.tipo_personal.nombre.casefold() != "personal fijo":
@@ -206,46 +147,23 @@ def actualizar_personal(actor, persona, datos, sector_jefe=None):
     if not tipo.requiere_sector and sector_id is not None:
         raise ErrorPersonal(400, "Los Residentes no tienen sector asignado.")
 
-    sector = db.session.get(Sector, sector_id) if sector_id is not None else None
+    sector = Sector.find_by_id(sector_id) if sector_id is not None else None
     if sector_id is not None and sector is None:
         raise ErrorPersonal(400, "El sector no existe.")
     if sector is not None and not sector.activo:
         raise ErrorPersonal(400, "No se puede asignar personal a un sector inactivo.")
 
-    anterior = {
-        "dni": persona.dni,
-        "nombre": persona.nombre,
-        "apellido": persona.apellido,
-        "tipo_personal_id": persona.tipo_personal_id,
-        "tipo_menu_id": persona.tipo_menu_id,
-        "sector_id": persona.sector_id,
-    }
-    persona.dni = datos["dni"]
-    persona.nombre = datos["nombre"]
-    persona.apellido = datos["apellido"]
-    persona.tipo_personal_id = tipo.id
-    persona.tipo_menu_id = menu.id
-    persona.sector_id = sector_id
-
     try:
-        db.session.flush()
-        registrar_operacion(
+        persona.modificar_con_auditoria(
             actor.id,
-            "personal",
-            persona.id,
-            "modificar",
-            {"anterior": anterior, "nuevo": {
-                "dni": persona.dni,
-                "nombre": persona.nombre,
-                "apellido": persona.apellido,
-                "tipo_personal_id": persona.tipo_personal_id,
-                "tipo_menu_id": persona.tipo_menu_id,
-                "sector_id": persona.sector_id,
-            }},
+            dni=datos["dni"],
+            nombre=datos["nombre"],
+            apellido=datos["apellido"],
+            tipo_personal_id=tipo.id,
+            tipo_menu_id=menu.id,
+            sector_id=sector_id,
         )
-        db.session.commit()
     except IntegrityError:
-        db.session.rollback()
         raise ErrorPersonal(409, "Ya existe una persona con ese DNI.")
     return persona
 
@@ -260,34 +178,10 @@ def eliminar_personal(actor, persona, sector_jefe=None):
         if persona.sector_id != sector_jefe:
             raise ErrorPersonal(403, "La persona está fuera de su sector.")
 
-    tiene_pedidos = db.session.scalar(
-        db.select(db.exists().where(RequestDetail.persona_id == persona.id))
-    )
-    tiene_entregas = db.session.scalar(
-        db.select(db.exists().where(Delivery.responsable_id == persona.id))
-    )
-    tiene_historial = bool(tiene_pedidos or tiene_entregas)
-    accion = "desactivar" if tiene_historial else "eliminar"
-
-    if tiene_historial:
-        persona.activo = False
-    else:
-        db.session.delete(persona)
-
     try:
-        db.session.flush()
-        registrar_operacion(
-            actor.id,
-            "personal",
-            persona.id,
-            accion,
-            {"tenia_historial": tiene_historial},
-        )
-        db.session.commit()
+        return persona.eliminar_o_desactivar(actor.id)
     except IntegrityError:
-        db.session.rollback()
         raise ErrorPersonal(
             409,
             "No se puede eliminar la persona porque tiene registros asociados.",
         )
-    return tiene_historial

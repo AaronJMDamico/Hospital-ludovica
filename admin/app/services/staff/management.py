@@ -132,6 +132,46 @@ def create_staff(data, actor_id):
     return staff, {}
 
 
+def update_staff(staff: Staff, *, nombre, apellido, dni, tipo_personal_id,
+                 tipo_menu_id, sector_id, usuario_id, activo) -> dict:
+    """Valida unicidad y actualiza los datos de una persona del personal.
+
+    Returns:
+        dict: Diccionario de errores por campo (vacío si se actualizó con éxito).
+    """
+    errors = {}
+    dni_limpio = (dni or "").strip()
+    if dni_limpio and Staff.dni_en_uso(dni_limpio, excluir_id=staff.id):
+        errors["dni"] = "El DNI ya está registrado por otro miembro del personal."
+    if usuario_id and Staff.usuario_en_uso(usuario_id, excluir_id=staff.id):
+        errors["usuario_id"] = "Ese usuario ya está asociado a otra persona."
+    if errors:
+        return errors
+
+    staff.actualizar(
+        nombre=nombre,
+        apellido=apellido,
+        dni=dni,
+        tipo_personal_id=tipo_personal_id,
+        tipo_menu_id=tipo_menu_id,
+        sector_id=sector_id,
+        usuario_id=usuario_id,
+        activo=activo,
+    )
+    return {}
+
+
+def deactivate_staff(staff: Staff) -> bool:
+    """Realiza la baja lógica de una persona del personal si estaba activa.
+
+    Returns:
+        bool: ``True`` si se dio de baja, ``False`` si ya estaba inactiva.
+    """
+    if not staff.activo:
+        return False
+    staff.dar_de_baja()
+    return True
+
 # ----------------------------------------------------------------------
 # Importación por CSV
 # ----------------------------------------------------------------------

@@ -14,8 +14,6 @@ from app.database.models import (
     Quota,
     Sector,
 )
-from app.extensions import db
-from app.services.audit import registrar_operacion
 
 
 class ErrorCupo(Exception):
@@ -135,33 +133,13 @@ def crear_cupo(actor, sector_id, tipo_comida_id, cantidad):
     _exigir_sector_activo(sector_id)
     _exigir_combinacion_libre(sector_id, tipo_comida_id)
     try:
-        cupo = Quota(
-            sector_id=sector_id,
-            tipo_comida_id=tipo_comida_id,
-            cantidad=cantidad,
+        cupo = Quota.crear_con_auditoria(
+            actor.id, sector_id, tipo_comida_id, cantidad
         )
-        db.session.add(cupo)
-        db.session.flush()
-        registrar_operacion(
-            actor.id,
-            "cupo",
-            cupo.id,
-            "crear",
-            {
-                "sector_id": sector_id,
-                "tipo_comida_id": tipo_comida_id,
-                "cantidad": cantidad,
-            },
-        )
-        db.session.commit()
     except IntegrityError as exc:
-        db.session.rollback()
         raise ErrorCupo(
             409, "Ya existe un cupo para ese sector y esa comida."
         ) from exc
-    except Exception:
-        db.session.rollback()
-        raise
     return cupo
 
 
@@ -185,27 +163,11 @@ def actualizar_cupo(actor, cupo, sector_id, tipo_comida_id, cantidad):
                          "para ese sector y esa comida."},
         )
     try:
-        cupo.sector_id = sector_id
-        cupo.tipo_comida_id = tipo_comida_id
-        cupo.cantidad = cantidad
-        registrar_operacion(
-            actor.id,
-            "cupo",
-            cupo.id,
-            "actualizar",
-            {
-                "sector_id": sector_id,
-                "tipo_comida_id": tipo_comida_id,
-                "cantidad": cantidad,
-            },
+        cupo.actualizar_con_auditoria(
+            actor.id, sector_id, tipo_comida_id, cantidad
         )
-        db.session.commit()
     except IntegrityError as exc:
-        db.session.rollback()
         raise ErrorCupo(
             409, "Ya existe un cupo para ese sector y esa comida."
         ) from exc
-    except Exception:
-        db.session.rollback()
-        raise
     return cupo

@@ -3,18 +3,33 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { http } from '@/services/httpClient'
-import { getUsuario } from '@/services/tokenStorage'
+import { ROLES_PORTAL } from '@/services/auth'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
-const usuario = getUsuario()
+const authStore = useAuthStore()
+const usuario = computed(() => authStore.usuario)
 const comidas = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena']
 const cargando = ref(false)
 const errorCarga = ref('')
 const estadoPedido = ref('Pendiente')
 const cupos = ref([])
-const esJefe = usuario?.rol?.nombre === 'Jefe de Servicio'
+const esJefe = computed(() => authStore.rol === ROLES_PORTAL.JEFE_SERVICIO)
 const esEntrega = computed(() => route.name === 'entrega')
-const titulo = computed(() => (esEntrega.value ? 'Punto de entrega' : 'Inicio'))
+const infoPorRol = {
+  [ROLES_PORTAL.JEFE_SERVICIO]:
+    'Registrá y consultá las solicitudes diarias de viandas para el personal de tu sector.',
+  [ROLES_PORTAL.SERVICIO_ALIMENTACION]:
+    'Revisá, ajustá y autorizá o rechazá las solicitudes enviadas por los sectores.',
+  [ROLES_PORTAL.SECTOR_COMEDOR]:
+    'Buscá personal por DNI, nombre o apellido para verificar y registrar la entrega de comidas.',
+}
+const titulo = computed(
+  () => route.meta?.titulo ?? (esEntrega.value ? 'Punto de entrega' : 'Inicio'),
+)
+const descripcion = computed(
+  () => infoPorRol[authStore.rol] ?? 'Seleccioná una operación para continuar.',
+)
 const fechaHoy = new Date()
 const fechaApi = [
   fechaHoy.getFullYear(),
@@ -29,7 +44,7 @@ const fechaLegible = new Intl.DateTimeFormat('es-AR', {
 
 /** Consulta los pedidos y cupos que la API limita al sector del Jefe autenticado. */
 async function cargarResumen() {
-  if (!esJefe) return
+  if (!esJefe.value) return
   cargando.value = true
   errorCarga.value = ''
   try {
@@ -74,6 +89,10 @@ onMounted(cargarResumen)
       <div>
         <span class="inicio__badge">Portal operativo</span>
         <h1 :id="'titulo-' + route.name">{{ titulo }}</h1>
+        <p class="inicio__descripcion">
+          {{ authStore.rol }}<span v-if="usuario?.sector?.nombre"> · Sector {{ usuario.sector.nombre }}</span>
+        </p>
+        <p class="inicio__descripcion">{{ descripcion }}</p>
         <p class="inicio__fecha">{{ fechaLegible }}</p>
       </div>
     </header>
@@ -141,11 +160,7 @@ onMounted(cargarResumen)
     </template>
 
     <article v-else class="inicio__tarjeta-simple">
-      <p>
-        {{ esEntrega
-          ? 'El espacio de entrega se mostrará aquí cuando se incorpore el módulo correspondiente.'
-          : 'El resumen operativo estará disponible cuando se incorpore el módulo correspondiente.' }}
-      </p>
+      <p>{{ descripcion }}</p>
     </article>
   </section>
 </template>
@@ -190,6 +205,12 @@ h1 {
   color: #64748b;
   font-size: 0.92rem;
   text-transform: capitalize;
+}
+
+.inicio__descripcion {
+  margin: 0.35rem 0 0;
+  color: #475569;
+  font-size: 0.9rem;
 }
 
 .inicio__tarjetas {

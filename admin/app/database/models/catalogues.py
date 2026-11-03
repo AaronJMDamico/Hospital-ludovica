@@ -73,6 +73,96 @@ class StaffType(db.Model):
         """Todos los registros, ordenados por nombre."""
         return db.session.scalars(cls.listado_ordenado()).all()
 
+    @classmethod
+    def listar_por_id(cls):
+        """Todos los registros, ordenados por id."""
+        return db.session.scalars(db.select(cls).order_by(cls.id)).all()
+
+    @classmethod
+    def filtrar(cls, filtros: dict, protegidos: set):
+        """Construye la consulta filtrada de tipos de personal para el listado web."""
+        consulta = cls.listado_ordenado()
+        if filtros["nombre"]:
+            consulta = consulta.where(
+                db.func.lower(cls.nombre).contains(
+                    filtros["nombre"].lower(), autoescape=True
+                )
+            )
+        if filtros["requiere_sector"]:
+            consulta = consulta.where(
+                cls.requiere_sector.is_(filtros["requiere_sector"] == "1")
+            )
+        for clave in ("editable", "eliminable"):
+            if filtros[clave] == "1" and protegidos:
+                consulta = consulta.where(cls.id.not_in(protegidos))
+            elif filtros[clave] == "0":
+                consulta = consulta.where(cls.id.in_(protegidos))
+        return consulta
+
+    # ------------------------------------------------------------------
+    # Persistencia con auditoría
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def crear_con_auditoria(cls, actor_id: int, nombre: str,
+                            requiere_sector: bool) -> "StaffType":
+        """Crea un tipo de personal, registra la auditoría y confirma."""
+        from app.database.models.history import OperationHistory
+
+        try:
+            tipo = cls(nombre=nombre, requiere_sector=requiere_sector)
+            db.session.add(tipo)
+            db.session.flush()
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="tipo_personal",
+                entidad_id=tipo.id,
+                accion="crear",
+                detalle={"nombre": nombre, "requiere_sector": requiere_sector},
+            )
+            db.session.commit()
+            return tipo
+        except Exception:
+            db.session.rollback()
+            raise
+
+    def actualizar_con_auditoria(self, actor_id: int, diffs: dict) -> None:
+        """Registra la modificación en auditoría y confirma la transacción."""
+        from app.database.models.history import OperationHistory
+
+        try:
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="tipo_personal",
+                entidad_id=self.id,
+                accion="actualizar",
+                detalle=diffs,
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+    def eliminar_con_auditoria(self, actor_id: int) -> None:
+        """Elimina el tipo de personal, registra la auditoría y confirma."""
+        from app.database.models.history import OperationHistory
+
+        tipo_id = self.id
+        nombre = self.nombre
+        try:
+            db.session.delete(self)
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="tipo_personal",
+                entidad_id=tipo_id,
+                accion="eliminar",
+                detalle={"nombre": nombre},
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
     # ------------------------------------------------------------------
     # Validaciones
     # ------------------------------------------------------------------
@@ -157,6 +247,92 @@ class MenuType(db.Model):
     def listar(cls):
         """Todos los registros, ordenados por nombre."""
         return db.session.scalars(cls.listado_ordenado()).all()
+
+    @classmethod
+    def listar_por_id(cls):
+        """Todos los registros, ordenados por id."""
+        return db.session.scalars(db.select(cls).order_by(cls.id)).all()
+
+    @classmethod
+    def filtrar(cls, filtros: dict, ids_no_eliminables: set):
+        """Construye la consulta filtrada de tipos de menú para el listado web."""
+        consulta = cls.listado_ordenado()
+        if filtros["nombre"]:
+            consulta = consulta.where(
+                db.func.lower(cls.nombre).contains(
+                    filtros["nombre"].lower(), autoescape=True
+                )
+            )
+        if filtros["eliminable"] == "1" and ids_no_eliminables:
+            consulta = consulta.where(cls.id.not_in(ids_no_eliminables))
+        elif filtros["eliminable"] == "0":
+            consulta = consulta.where(cls.id.in_(ids_no_eliminables))
+        return consulta
+
+    # ------------------------------------------------------------------
+    # Persistencia con auditoría
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def crear_con_auditoria(cls, actor_id: int, nombre: str) -> "MenuType":
+        """Crea un tipo de menú, registra la auditoría y confirma."""
+        from app.database.models.history import OperationHistory
+
+        try:
+            tipo = cls(nombre=nombre)
+            db.session.add(tipo)
+            db.session.flush()
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="tipo_menu",
+                entidad_id=tipo.id,
+                accion="crear",
+                detalle={"nombre": nombre},
+            )
+            db.session.commit()
+            return tipo
+        except Exception:
+            db.session.rollback()
+            raise
+
+    def actualizar_con_auditoria(self, actor_id: int, anterior: str,
+                                 nuevo: str) -> None:
+        """Actualiza el nombre, registra la auditoría y confirma."""
+        from app.database.models.history import OperationHistory
+
+        self.nombre = nuevo
+        try:
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="tipo_menu",
+                entidad_id=self.id,
+                accion="actualizar",
+                detalle={"nombre": {"anterior": anterior, "nuevo": nuevo}},
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+    def eliminar_con_auditoria(self, actor_id: int) -> None:
+        """Elimina el tipo de menú, registra la auditoría y confirma."""
+        from app.database.models.history import OperationHistory
+
+        tipo_id = self.id
+        nombre = self.nombre
+        try:
+            db.session.delete(self)
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="tipo_menu",
+                entidad_id=tipo_id,
+                accion="eliminar",
+                detalle={"nombre": nombre},
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
 
     # ------------------------------------------------------------------
     # Validaciones
@@ -276,6 +452,11 @@ class FoodType(db.Model):
         if not nombres:
             return []
         return db.session.scalars(db.select(cls).where(cls.nombre.in_(nombres))).all()
+
+    @classmethod
+    def find_by_id(cls, tipo_id: int):
+        """Devuelve el tipo de comida por id o None si no existe."""
+        return db.session.get(cls, tipo_id)
 
     # ------------------------------------------------------------------
     # Listados

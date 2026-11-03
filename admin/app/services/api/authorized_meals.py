@@ -15,4 +15,4 @@ def comidas_de_persona(persona_id, fecha):
 
 def obtener_persona(persona_id):
     """Devuelve la persona con ese id, o None si no existe."""
-    return Staff.find_by_id(persona_id)
+    return Staff.obtener(persona_id)

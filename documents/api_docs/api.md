@@ -64,6 +64,7 @@ recibe un token y lo envía en cada pedido. El token:
 - Se guarda en la base solo como hash (SHA-256); el texto plano se entrega una única vez, en el login.
 - Deja de valer si vence, si se cierra la sesión, si se bloquea al usuario o si su rol deja de tener acceso a la API.
 - Un mismo usuario puede tener varias sesiones abiertas a la vez.
+- En el portal (`portal/`), el token se almacena en `sessionStorage` (ver justificación técnica y análisis de riesgos en [`almacenamiento_token.md`](./almacenamiento_token.md)).
 
 ### POST /api/auth/login
 

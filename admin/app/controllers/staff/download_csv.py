@@ -1,3 +1,4 @@
+"""Controlador para la descarga de la plantilla CSV de personal."""
 from flask import Response
 
 from app.controllers.staff import staff_bp
