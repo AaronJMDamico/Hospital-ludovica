@@ -4,8 +4,8 @@ from flask import current_app, jsonify, request
 from app.controllers.api import api_bp
 from app.database.models import Sector
 from app.database.models.catalogues import MenuType, StaffType
-from app.database.models.configuration import Configuration
 from app.extensions import db
+from app.services.api.configuration import obtener_configuracion_api
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 
@@ -104,13 +104,15 @@ def leer_configuracion():
 
     Expone solo parámetros necesarios para las interfaces, de modo que el
     portal pueda consultar el modo mantenimiento antes del inicio de sesión.
+
+    Returns:
+        Respuesta JSON con los parámetros públicos y estado HTTP 200.
+
+    Raises:
+        No propaga errores de dominio; devuelve 500 si falta la configuración.
     """
-    config = Configuration.obtener()
-    if config is None:
+    configuracion = obtener_configuracion_api()
+    if configuracion is None:
         current_app.logger.error("Falta la fila de configuración del sistema.")
         return api_error(500, "Error interno del servidor")
-    return jsonify({
-        "items_por_pagina": config.items_por_pagina,
-        "sitio_en_mantenimiento": config.sitio_en_mantenimiento,
-        "mensaje_mantenimiento": config.mensaje_mantenimiento,
-    }), 200
+    return jsonify(configuracion), 200
