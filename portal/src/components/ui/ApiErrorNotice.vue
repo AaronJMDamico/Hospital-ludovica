@@ -7,6 +7,7 @@ import AsyncButton from './AsyncButton.vue'
 const props = defineProps({
   error: { type: Object, default: null },
   accionReintentar: { type: Function, default: null },
+  siempreReintentar: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['reintentar'])
@@ -34,7 +35,7 @@ function reintentar() {
   <AppMessage v-if="error" :tipo="tipoMensaje" :titulo="titulo" role="alert">
     <p>{{ error.mensaje || 'Ocurrió un error inesperado.' }}</p>
     <AsyncButton
-      v-if="error.reintentable && accionReintentar"
+      v-if="(error.reintentable || siempreReintentar) && accionReintentar"
       class="accion-reintentar"
       variante="secundario"
       texto-carga="Reintentando…"

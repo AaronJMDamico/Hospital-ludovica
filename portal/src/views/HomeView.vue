@@ -5,13 +5,14 @@ import { useRoute } from 'vue-router'
 import { http } from '@/services/httpClient'
 import { ROLES_PORTAL } from '@/services/auth'
 import { useAuthStore } from '@/stores/auth'
+import ApiErrorNotice from '@/components/ui/ApiErrorNotice.vue'
 
 const route = useRoute()
 const authStore = useAuthStore()
 const usuario = computed(() => authStore.usuario)
 const comidas = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena']
 const cargando = ref(false)
-const errorCarga = ref('')
+const errorCarga = ref(null)
 const estadoPedido = ref('Pendiente')
 const cupos = ref([])
 const esJefe = computed(() => authStore.rol === ROLES_PORTAL.JEFE_SERVICIO)
@@ -74,7 +75,12 @@ async function cargarResumen() {
       }
     })
   } catch (error) {
-    errorCarga.value = error.mensaje ?? 'No se pudo cargar el resumen del sector.'
+    errorCarga.value = {
+      ...error,
+      status: error?.status ?? 0,
+      mensaje: error?.mensaje ?? error?.message ?? 'No se pudo cargar el resumen del sector.',
+      reintentable: Boolean(error?.reintentable),
+    }
   } finally {
     cargando.value = false
   }
@@ -98,12 +104,11 @@ onMounted(cargarResumen)
     </header>
 
     <template v-if="esJefe">
-      <p v-if="errorCarga" class="inicio__error" role="alert">
-        {{ errorCarga }}
-        <button type="button" :disabled="cargando" @click="cargarResumen">
-          {{ cargando ? 'Actualizando…' : 'Reintentar' }}
-        </button>
-      </p>
+      <ApiErrorNotice
+        :error="errorCarga"
+        :accion-reintentar="cargarResumen"
+        siempre-reintentar
+      />
 
       <div class="inicio__tarjetas">
         <article class="tarjeta tarjeta--pedido">
@@ -385,36 +390,6 @@ h1 {
   color: #334155;
   font-size: 0.78rem;
   font-weight: 600;
-}
-
-.inicio__error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0 0 1rem;
-  border: 1px solid #fecaca;
-  border-radius: 0.7rem;
-  background: #fef2f2;
-  padding: 0.75rem 1rem;
-  color: #991b1b;
-  font-size: 0.88rem;
-}
-
-.inicio__error button {
-  flex: 0 0 auto;
-  border: 0;
-  background: transparent;
-  color: #991b1b;
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.inicio__error button:disabled {
-  cursor: wait;
-  opacity: 0.6;
 }
 
 .inicio__tarjeta-simple {
