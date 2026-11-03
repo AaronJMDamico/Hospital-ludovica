@@ -6,6 +6,7 @@ from app.forms.user.validators import validar_sector_condicional
 
 
 class UserCreateForm(FlaskForm):
+    """Formulario para el alta de un nuevo usuario."""
     email = EmailField('Email',
                         validators=[DataRequired("Este campo es obligatorio"), Email("El campo debe ser un correo electrónico"), Length(max=120, message="No debe exceder %(max)d caracteres")],
                         render_kw={"maxlength": 120},
