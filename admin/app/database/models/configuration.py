@@ -70,3 +70,24 @@ class Configuration(db.Model):
             del sistema, o ``None`` si el seed todavía no fue ejecutado.
         """
         return db.session.scalar(db.select(cls).order_by(cls.id).limit(1))
+
+    # ------------------------------------------------------------------
+    # Persistencia con auditoría
+    # ------------------------------------------------------------------
+
+    def guardar_con_auditoria(self, actor_id: int, diffs: dict) -> None:
+        """Registra los cambios en auditoría y confirma la transacción."""
+        from app.database.models.history import OperationHistory
+
+        try:
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="configuracion",
+                entidad_id=self.id,
+                accion="actualizar",
+                detalle=diffs,
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
