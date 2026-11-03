@@ -61,6 +61,7 @@ async function redirigirTrasLogin() {
 function limpiarErrores() {
   mensajeError.value = ''
   erroresCampos.value = {}
+  authStore.limpiarAviso()
 }
 
 /**
@@ -157,6 +158,10 @@ function manejarErrorGoogle(mensaje) {
         </p>
       </div>
 
+      <!-- Aviso de cierre de sesión -->
+      <BaseAlert v-if="authStore.aviso && !mensajeError" :variant="authStore.aviso.tipo">
+        {{ authStore.aviso.texto }}
+      </BaseAlert>
       <!-- Alerta de error general -->
       <BaseAlert v-if="mensajeError" variant="error">
         {{ mensajeError }}

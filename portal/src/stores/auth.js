@@ -11,6 +11,28 @@ import { getToken, getUsuario, limpiarSesion } from '@/services/tokenStorage'
 export const useAuthStore = defineStore('auth', () => {
   const usuario = ref(getUsuario())
   const tieneToken = ref(Boolean(getToken()))
+  const aviso = ref(null)
+  let temporizadorAviso = null
+
+  /**
+   * Muestra un mensaje temporal (tipo flash) que desaparece automáticamente.
+   *
+   * @param {string} texto Mensaje a mostrar.
+   * @param {'success'|'info'|'warning'|'error'} [tipo='success'] Variante visual.
+   */
+  function mostrarAviso(texto, tipo = 'success') {
+    if (temporizadorAviso) clearTimeout(temporizadorAviso)
+    aviso.value = { texto, tipo }
+    temporizadorAviso = setTimeout(() => {
+      aviso.value = null
+    }, 4000)
+  }
+
+  /** Oculta manualmente el aviso actual. */
+  function limpiarAviso() {
+    if (temporizadorAviso) clearTimeout(temporizadorAviso)
+    aviso.value = null
+  }
 
   /** Indica si existe una sesión válida con token y datos de usuario. */
   const estaAutenticado = computed(() => Boolean(tieneToken.value && usuario.value))
@@ -42,6 +64,7 @@ export const useAuthStore = defineStore('auth', () => {
     const datosUsuario = await loginConCredenciales({ email, password })
     usuario.value = datosUsuario
     tieneToken.value = true
+    mostrarAviso(`¡Bienvenido/a, ${datosUsuario.nombre}!`, 'success')
     return datosUsuario
   }
 
@@ -55,6 +78,7 @@ export const useAuthStore = defineStore('auth', () => {
     const datosUsuario = await loginConGoogle(idToken)
     usuario.value = datosUsuario
     tieneToken.value = true
+    mostrarAviso(`¡Bienvenido/a, ${datosUsuario.nombre}!`, 'success')
     return datosUsuario
   }
 
@@ -69,6 +93,7 @@ export const useAuthStore = defineStore('auth', () => {
     } finally {
       usuario.value = null
       tieneToken.value = false
+      mostrarAviso('Sesión cerrada correctamente.', 'info')
     }
   }
 
@@ -101,5 +126,8 @@ export const useAuthStore = defineStore('auth', () => {
     cerrarSesion,
     limpiarSesionLocal,
     rutaInicial,
+    aviso,
+    mostrarAviso,
+    limpiarAviso,
   }
 })
