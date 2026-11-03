@@ -35,7 +35,6 @@ const router = createRouter({
           component: HomeView,
           meta: {
             roles: rolesOperativos,
-            menu: { label: 'Inicio', orden: 1 },
           },
         },
         {
