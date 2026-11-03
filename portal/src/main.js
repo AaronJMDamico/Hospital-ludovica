@@ -6,11 +6,23 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import { setApiHandlers } from './services/httpClient'
-import { limpiarSesion } from './services/tokenStorage'
+import { useAuthStore } from './stores/auth'
+
+const app = createApp(App)
+const pinia = createPinia()
+
+app.use(pinia)
+app.use(router)
+
+const authStore = useAuthStore(pinia)
+
+router.afterEach(() => {
+  authStore.sincronizarDesdeStorage()
+})
 
 setApiHandlers({
   onUnauthorized: () => {
-    limpiarSesion()
+    authStore.limpiarSesionLocal()
     const rutaActual = router.currentRoute.value
     if (rutaActual.name !== 'login') {
       void router.replace({
@@ -20,10 +32,5 @@ setApiHandlers({
     }
   },
 })
-
-const app = createApp(App)
-
-app.use(createPinia())
-app.use(router)
 
 app.mount('#app')
