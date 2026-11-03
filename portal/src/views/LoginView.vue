@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AsyncButton from '@/components/ui/AsyncButton.vue'
 import { http } from '@/services/httpClient'
 import { setToken, setUsuario } from '@/services/tokenStorage'
 
@@ -8,15 +9,14 @@ const route = useRoute()
 const router = useRouter()
 const email = ref('')
 const password = ref('')
-const cargando = ref(false)
 const mensajeError = ref('')
+const botonAccion = ref(null)
 
 /** Inicia sesión, valida el token con /me y vuelve a la ruta solicitada.
  *
  * @returns {Promise<void>} No devuelve un valor.
  */
 async function iniciarSesion() {
-  cargando.value = true
   mensajeError.value = ''
 
   try {
@@ -41,9 +41,12 @@ async function iniciarSesion() {
     await router.replace(destinoValido ? destinoSolicitado : { name: 'home' })
   } catch (error) {
     mensajeError.value = error.mensaje ?? error.message ?? 'No se pudo iniciar sesión.'
-  } finally {
-    cargando.value = false
   }
+}
+
+/** Ejecuta el botón asíncrono cuando se envía el formulario con Enter. */
+function enviarFormulario() {
+  void botonAccion.value?.ejecutar()
 }
 </script>
 
@@ -53,7 +56,7 @@ async function iniciarSesion() {
       <p class="etiqueta">Portal operativo</p>
       <h1 id="titulo-login">Iniciar sesión</h1>
 
-      <form @submit.prevent="iniciarSesion">
+      <form @submit.prevent="enviarFormulario">
         <label for="email">Correo electrónico</label>
         <input
           id="email"
@@ -76,9 +79,7 @@ async function iniciarSesion() {
 
         <p v-if="mensajeError" class="error" role="alert">{{ mensajeError }}</p>
 
-        <button type="submit" :disabled="cargando">
-          {{ cargando ? 'Ingresando…' : 'Ingresar' }}
-        </button>
+        <AsyncButton ref="botonAccion" tipo="submit" :accion="iniciarSesion" texto-carga="Ingresando…" />
       </form>
     </section>
   </main>
@@ -141,7 +142,7 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-button {
+form :deep(button) {
   min-height: 2.75rem;
   margin-top: 0.5rem;
   padding: 0.65rem 1rem;
@@ -154,7 +155,7 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+form :deep(button:disabled) {
   cursor: wait;
   opacity: 0.65;
 }
