@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import AccessDeniedView from '../views/AccessDeniedView.vue'
 import LoginView from '../views/LoginView.vue'
+import AppLayout from '../layouts/AppLayout.vue'
+import KioskLayout from '../layouts/KioskLayout.vue'
 import { getToken, getUsuario } from '../services/tokenStorage'
 
 /** Roles operativos que pueden utilizar el portal. */
@@ -15,9 +17,6 @@ const rolesOperativos = Object.values(roles)
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  // Para agregar una vista, crear su componente .vue y sumar un objeto a `routes`.
-  // Ejemplo: { path: '/pedidos', name: 'pedidos', component: () => import('../views/PedidosView.vue'), meta: { roles: [roles.jefeServicio] } }.
-  // Para permitir varios roles, incluirlos en el arreglo: [roles.jefeServicio, roles.servicioAlimentacion].
   routes: [
     {
       path: '/login',
@@ -27,16 +26,39 @@ const router = createRouter({
     },
     {
       path: '/',
-      name: 'home',
-      component: HomeView,
-      meta: { roles: rolesOperativos },
+      component: AppLayout,
+      children: [
+        {
+          path: '',
+          name: 'home',
+          component: HomeView,
+          meta: {
+            roles: [roles.jefeServicio, roles.servicioAlimentacion],
+            menu: { label: 'Inicio', orden: 1 },
+          },
+        },
+        {
+          path: 'about',
+          name: 'about',
+          component: () => import('../views/AboutView.vue'),
+          meta: {
+            roles: [roles.jefeServicio, roles.servicioAlimentacion],
+            menu: { label: 'Acerca de', orden: 2 },
+          },
+        },
+      ],
     },
     {
-      path: '/about',
-      name: 'about',
-      // La carga diferida mantiene esta vista de ejemplo en un archivo separado.
-      component: () => import('../views/AboutView.vue'),
-      meta: { roles: rolesOperativos },
+      path: '/entrega',
+      component: KioskLayout,
+      children: [
+        {
+          path: '',
+          name: 'entrega',
+          component: HomeView,
+          meta: { roles: [roles.sectorComedor] },
+        },
+      ],
     },
     {
       path: '/403',
@@ -70,6 +92,10 @@ router.beforeEach((to) => {
 
   const rolUsuario = usuario?.rol?.nombre
 
+  if (to.name === 'home' && rolUsuario === roles.sectorComedor) {
+    return { name: 'entrega' }
+  }
+
   if (!rolesPermitidos.includes(rolUsuario)) {
     return { name: 'forbidden' }
   }
@@ -78,16 +104,3 @@ router.beforeEach((to) => {
 })
 
 export default router
-
-// -------------------------- ruta de ejemplo para añadir ------------------------
-// 1. Crear la vista, por ejemplo, en `src/views/PedidosView.vue`.
-// 2. Copiar este objeto dentro del arreglo `routes` definido arriba y adaptar sus datos.
-// {
-//   path: '/pedidos',
-//   name: 'pedidos',
-//   component: () => import('../views/PedidosView.vue'),
-//   meta: {
-//     roles: [roles.jefeServicio],
-//   },
-// },
-// Para permitir más de un rol, agregar sus constantes al arreglo `roles`.
