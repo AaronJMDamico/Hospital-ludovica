@@ -1,166 +1,221 @@
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { http } from '@/services/httpClient'
-import { setToken, setUsuario } from '@/services/tokenStorage'
+import BaseAlert from '@/components/alert/BaseAlert.vue'
+import BaseButton from '@/components/buttons/BaseButton.vue'
+import GoogleLoginButton from '@/components/buttons/GoogleLoginButton.vue'
+import BaseCard from '@/components/card/BaseCard.vue'
+import BaseInput from '@/components/input/BaseInput.vue'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+
 const email = ref('')
 const password = ref('')
 const cargando = ref(false)
 const mensajeError = ref('')
+const erroresCampos = ref({})
 
-/** Inicia sesión, valida el token con /me y vuelve a la ruta solicitada.
+/**
+ * Determina si el parámetro ?redirect= es una ruta interna válida y autorizada
+ * para el rol del usuario recién autenticado.
  *
- * @returns {Promise<void>} No devuelve un valor.
+ * @param {string|null} rolUsuario Rol del usuario autenticado.
+ * @returns {string|null} Ruta de redirección válida o null.
+ */
+function obtenerRedirectAutorizado(rolUsuario) {
+  const destino = route.query.redirect
+  if (typeof destino !== 'string' || !destino.startsWith('/') || destino.startsWith('//')) {
+    return null
+  }
+
+  const resuelta = router.resolve(destino)
+  if (!resuelta.matched.length || resuelta.name === 'login' || resuelta.name === 'forbidden') {
+    return null
+  }
+
+  const rolesRuta = resuelta.meta?.roles ?? []
+  if (rolesRuta.length > 0 && !rolesRuta.includes(rolUsuario)) {
+    return null
+  }
+
+  return destino
+}
+
+/**
+ * Redirige a la ruta previa conservada tras un 401 (si corresponde al rol)
+ * o a la pantalla inicial del rol del usuario.
+ *
+ * @returns {Promise<void>}
+ */
+async function redirigirTrasLogin() {
+  const destinoPrevio = obtenerRedirectAutorizado(authStore.rol)
+  await router.replace(destinoPrevio ?? authStore.rutaInicial())
+}
+
+/**
+ * Limpia los errores previos antes de un nuevo intento.
+ */
+function limpiarErrores() {
+  mensajeError.value = ''
+  erroresCampos.value = {}
+}
+
+/**
+ * Procesa el error devuelto por la API para mostrarlo en la alerta o en cada campo.
+ *
+ * @param {object} error Error lanzado por el cliente HTTP.
+ * @param {string} mensajePorDefecto Mensaje alternativo si no viene detalle.
+ */
+function mostrarError(error, mensajePorDefecto) {
+  if (error?.detalles && typeof error.detalles === 'object') {
+    erroresCampos.value = error.detalles
+  }
+  mensajeError.value = error?.mensaje ?? error?.message ?? mensajePorDefecto
+}
+
+/**
+ * Inicia sesión con correo electrónico y contraseña.
+ *
+ * @returns {Promise<void>}
  */
 async function iniciarSesion() {
   cargando.value = true
-  mensajeError.value = ''
+  limpiarErrores()
 
   try {
-    const respuesta = await http.post(
-      'auth/login',
-      { email: email.value, password: password.value },
-      { auth: false },
-    )
-
-    setToken(respuesta.token)
-    const usuario = await http.get('auth/me')
-    setUsuario(usuario)
-
-    const destinoSolicitado = route.query.redirect
-    const destinoValido =
-      typeof destinoSolicitado === 'string' &&
-      destinoSolicitado.startsWith('/') &&
-      !destinoSolicitado.startsWith('//') &&
-      router.resolve(destinoSolicitado).matched.length > 0 &&
-      router.resolve(destinoSolicitado).name !== 'login'
-
-    await router.replace(destinoValido ? destinoSolicitado : { name: 'home' })
+    await authStore.iniciarSesion({
+      email: email.value.trim(),
+      password: password.value,
+    })
+    await redirigirTrasLogin()
   } catch (error) {
-    mensajeError.value = error.mensaje ?? error.message ?? 'No se pudo iniciar sesión.'
+    mostrarError(error, 'No se pudo iniciar sesión.')
   } finally {
     cargando.value = false
   }
 }
+
+/**
+ * Inicia sesión con el ID token emitido por Google Identity Services.
+ *
+ * @param {string} idToken JWT recibido desde Google.
+ * @returns {Promise<void>}
+ */
+async function iniciarSesionConGoogle(idToken) {
+  cargando.value = true
+  limpiarErrores()
+
+  try {
+    await authStore.iniciarSesionConGoogle(idToken)
+    await redirigirTrasLogin()
+  } catch (error) {
+    mostrarError(error, 'No se pudo iniciar sesión con Google.')
+  } finally {
+    cargando.value = false
+  }
+}
+
+/**
+ * Muestra un error cuando el componente de Google no pudo obtener la credencial.
+ *
+ * @param {string} mensaje Descripción del problema.
+ */
+function manejarErrorGoogle(mensaje) {
+  limpiarErrores()
+  mensajeError.value = mensaje
+}
 </script>
 
 <template>
-  <main class="pagina-login">
-    <section class="panel-login" aria-labelledby="titulo-login">
-      <p class="etiqueta">Portal operativo</p>
-      <h1 id="titulo-login">Iniciar sesión</h1>
+  <section class="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-6 py-8">
+    <BaseCard>
+      <!-- Encabezado institucional -->
+      <div class="flex items-center gap-3 font-semibold text-gray-900">
+        <span
+          class="flex size-10 items-center justify-center rounded-lg bg-blue-700 text-sm font-bold text-white"
+          aria-hidden="true"
+        >
+          GH
+        </span>
+        <div>
+          <p class="text-base leading-tight">Gestión Hospitalaria</p>
+          <p class="text-xs font-normal text-gray-500">
+            Servicio de Alimentación y Dietética
+          </p>
+        </div>
+      </div>
 
-      <form @submit.prevent="iniciarSesion">
-        <label for="email">Correo electrónico</label>
-        <input
+      <div>
+        <h1 class="text-xl font-bold leading-tight tracking-tight text-gray-900 md:text-2xl">
+          Iniciar sesión
+        </h1>
+        <p class="mt-1 text-sm text-gray-600">
+          Ingresá con tus credenciales operativas o con tu cuenta de Google.
+        </p>
+      </div>
+
+      <!-- Alerta de error general -->
+      <BaseAlert v-if="mensajeError" variant="error">
+        {{ mensajeError }}
+      </BaseAlert>
+
+      <!-- Formulario email y contraseña -->
+      <form class="space-y-4" novalidate @submit.prevent="iniciarSesion">
+        <BaseInput
           id="email"
-          v-model.trim="email"
+          v-model="email"
+          label="Correo electrónico"
           type="email"
           name="email"
           autocomplete="username"
+          placeholder="nombre.apellido@hospital.gob.ar"
+          :disabled="cargando"
+          :error="erroresCampos.email"
           required
         />
 
-        <label for="password">Contraseña</label>
-        <input
+        <BaseInput
           id="password"
           v-model="password"
+          label="Contraseña"
           type="password"
           name="password"
           autocomplete="current-password"
+          placeholder="••••••••"
+          :disabled="cargando"
+          :error="erroresCampos.password"
           required
         />
 
-        <p v-if="mensajeError" class="error" role="alert">{{ mensajeError }}</p>
-
-        <button type="submit" :disabled="cargando">
-          {{ cargando ? 'Ingresando…' : 'Ingresar' }}
-        </button>
+        <BaseButton
+          type="submit"
+          variant="primary"
+          :loading="cargando"
+          loading-text="Ingresando…"
+          full-width
+        >
+          Ingresar
+        </BaseButton>
       </form>
-    </section>
-  </main>
+
+      <!-- Separador -->
+      <div class="relative flex py-1 items-center" role="separator">
+        <div class="grow border-t border-gray-200"></div>
+        <span class="shrink mx-3 text-xs uppercase tracking-wider text-gray-400">
+          o continuar con
+        </span>
+        <div class="grow border-t border-gray-200"></div>
+      </div>
+
+      <!-- Botón de Google Identity Services -->
+      <GoogleLoginButton
+        :disabled="cargando"
+        @credential="iniciarSesionConGoogle"
+        @error="manejarErrorGoogle"
+      />
+    </BaseCard>
+  </section>
 </template>
-
-<style scoped>
-.pagina-login {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-  padding: 1.5rem;
-  background: #f3f4f6;
-  color: #1f2937;
-  font-family: Arial, sans-serif;
-}
-
-.panel-login {
-  width: min(100%, 28rem);
-  padding: 2rem;
-  border-radius: 0.75rem;
-  background: #fff;
-  box-shadow: 0 10px 25px rgb(15 23 42 / 10%);
-}
-
-.etiqueta {
-  margin: 0 0 0.5rem;
-  color: #4b5563;
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-h1 {
-  margin: 0 0 1.5rem;
-  font-size: 1.75rem;
-}
-
-form {
-  display: grid;
-  gap: 0.75rem;
-}
-
-label {
-  margin-top: 0.5rem;
-  font-weight: 700;
-}
-
-input {
-  min-height: 2.75rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid #9ca3af;
-  border-radius: 0.375rem;
-  font: inherit;
-}
-
-input:focus-visible,
-button:focus-visible {
-  outline: 3px solid #93c5fd;
-  outline-offset: 2px;
-}
-
-button {
-  min-height: 2.75rem;
-  margin-top: 0.5rem;
-  padding: 0.65rem 1rem;
-  border: 0;
-  border-radius: 0.375rem;
-  background: #1d4ed8;
-  color: #fff;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-button:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
-.error {
-  margin: 0.25rem 0;
-  color: #991b1b;
-}
-</style>

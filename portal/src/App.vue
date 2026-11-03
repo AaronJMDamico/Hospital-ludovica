@@ -1,6 +1,17 @@
 <script setup>
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
 import HelloWorld from './components/HelloWorld.vue'
+import { useAuthStore } from './stores/auth'
+const router = useRouter()
+const authStore = useAuthStore()
+/**
+ * Cierra la sesión actual contra POST /api/auth/logout, limpia el estado local
+ * y redirige a la vista de login.
+ */
+async function manejarLogout() {
+  await authStore.cerrarSesion()
+  await router.replace({ name: 'login' })
+}
 </script>
 
 <template>
@@ -13,6 +24,14 @@ import HelloWorld from './components/HelloWorld.vue'
       <nav>
         <RouterLink to="/">Home</RouterLink>
         <RouterLink to="/about">About</RouterLink>
+        <button
+          v-if="authStore.estaAutenticado"
+          type="button"
+          class="ml-3 text-red-600 hover:underline cursor-pointer"
+          @click="manejarLogout"
+        >
+          Cerrar sesión
+        </button>
       </nav>
     </div>
   </header>
