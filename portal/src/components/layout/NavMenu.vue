@@ -1,18 +1,18 @@
 <script setup>
 /** Construye la navegación lateral a partir de las rutas autorizadas. */
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getUsuario } from '@/services/tokenStorage'
+import { eventoSesionCambiada, getUsuario } from '@/services/tokenStorage'
 
 const router = useRouter()
 const route = useRoute()
-const usuario = getUsuario()
-const rol = usuario?.rol?.nombre
-const sector = usuario?.sector?.nombre
+const usuario = ref(getUsuario())
+const rol = computed(() => usuario.value?.rol?.nombre)
+const sector = computed(() => usuario.value?.sector?.nombre)
 const opciones = computed(() =>
   router
     .getRoutes()
-    .filter((ruta) => ruta.meta.menu && ruta.meta.roles?.includes(rol))
+    .filter((ruta) => ruta.meta.menu && ruta.meta.roles?.includes(rol.value))
     .sort((a, b) => (a.meta.menu.orden ?? 0) - (b.meta.menu.orden ?? 0)),
 )
 
@@ -20,6 +20,14 @@ const opciones = computed(() =>
 function estaActiva(ruta) {
   return route.matched.some((registro) => registro.name === ruta.name)
 }
+
+/** Actualiza los enlaces visibles cuando cambia el usuario autenticado. */
+function actualizarUsuario() {
+  usuario.value = getUsuario()
+}
+
+onMounted(() => window.addEventListener(eventoSesionCambiada, actualizarUsuario))
+onUnmounted(() => window.removeEventListener(eventoSesionCambiada, actualizarUsuario))
 </script>
 
 <template>
