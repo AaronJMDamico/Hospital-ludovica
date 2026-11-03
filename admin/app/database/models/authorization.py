@@ -60,6 +60,71 @@ class Authorization(db.Model):
         """Devuelve la autorización asociada al pedido, o None."""
         return db.session.scalar(db.select(cls).where(cls.pedido_id == pedido_id))
 
+    # ------------------------------------------------------------------
+    # Persistencia
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def registrar_autorizacion(cls, pedido, actor_id: int, decisiones: dict,
+                               estado_autorizado_id: int) -> "Authorization":
+        """Guarda la autorización con sus detalles, actualiza el pedido y audita."""
+        from app.database.models.history import OperationHistory
+
+        try:
+            autorizacion = cls(pedido_id=pedido.id, usuario_id=actor_id)
+            db.session.add(autorizacion)
+            db.session.flush()
+            for detalle_id, autorizada in decisiones.items():
+                db.session.add(AuthorizationDetail(
+                    autorizacion_id=autorizacion.id,
+                    pedido_detalle_id=detalle_id,
+                    autorizada=autorizada,
+                ))
+            pedido.estado_pedido_id = estado_autorizado_id
+            cantidad = sum(1 for valor in decisiones.values() if valor)
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="pedido",
+                entidad_id=pedido.id,
+                accion="autorizar",
+                detalle={
+                    "autorizadas": cantidad,
+                    "no_autorizadas": len(decisiones) - cantidad,
+                },
+            )
+            db.session.commit()
+            return autorizacion
+        except Exception:
+            db.session.rollback()
+            raise
+
+    @classmethod
+    def registrar_rechazo(cls, pedido, actor_id: int, motivo: str | None,
+                          estado_rechazado_id: int) -> "Authorization":
+        """Guarda el rechazo del pedido, actualiza su estado y audita."""
+        from app.database.models.history import OperationHistory
+
+        try:
+            autorizacion = cls(
+                pedido_id=pedido.id,
+                usuario_id=actor_id,
+                motivo_rechazo=motivo,
+            )
+            db.session.add(autorizacion)
+            pedido.estado_pedido_id = estado_rechazado_id
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="pedido",
+                entidad_id=pedido.id,
+                accion="rechazar",
+                detalle={"motivo": motivo},
+            )
+            db.session.commit()
+            return autorizacion
+        except Exception:
+            db.session.rollback()
+            raise
+
 
 class AuthorizationDetail(db.Model):
     """Autorización o no autorización de una solicitud nominada puntual.
@@ -214,4 +279,28 @@ class AuthorizationDetail(db.Model):
         stmt = (cls._comidas_base()
                 .where(Staff.id == persona_id)
                 .where(Request.fecha == fecha))
+        return db.session.scalars(stmt).all()
+
+    @classmethod
+    def de_personas_y_comida(cls, persona_ids, tipo_comida_id: int, fecha):
+        """Solicitudes autorizadas de esas personas para esa comida y fecha."""
+        from app.database.models.catalogues import RequestState
+        from app.database.models.request import Request, RequestDetail
+
+        stmt = (
+            db.select(cls)
+            .join(RequestDetail, cls.pedido_detalle_id == RequestDetail.id)
+            .join(Request, RequestDetail.pedido_id == Request.id)
+            .join(RequestState, Request.estado_pedido_id == RequestState.id)
+            .where(RequestState.nombre == ESTADO_AUTORIZADO)
+            .where(cls.autorizada.is_(True))
+            .where(Request.fecha == fecha)
+            .where(RequestDetail.tipo_comida_id == tipo_comida_id)
+            .where(RequestDetail.persona_id.in_(persona_ids))
+            .options(
+                selectinload(cls.entrega_detalle),
+                selectinload(cls.pedido_detalle),
+            )
+            .order_by(cls.id)
+        )
         return db.session.scalars(stmt).all()

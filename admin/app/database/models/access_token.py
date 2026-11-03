@@ -1,6 +1,5 @@
 """Modelo de tokens de acceso emitidos para autenticar contra la API."""
 from datetime import datetime, timezone
-
 from app.extensions import db
 
 
@@ -43,3 +42,42 @@ class AccessToken(db.Model):
     def __repr__(self):
         """Representación legible del token para depuración (sin exponer el hash)."""
         return f"<TokenAcceso usuario_id={self.usuario_id}>"
+
+    # ------------------------------------------------------------------
+    # Persistencia y búsquedas
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def crear(cls, *, token_hash: str, usuario_id: int,
+              fecha_creacion, fecha_expiracion) -> "AccessToken":
+        """Crea y guarda un nuevo token de acceso en la base de datos."""
+        try:
+            registro = cls(
+                token_hash=token_hash,
+                usuario_id=usuario_id,
+                fecha_creacion=fecha_creacion,
+                fecha_expiracion=fecha_expiracion,
+                revocado=False,
+            )
+            db.session.add(registro)
+            db.session.commit()
+            return registro
+        except Exception:
+            db.session.rollback()
+            raise
+
+    @classmethod
+    def por_hash(cls, token_hash: str) -> "AccessToken | None":
+        """Busca un token por su hash SHA-256."""
+        return db.session.scalar(
+            db.select(cls).where(cls.token_hash == token_hash)
+        )
+
+    def revocar(self) -> None:
+        """Marca el token como revocado y confirma la transacción."""
+        try:
+            self.revocado = True
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
