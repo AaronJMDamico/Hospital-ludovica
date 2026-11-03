@@ -6,6 +6,7 @@
 
 const CLAVE_TOKEN = 'token'
 const CLAVE_USUARIO = 'usuario'
+const EVENTO_SESION_CAMBIADA = 'portal:sesion-cambiada'
 
 /** Devuelve el token de la sesión actual.
 
@@ -49,10 +50,15 @@ export function getUsuario() {
  */
 export function setUsuario(usuario) {
   sessionStorage.setItem(CLAVE_USUARIO, JSON.stringify(usuario))
+  window.dispatchEvent(new Event(EVENTO_SESION_CAMBIADA))
 }
 
 /** Elimina el token y los datos del usuario de la sesión local. */
 export function limpiarSesion() {
   sessionStorage.removeItem(CLAVE_TOKEN)
   sessionStorage.removeItem(CLAVE_USUARIO)
+  window.dispatchEvent(new Event(EVENTO_SESION_CAMBIADA))
 }
+
+/** Nombre del evento para que la interfaz reaccione a cambios de sesión. */
+export const eventoSesionCambiada = EVENTO_SESION_CAMBIADA

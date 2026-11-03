@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import AccessDeniedView from '../views/AccessDeniedView.vue'
 import LoginView from '../views/LoginView.vue'
+import AppLayout from '../layouts/AppLayout.vue'
+import KioskLayout from '../layouts/KioskLayout.vue'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -16,9 +18,6 @@ const rolesOperativos = Object.values(roles)
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  // Para agregar una vista, crear su componente .vue y sumar un objeto a `routes`.
-  // Ejemplo: { path: '/pedidos', name: 'pedidos', component: () => import('../views/PedidosView.vue'), meta: { roles: [roles.jefeServicio] } }.
-  // Para permitir varios roles, incluirlos en el arreglo: [roles.jefeServicio, roles.servicioAlimentacion].
   routes: [
     {
       path: '/login',
@@ -28,43 +27,67 @@ const router = createRouter({
     },
     {
       path: '/',
-      name: 'home',
-      component: HomeView,
-      meta: { roles: rolesOperativos },
+      component: AppLayout,
+      children: [
+        {
+          path: '',
+          name: 'home',
+          component: HomeView,
+          meta: {
+            roles: rolesOperativos,
+          },
+        },
+        {
+          path: 'pedidos',
+          name: 'jefe-pedidos',
+          component: HomeView,
+          meta: {
+            roles: [roles.jefeServicio],
+            menu: { label: 'Pedidos', orden: 2 },
+            titulo: 'Carga de pedidos del sector',
+          },
+        },
+        {
+          path: 'autorizaciones/pendientes',
+          name: 'alimentacion-pendientes',
+          component: HomeView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Pendientes de autorización', orden: 2 },
+            titulo: 'Pedidos pendientes de autorización del día',
+          },
+        },
+        {
+          path: 'about',
+          name: 'about',
+          component: () => import('../views/AboutView.vue'),
+          meta: {
+            roles: [roles.jefeServicio, roles.servicioAlimentacion],
+            menu: { label: 'Acerca de', orden: 3 },
+          },
+        },
+      ],
     },
     {
-      path: '/pedidos',
-      name: 'jefe-pedidos',
-      component: HomeView,
-      meta: {
-        roles: [roles.jefeServicio],
-        titulo: 'Carga de pedidos del sector',
-      },
-    },
-    {
-      path: '/autorizaciones/pendientes',
-      name: 'alimentacion-pendientes',
-      component: HomeView,
-      meta: {
-        roles: [roles.servicioAlimentacion],
-        titulo: 'Pedidos pendientes de autorización del día',
-      },
+      path: '/entrega',
+      component: KioskLayout,
+      children: [
+        {
+          path: '',
+          name: 'entrega',
+          component: HomeView,
+          meta: {
+            roles: [roles.sectorComedor],
+            titulo: 'Búsqueda de comensales · Modo Kiosco',
+          },
+        },
+      ],
     },
     {
       path: '/comedor/kiosco',
       name: 'comedor-kiosco',
-      component: HomeView,
-      meta: {
-        roles: [roles.sectorComedor],
-        titulo: 'Búsqueda de comensales · Modo Kiosco',
-      },
-    },
-    {
-      path: '/about',
-      name: 'about',
-      // La carga diferida mantiene esta vista de ejemplo en un archivo separado.
-      component: () => import('../views/AboutView.vue'),
-      meta: { roles: rolesOperativos },
+      redirect: { name: 'entrega' },
+      meta: { roles: [roles.sectorComedor] },
     },
     {
       path: '/403',
@@ -82,11 +105,8 @@ const router = createRouter({
 })
 
 /**
- * Guard global de navegación:
- * - Si el usuario ya tiene sesión e intenta ir a /login, lo lleva a la vista inicial de su rol.
- * - Si la ruta no es pública y no hay sesión válida, limpia el estado local y redirige a /login?redirect=...
- * - Si entra a '/' autenticado, lo redirige a la pantalla inicial de su rol.
- * - Si su rol no está en `meta.roles`, muestra la vista de acceso denegado (/403).
+ * Protege las rutas por sesión y rol, y lleva a cada usuario a su pantalla inicial.
+ * Si falta el token o el usuario, limpia cualquier sesión incompleta antes del login.
  */
 router.beforeEach((to) => {
   const token = getToken()
@@ -95,10 +115,7 @@ router.beforeEach((to) => {
   const sesionActiva = Boolean(token && usuario && rolesOperativos.includes(rolUsuario))
 
   if (to.name === 'login') {
-    if (sesionActiva) {
-      return obtenerRutaInicialPorRol(rolUsuario)
-    }
-    return true
+    return sesionActiva ? obtenerRutaInicialPorRol(rolUsuario) : true
   }
 
   if (to.meta.public) return true
@@ -111,28 +128,11 @@ router.beforeEach((to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  if (!rolesPermitidos.includes(rolUsuario)) {
-    return { name: 'forbidden' }
-  }
+  if (!rolesPermitidos.includes(rolUsuario)) return { name: 'forbidden' }
 
-  if (to.name === 'home') {
-    return obtenerRutaInicialPorRol(rolUsuario)
-  }
+  if (to.name === 'home') return obtenerRutaInicialPorRol(rolUsuario)
 
   return true
 })
 
 export default router
-
-// -------------------------- ruta de ejemplo para añadir ------------------------
-// 1. Crear la vista, por ejemplo, en `src/views/PedidosView.vue`.
-// 2. Copiar este objeto dentro del arreglo `routes` definido arriba y adaptar sus datos.
-// {
-//   path: '/pedidos',
-//   name: 'pedidos',
-//   component: () => import('../views/PedidosView.vue'),
-//   meta: {
-//     roles: [roles.jefeServicio],
-//   },
-// },
-// Para permitir más de un rol, agregar sus constantes al arreglo `roles`.
