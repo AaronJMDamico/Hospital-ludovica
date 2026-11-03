@@ -19,6 +19,7 @@ from app.utils.api.validators.requests import (
 
 
 def _fecha_iso(fecha):
+    """Formatea un datetime UTC sin zona a ISO 8601 con 'Z' (o None si no hay fecha)."""
     return None if fecha is None else f"{fecha.isoformat()}Z"
 
 
@@ -153,10 +154,12 @@ def _serializar_pedido(pedido, incluir_detalles=False, filtros=None):
 
 
 def _traducir_error(error):
+    """Convierte un ErrorPedido en una respuesta HTTP de error de la API."""
     return api_error(error.codigo, error.mensaje, error.detalles)
 
 
 def _sector_jefe():
+    """Obtiene el sector del Jefe de Servicio autenticado o una respuesta 403."""
     sector_id = sector_del_jefe()
     if sector_id is None:
         return None, api_error(

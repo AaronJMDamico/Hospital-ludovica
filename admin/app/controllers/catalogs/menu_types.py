@@ -14,7 +14,6 @@ from app.services.catalogs.management import (
     eliminar_tipo_menu,
 )
 from app.services.users.management import ReglaError
-from app.extensions import db
 from app.utils.decorators import permission_required
 from app.utils.decorators import admin_permission_required
 from app.utils.paginations import paginate
@@ -43,15 +42,8 @@ def _parse_filters(args):
 def index():
     """Lista los tipos de menú aplicando los filtros recibidos por URL."""
     filtros = _parse_filters(request.args)
-    consulta = MenuType.listado_ordenado()
     ids_no_eliminables = MenuType.ids_en_uso()
-    if filtros["nombre"]:
-        consulta = consulta.where(db.func.lower(MenuType.nombre).contains(
-            filtros["nombre"].lower(), autoescape=True))
-    if filtros["eliminable"] == "1" and ids_no_eliminables:
-        consulta = consulta.where(MenuType.id.not_in(ids_no_eliminables))
-    elif filtros["eliminable"] == "0":
-        consulta = consulta.where(MenuType.id.in_(ids_no_eliminables))
+    consulta = MenuType.filtrar(filtros, ids_no_eliminables)
 
     parametros = {clave: valor for clave, valor in filtros.items() if valor}
     pagina = paginate(consulta)
@@ -69,6 +61,7 @@ def index():
 @menu_types_bp.route("/nuevo", methods=["GET", "POST"])
 @admin_permission_required("tipo_menu_new")
 def nuevo():
+    """Muestra el formulario y crea un nuevo tipo de menú."""
     form = MenuTypeForm()
     if form.validate_on_submit():
         try:
@@ -84,6 +77,7 @@ def nuevo():
 @menu_types_bp.route("/<int:tipo_id>/editar", methods=["GET", "POST"])
 @admin_permission_required("tipo_menu_update")
 def editar(tipo_id):
+    """Muestra el formulario y actualiza un tipo de menú existente."""
     tipo = MenuType.find_by_id(tipo_id)
     if tipo is None:
         abort(404)
@@ -102,6 +96,7 @@ def editar(tipo_id):
 @menu_types_bp.post("/<int:tipo_id>/eliminar")
 @admin_permission_required("tipo_menu_destroy")
 def eliminar(tipo_id):
+    """Elimina un tipo de menú si no está en uso."""
     try:
         eliminar_tipo_menu(g.current_user, tipo_id)
     except CatalogosPermisoError:

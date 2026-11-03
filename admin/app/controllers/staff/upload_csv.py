@@ -1,3 +1,4 @@
+"""Controlador para la importación masiva de personal por CSV."""
 from flask import request, flash, g, render_template
 
 from app.controllers.staff import staff_bp

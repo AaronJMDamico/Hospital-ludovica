@@ -1,3 +1,4 @@
+"""Controlador para el listado y filtrado de personal."""
 from flask import request, render_template
 
 from app.controllers.staff import staff_bp, _PARAMS_FILTRO

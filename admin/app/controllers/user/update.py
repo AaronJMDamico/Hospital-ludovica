@@ -1,3 +1,4 @@
+"""Controlador para la edición de usuarios."""
 from flask import render_template, flash, redirect, url_for, request
 
 from app.controllers.user import user_bp

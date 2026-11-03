@@ -1,3 +1,4 @@
+"""Controlador para el listado y búsqueda de usuarios."""
 from flask import render_template, request
 
 from app.controllers.user import user_bp
