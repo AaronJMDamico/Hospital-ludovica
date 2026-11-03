@@ -4,8 +4,6 @@ from functools import partial
 import re
 
 from app.database.models import Configuration
-from app.extensions import db
-from app.services.audit import registrar_operacion
 from app.services.users.management import ReglaError
 
 PERMISO_ACTUALIZAR = "configuracion_update"
@@ -358,12 +356,5 @@ def actualizar_ajustes(
     if not diffs:
         return config
 
-    try:
-        registrar_operacion(
-            actor.id, "configuracion", config.id, "actualizar", diffs
-        )
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        raise
+    config.guardar_con_auditoria(actor.id, diffs)
     return config

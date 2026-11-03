@@ -53,6 +53,66 @@ class Quota(db.Model):
         return f"<Cupo sector_id={self.sector_id} tipo_comida_id={self.tipo_comida_id}>"
 
     # ------------------------------------------------------------------
+    # Persistencia con auditoría
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def crear_con_auditoria(cls, actor_id: int, sector_id: int,
+                            tipo_comida_id: int, cantidad: int) -> "Quota":
+        """Crea un cupo, registra la operación en auditoría y confirma."""
+        from app.database.models.history import OperationHistory
+
+        try:
+            cupo = cls(
+                sector_id=sector_id,
+                tipo_comida_id=tipo_comida_id,
+                cantidad=cantidad,
+            )
+            db.session.add(cupo)
+            db.session.flush()
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="cupo",
+                entidad_id=cupo.id,
+                accion="crear",
+                detalle={
+                    "sector_id": sector_id,
+                    "tipo_comida_id": tipo_comida_id,
+                    "cantidad": cantidad,
+                },
+            )
+            db.session.commit()
+            return cupo
+        except Exception:
+            db.session.rollback()
+            raise
+
+    def actualizar_con_auditoria(self, actor_id: int, sector_id: int,
+                                 tipo_comida_id: int, cantidad: int) -> None:
+        """Actualiza el cupo, registra la operación en auditoría y confirma."""
+        from app.database.models.history import OperationHistory
+
+        try:
+            self.sector_id = sector_id
+            self.tipo_comida_id = tipo_comida_id
+            self.cantidad = cantidad
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="cupo",
+                entidad_id=self.id,
+                accion="actualizar",
+                detalle={
+                    "sector_id": sector_id,
+                    "tipo_comida_id": tipo_comida_id,
+                    "cantidad": cantidad,
+                },
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+    # ------------------------------------------------------------------
     # Búsquedas por clave (un solo cupo)
     # ------------------------------------------------------------------
 

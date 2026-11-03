@@ -1,3 +1,4 @@
+"""Controlador de autenticación web (inicio y cierre de sesión)."""
 from flask import render_template, redirect, session, abort, Blueprint, url_for, flash
 from app.database.models.user import User
 from app.forms.auth.login import LoginForm

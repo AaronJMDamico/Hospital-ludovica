@@ -35,6 +35,7 @@ class ErrorPedido(Exception):
 
 
 def _estado(nombre):
+    """Busca un estado de pedido por nombre o lanza RuntimeError si no existe."""
     estado = RequestState.find_by_name(nombre)
     if estado is None:
         raise RuntimeError(f"Falta el estado de pedido '{nombre}' en el seed.")
@@ -42,6 +43,7 @@ def _estado(nombre):
 
 
 def _condicion(nombre):
+    """Busca una condición de pedido por nombre o lanza RuntimeError si no existe."""
     condicion = RequestCondition.find_by_name(nombre)
     if condicion is None:
         raise RuntimeError(f"Falta la condición de solicitud '{nombre}' en el seed.")
@@ -49,6 +51,7 @@ def _condicion(nombre):
 
 
 def _exigir_sector_activo(sector_id):
+    """Verifica que el sector exista y se encuentre activo."""
     sector = Sector.find_by_id(sector_id)
     if sector is None:
         raise ErrorPedido(403, "El usuario no tiene un sector válido asignado.")
@@ -58,6 +61,7 @@ def _exigir_sector_activo(sector_id):
 
 
 def _cargar_personal(items, sector_id):
+    """Valida y recupera el personal activo perteneciente al sector indicado."""
     persona_ids = {item["persona_id"] for item in items}
     por_id = {persona.id: persona for persona in Staff.find_by_ids(persona_ids)}
     errores = {}
@@ -86,6 +90,7 @@ def _cargar_personal(items, sector_id):
 
 
 def _cargar_comidas(items):
+    """Valida y recupera los tipos de comida y menú solicitados en los renglones."""
     nombres = {item["tipo_comida"] for item in items}
     comidas = FoodType.find_by_names(nombres)
     por_nombre = {comida.nombre.casefold(): comida for comida in comidas}

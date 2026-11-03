@@ -2,13 +2,14 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import AccessDeniedView from '../views/AccessDeniedView.vue'
 import LoginView from '../views/LoginView.vue'
-import { getToken, getUsuario } from '../services/tokenStorage'
+import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
+import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
 /** Roles operativos que pueden utilizar el portal. */
 export const roles = {
-  jefeServicio: 'Jefe de Servicio',
-  servicioAlimentacion: 'Servicio de Alimentacion',
-  sectorComedor: 'Sector Comedor',
+  jefeServicio: ROLES_PORTAL.JEFE_SERVICIO,
+  servicioAlimentacion: ROLES_PORTAL.SERVICIO_ALIMENTACION,
+  sectorComedor: ROLES_PORTAL.SECTOR_COMEDOR,
 }
 
 const rolesOperativos = Object.values(roles)
@@ -30,6 +31,33 @@ const router = createRouter({
       name: 'home',
       component: HomeView,
       meta: { roles: rolesOperativos },
+    },
+    {
+      path: '/pedidos',
+      name: 'jefe-pedidos',
+      component: HomeView,
+      meta: {
+        roles: [roles.jefeServicio],
+        titulo: 'Carga de pedidos del sector',
+      },
+    },
+    {
+      path: '/autorizaciones/pendientes',
+      name: 'alimentacion-pendientes',
+      component: HomeView,
+      meta: {
+        roles: [roles.servicioAlimentacion],
+        titulo: 'Pedidos pendientes de autorización del día',
+      },
+    },
+    {
+      path: '/comedor/kiosco',
+      name: 'comedor-kiosco',
+      component: HomeView,
+      meta: {
+        roles: [roles.sectorComedor],
+        titulo: 'Búsqueda de comensales · Modo Kiosco',
+      },
     },
     {
       path: '/about',
@@ -54,24 +82,41 @@ const router = createRouter({
 })
 
 /**
- * Bloquea rutas sin sesión y redirige a acceso denegado si el rol no está autorizado.
- * La sesión se obtiene del módulo de almacenamiento con la estructura devuelta por la API.
+ * Guard global de navegación:
+ * - Si el usuario ya tiene sesión e intenta ir a /login, lo lleva a la vista inicial de su rol.
+ * - Si la ruta no es pública y no hay sesión válida, limpia el estado local y redirige a /login?redirect=...
+ * - Si entra a '/' autenticado, lo redirige a la pantalla inicial de su rol.
+ * - Si su rol no está en `meta.roles`, muestra la vista de acceso denegado (/403).
  */
 router.beforeEach((to) => {
+  const token = getToken()
+  const usuario = getUsuario()
+  const rolUsuario = usuario?.rol?.nombre
+  const sesionActiva = Boolean(token && usuario && rolesOperativos.includes(rolUsuario))
+
+  if (to.name === 'login') {
+    if (sesionActiva) {
+      return obtenerRutaInicialPorRol(rolUsuario)
+    }
+    return true
+  }
+
   if (to.meta.public) return true
 
   const rolesPermitidos = to.meta.roles ?? []
   if (rolesPermitidos.length === 0) return { name: 'forbidden' }
 
-  const usuario = getUsuario()
-  if (!getToken() || !usuario) {
+  if (!token || !usuario) {
+    limpiarSesion()
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  const rolUsuario = usuario?.rol?.nombre
-
   if (!rolesPermitidos.includes(rolUsuario)) {
     return { name: 'forbidden' }
+  }
+
+  if (to.name === 'home') {
+    return obtenerRutaInicialPorRol(rolUsuario)
   }
 
   return true

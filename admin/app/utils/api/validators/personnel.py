@@ -6,6 +6,7 @@ ESTADOS = ("activo", "inactivo", "todos")
 
 
 def _entero_positivo(valor, campo, errores):
+    """Valida que el valor es positivo."""
     try:
         numero = int(valor)
     except (TypeError, ValueError):

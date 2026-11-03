@@ -4,7 +4,6 @@ from flask import g, jsonify, request
 
 from app.controllers.api import api_bp
 from app.database.models import Sector
-from app.extensions import db
 from app.services.api import personnel as servicio
 from app.services.api.personnel import ErrorPersonal
 from app.utils.api.decorators import (
@@ -18,6 +17,7 @@ from app.utils.api.validators.personnel import validar_filtros_personal, validar
 
 
 def _serializar_personal(persona):
+    """Serializa un miembro del personal con su tipo, menú y sector."""
     return {
         "id": persona.id,
         "dni": persona.dni,
@@ -40,13 +40,8 @@ def _serializar_personal(persona):
     }
 
 
-def _paginada(consulta, filtros):
-    pagina = db.paginate(
-        consulta,
-        page=filtros["pagina"],
-        per_page=filtros["por_pagina"],
-        error_out=False,
-    )
+def _respuesta_paginada(pagina):
+    """Formatea una página de personal como respuesta JSON."""
     return jsonify(
         {
             "items": [_serializar_personal(persona) for persona in pagina.items],
@@ -62,42 +57,27 @@ def _paginada(consulta, filtros):
 @token_required
 @api_permission_required("personal_index")
 def listar_personal():
+    """Lista el personal operativo con filtros y paginación."""
     filtros, errores = validar_filtros_personal(request.args)
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
-    return _paginada(
-        servicio.consulta_personal(filtros, sector_jefe=sector_del_jefe()),
-        filtros,
-    )
+    pagina = servicio.listar_personal(filtros, sector_jefe=sector_del_jefe())
+    return _respuesta_paginada(pagina)
 
 
 @api_bp.get("/personnel/<int:person_id>")
 @token_required
 @api_permission_required("personal_show")
 def detalle_personal(person_id):
-    persona = servicio.obtener_personal(person_id)
+    """Devuelve el detalle de un miembro del personal por ID."""
+    try:
+        persona = servicio.obtener_personal_con_alcance(
+            person_id, sector_jefe=sector_del_jefe()
+        )
+    except ErrorPersonal as error:
+        return api_error(error.codigo, error.mensaje, error.detalles)
     if persona is None:
         return api_error(404, "El recurso no existe")
-
-    sector_jefe = sector_del_jefe()
-    if (
-        sector_jefe is not None
-        and persona.tipo_personal.requiere_sector
-        and persona.sector_id != sector_jefe
-    ):
-        return api_error(403, MENSAJE_PERMISO)
-    if (
-        sector_jefe is not None
-        and not (
-            persona.tipo_personal.requiere_sector
-            and persona.sector_id == sector_jefe
-        )
-        and not (
-            persona.tipo_personal.nombre.casefold() == "residente"
-            and persona.sector_id is None
-        )
-    ):
-        return api_error(403, MENSAJE_PERMISO)
     return jsonify(_serializar_personal(persona)), 200
 
 
@@ -105,7 +85,8 @@ def detalle_personal(person_id):
 @token_required
 @api_permission_required("personal_index")
 def listar_personal_de_sector(sector_id):
-    if db.session.get(Sector, sector_id) is None:
+    """Lista el personal asignado a un sector específico."""
+    if Sector.find_by_id(sector_id) is None:
         return api_error(404, "El recurso no existe")
 
     sector_jefe = sector_del_jefe()
@@ -115,16 +96,15 @@ def listar_personal_de_sector(sector_id):
     filtros, errores = validar_filtros_personal(request.args)
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
-    return _paginada(
-        servicio.consulta_personal_de_sector(sector_id, filtros),
-        filtros,
-    )
+    pagina = servicio.listar_personal_de_sector(sector_id, filtros)
+    return _respuesta_paginada(pagina)
 
 
 @api_bp.post("/personnel")
 @token_required
 @api_permission_required("personal_new")
 def crear_personal():
+    """Da de alta un nuevo miembro del personal."""
     datos, errores = validar_personal(request.get_json(silent=True))
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
@@ -143,6 +123,7 @@ def crear_personal():
 @token_required
 @api_permission_required("personal_update")
 def actualizar_personal(person_id):
+    """Actualiza los datos de un miembro del personal."""
     persona = servicio.obtener_personal(person_id)
     if persona is None:
         return api_error(404, "El recurso no existe")
@@ -166,6 +147,7 @@ def actualizar_personal(person_id):
 @token_required
 @api_permission_required("personal_destroy")
 def eliminar_personal(person_id):
+    """Elimina o desactiva un miembro del personal."""
     persona = servicio.obtener_personal(person_id)
     if persona is None:
         return api_error(404, "El recurso no existe")
