@@ -1,4 +1,4 @@
-{% macro render_field(field, placeholder='', minlength=None, maxlength=None, class_override='', accept=None, show_extensions=true, width_class='w-full') %}
+{% macro render_field(field, placeholder='', minlength=None, maxlength=None, class_override='', accept=None, show_extensions=true, width_class='w-full', disabled=false) %}
   {% set field_class = class_override or 'bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block ' ~ width_class ~ ' p-2.5' %}
 
   <div class="mb-5">
@@ -6,18 +6,20 @@
 
     {% if field.type == 'StringField' or field.type == 'PasswordField' or field.type == 'TextAreaField' or field.type == 'EmailField' %}
       {% set attrs = {'class': field_class, 'placeholder': placeholder or field.description, 'alt': placeholder or field.description} %}
+      {% if disabled %}{% set _ = attrs.update({'disabled': true}) %}{% endif %}
       {% if minlength %}{% set _ = attrs.update({'minlength': minlength}) %}{% endif %}
       {% if maxlength %}{% set _ = attrs.update({'maxlength': maxlength}) %}{% endif %}
       {{ field(**attrs) }}
 
     {% elif field.type == 'IntegerField' or field.type == 'FloatField' %}
       {% set attrs = {'class': field_class, 'placeholder': placeholder or field.description, 'alt': placeholder or field.description} %}
+      {% if disabled %}{% set _ = attrs.update({'disabled': true}) %}{% endif %}
       {% if minlength %}{% set _ = attrs.update({'min': minlength}) %}{% endif %}
       {% if maxlength %}{% set _ = attrs.update({'max': maxlength}) %}{% endif %}
       {{ field(**attrs) }}
 
     {% elif field.type == 'SelectField' %}
-      {{ field(class=field_class) }}
+      {{ field(class=field_class, disabled=disabled) if disabled else field(class=field_class) }}
 
     {% elif field.type == 'SelectMultipleField' %}
   <!-- Contenedor con altura mínima y máxima -->
@@ -63,7 +65,7 @@
       {{ field(**file_attrs) }}
 
     {% else %}
-      {{ field(class=field_class) }}
+      {{ field(class=field_class, disabled=disabled) if disabled else field(class=field_class) }}
     {% endif %}
 
     {% if field.type == 'FileField' and show_extensions %}

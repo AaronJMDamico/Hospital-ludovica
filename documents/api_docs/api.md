@@ -38,8 +38,24 @@ Todos los errores tienen la misma forma. `detalles` es opcional y solo aparece c
 | 405 | El método HTTP no está permitido para esa ruta.                                                                                                |
 | 409 | La operación entra en conflicto con el estado actual (por ejemplo, un cupo repetido o una comida ya entregada).                                                       |
 | 500 | Error interno del servidor. No incluye detalles internos.                                                                                      |
+| 503 | El modo mantenimiento está activo para la API; también puede indicar que un servicio externo necesario no está disponible.                     |
 
-Las reglas se evalúan siempre en este orden: **401** (token) → **403** (rol y permiso) → reglas propias del endpoint (400, 404, etc.).
+Fuera del modo mantenimiento, las reglas de autenticación y permisos se evalúan en este orden: **401** (token) → **403** (rol y permiso) → reglas propias del endpoint (400, 404, etc.).
+
+### Modo mantenimiento
+
+Cuando el modo mantenimiento está activo, todos los endpoints de `/api`, excepto `GET /api/configuration` y las solicitudes `OPTIONS` (incluidas las de preflight CORS), responden **503**. El cuerpo sigue el formato estándar de error e incluye el mensaje configurado en Ajustes del sistema. Si ese mensaje está vacío, se devuelve: `El sitio se encuentra en mantenimiento. Intente nuevamente más tarde.`
+
+El 503 se evalúa antes de autenticar la solicitud: también se aplica a `POST /api/auth/login` y a los endpoints protegidos, tanto si se envía un token válido como si no se envía token. Las solicitudes `OPTIONS` no quedan bloqueadas para que el navegador pueda completar el preflight CORS.
+
+```json
+{
+  "error": {
+    "codigo": 503,
+    "mensaje": "El sitio se encuentra en mantenimiento. Intente nuevamente más tarde."
+  }
+}
+```
 
 
 ## 2. Configuración
@@ -510,20 +526,40 @@ Lista completa de los tipos de personal. `requiere_sector` indica si las persona
 
 ### GET /api/configuration
 
-Ajustes generales del sistema que necesitan las interfaces. No requiere autenticación para que el
-portal pueda consultar los parámetros y mostrar el modo mantenimiento antes del login. La respuesta
-no incluye datos sensibles. Este endpoint permanece disponible durante el mantenimiento; los demás
-endpoints de la API responden 503 con el mensaje configurado.
+**Rol(es)**: cualquier usuario, autenticado o no. No requiere token.
+
+**Entrada**: ninguna.
+
+**Salida**: parámetros generales que necesitan las interfaces:
+
+- `items_por_pagina`: cantidad de registros por página.
+- `horario_desayuno_inicio`, `horario_desayuno_fin`, `horario_almuerzo_inicio`, `horario_almuerzo_fin`, `horario_merienda_inicio`, `horario_merienda_fin`, `horario_cena_inicio` y `horario_cena_fin`: horarios en texto `HH:MM`, en formato de 24 horas.
+- `horario_corte`: hora límite del día anterior a la fecha del pedido para cargarlo, modificarlo o eliminarlo. Por ejemplo, con corte a las 18:00, el pedido del jueves puede cargarse, modificarse o eliminarse hasta el miércoles a las 18:00.
+- `sitio_en_mantenimiento`: indica si el modo mantenimiento está activo.
+- `mensaje_mantenimiento`: mensaje que se muestra mientras está activo.
+
+**Respuesta 200**
 
 ```json
 {
   "items_por_pagina": 25,
+  "horario_desayuno_inicio": "07:00",
+  "horario_desayuno_fin": "10:00",
+  "horario_almuerzo_inicio": "12:00",
+  "horario_almuerzo_fin": "15:00",
+  "horario_merienda_inicio": "15:00",
+  "horario_merienda_fin": "18:00",
+  "horario_cena_inicio": "19:00",
+  "horario_cena_fin": "22:00",
+  "horario_corte": "18:00",
   "sitio_en_mantenimiento": false,
   "mensaje_mantenimiento": "El sitio se encuentra en mantenimiento. Intente nuevamente más tarde."
 }
 ```
 
-**Errores**: 500 si el sistema no tiene la configuración cargada.
+**Reglas de negocio**: los valores los administra el Administrador desde Ajustes del sistema. La respuesta solo incluye estos parámetros y no contiene datos sensibles. El endpoint responde 200 incluso con el modo mantenimiento activo para que el portal pueda mostrar esa pantalla antes del login.
+
+**Errores**: ninguno por la entrada; si falta la fila de configuración, el código actual responde 500.
 
 ### GET /api/authorized-meals
 
