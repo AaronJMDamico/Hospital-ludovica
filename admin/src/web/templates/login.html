@@ -18,7 +18,7 @@
                     Iniciar sesión
                 </h1>
 
-                <form class="space-y-4" method="post" action="{{ url_for('loginController.login') }}" novalidate>
+                <form class="space-y-4" method="post" action="{{ url_for('loginController.login') }}">
                     {{ form.hidden_tag() }}
 
                     {% for error in form.form_errors %}
