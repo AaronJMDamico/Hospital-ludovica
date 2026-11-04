@@ -14,7 +14,7 @@ def update(staff_id):
     """Actualiza cualquier dato del personal, excepto id y fecha de creación."""
     staff = Staff.obtener(staff_id)
     if not staff:
-        flash("Personal no encontrado.", "danger")
+        flash("Personal no encontrado.", "error")
         return redirect(url_for("staff.index"))
 
     form = StaffUpdateForm()
@@ -45,7 +45,7 @@ def update(staff_id):
                 activo=form.activo.data,
             )
         except Exception:
-            flash("No fue posible actualizar el personal. Error interno.", "danger")
+            flash("No fue posible actualizar el personal. Error interno.", "error")
             return render_template("staff/update.html", form=form, staff=staff)
 
         if errores:

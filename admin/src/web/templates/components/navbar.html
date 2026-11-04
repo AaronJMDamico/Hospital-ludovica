@@ -4,12 +4,9 @@
 		<span class="text-lg">Gestión Hospitalaria</span>
 	</a>
 
-	{% set first_name = session.get('nombre') or session.get('first_name', '') %}
-	{% set last_name = session.get('apellido') or session.get('last_name', '') %}
-	{% set display_name = (first_name ~ ' ' ~ last_name) | trim %}
 	<details class="group relative">
 		<summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-100">
-			<span>{{ display_name or 'Usuario' }}</span>
+			<span>{{ usuario.nombre_completo }}</span>
 			<svg class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
 				<path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4"/>
 			</svg>
