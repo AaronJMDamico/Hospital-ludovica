@@ -3,6 +3,7 @@ import { RouterView } from 'vue-router'
 import ApiErrorNotice from './components/ui/ApiErrorNotice.vue'
 import LoadingSpinner from './components/ui/LoadingSpinner.vue'
 import { useConfigurationStore } from './stores/configuration'
+import MaintenanceView from './views/MaintenanceView.vue'
 
 const configurationStore = useConfigurationStore()
 </script>
@@ -23,6 +24,11 @@ const configurationStore = useConfigurationStore()
       siempre-reintentar
     />
   </main>
+
+  <MaintenanceView
+    v-else-if="configurationStore.sitioEnMantenimiento"
+    :mensaje="configurationStore.mensajeMantenimiento"
+  />
 
   <RouterView v-else />
 </template>
