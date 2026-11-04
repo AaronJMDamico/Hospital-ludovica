@@ -1,7 +1,46 @@
 <script setup>
 import { RouterView } from 'vue-router'
+import ApiErrorNotice from './components/ui/ApiErrorNotice.vue'
+import LoadingSpinner from './components/ui/LoadingSpinner.vue'
+import { useConfigurationStore } from './stores/configuration'
+
+const configurationStore = useConfigurationStore()
 </script>
 
 <template>
-  <RouterView />
+  <main
+    v-if="configurationStore.cargando"
+    class="inicio-portal inicio-portal--cargando"
+    aria-live="polite"
+  >
+    <LoadingSpinner etiqueta="Cargando la configuración del sistema…" />
+  </main>
+
+  <main v-else-if="configurationStore.error" class="inicio-portal">
+    <ApiErrorNotice
+      :error="configurationStore.error"
+      :accion-reintentar="configurationStore.cargarConfiguracion"
+      siempre-reintentar
+    />
+  </main>
+
+  <RouterView v-else />
 </template>
+
+<style scoped>
+.inicio-portal {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  padding: 1.5rem;
+}
+
+.inicio-portal--cargando {
+  background: #292929;
+  color: #f5f5f5;
+}
+
+.inicio-portal--cargando :deep(.carga) {
+  color: inherit;
+}
+</style>
