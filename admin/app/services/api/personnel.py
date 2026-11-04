@@ -3,6 +3,7 @@
 from sqlalchemy.exc import IntegrityError
 from app.database.models import MenuType, Sector, Staff, StaffType
 from app.utils.api.decorators import MENSAJE_PERMISO
+from app.services.settings.site import get_items_per_page
 
 
 class ErrorPersonal(Exception):
@@ -16,17 +17,24 @@ class ErrorPersonal(Exception):
         self.detalles = detalles
 
 
-def listar_personal(filtros, sector_jefe=None):
-    """Devuelve la página de personal aplicando filtros y alcance."""
-    return Staff.paginar_api(filtros, sector_jefe=sector_jefe)
+def listar_personal(filtros, *, sector_jefe=None):
+    """Devuelve una página de personal aplicando filtros y alcance de sector."""
+    por_pagina = filtros.get("por_pagina") or min(get_items_per_page(), 25)
+    return Staff.paginar_api(
+        {**filtros, "por_pagina": por_pagina}, sector_jefe=sector_jefe
+    )
 
 
 def listar_personal_de_sector(sector_id, filtros):
-    """Devuelve la página de personal asignado a un sector específico."""
-    return Staff.paginar_api(
-        {**filtros, "sector": sector_id},
-        sector_jefe=None,
-    )
+    """Devuelve una página del personal activo perteneciente al sector."""
+    por_pagina = filtros.get("por_pagina") or min(get_items_per_page(), 25)
+    filtros_sector = {
+        **filtros,
+        "sector": sector_id,
+        "estado": "activo",
+        "por_pagina": por_pagina,
+    }
+    return Staff.paginar_api(filtros_sector)
 
 
 def obtener_personal(person_id):
