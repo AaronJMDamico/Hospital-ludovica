@@ -1,106 +1,119 @@
-<aside class="w-full shrink-0 bg-gray-900 text-white md:w-64">
-    <nav class="p-3" aria-label="Navegación principal">
-        <ul class="flex gap-1 overflow-x-auto md:flex-col">
-			{% if g.current_user and g.current_user.rol.nombre == "Jefe de Servicio" %}
-			<li class="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
-				Jefatura de Servicio
-			</li>
-			<li class="shrink-0">
-				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint == 'requests.mi_sector' else 'text-gray-300' }}" href="{{ url_for('requests.mi_sector') }}" {% if request.endpoint == 'requests.mi_sector' %}aria-current="page"{% endif %}>
-					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20"><path d="M2 18h16V8L10 2 2 8v10Zm6-2v-5h4v5H8Z"/></svg>
-					<span>Sector</span>
-				</a>
-			</li>
-			<li class="shrink-0">
-				<a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('requests.') else 'text-gray-300' }}" href="{{ url_for('requests.index') }}" {% if request.endpoint and request.endpoint.startswith('requests.') %}aria-current="page"{% endif %}>
-					<svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 2.8h6l3 3V17H5V2.8h1Zm5.5 0v3.5H15M7.5 10h5M7.5 13h5"/></svg>
-					<span>Pedidos del sector</span>
-				</a>
-			</li>
-			{% endif %}
-			{% if g.current_user and g.current_user.rol.nombre == "Administrador" %}
-			<li class="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
-				Administración
-			</li>
-            <li class="shrink-0">
-                <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('users.') else 'text-gray-300' }}"
-                   href="{{ url_for('users.index') }}" {% if request.endpoint and request.endpoint.startswith('users.')
-                %}aria-current="page"{% endif %}>
-                <svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
-                     viewBox="0 0 20 20">
-                    <path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 1 1 14 0H3Z"/>
+<aside class="w-64 min-h-[calc(100vh-52px)] bg-white border-r border-slate-200 flex flex-col justify-between p-3 shrink-0">
+    <div>
+        {# Botón de acción principal #}
+        {% if has_permission("pedido_new") and g.current_user and g.current_user.sector_id %}
+        <a href="{{ url_for('requests.nuevo') }}"
+           class="w-full bg-blue-800 hover:bg-blue-900 text-white text-sm font-medium py-2.5 px-4 rounded-lg mb-4 flex items-center justify-center gap-2 transition-colors">
+            <span class="text-base leading-none">+</span> Nueva solicitud
+        </a>
+        {% endif %}
+
+        {# Navegación principal #}
+        <nav class="flex flex-col gap-0.5">
+            <a href="{{ url_for('home.index') }}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors
+                      {% if active_page == 'home' %}bg-blue-50 text-blue-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
                 </svg>
-                <span>Usuarios</span>
-                </a>
-            </li>
-			{% endif %}
-			{% if g.current_user and g.current_user.rol.nombre == "Administrador" %}
-            <li class="shrink-0">
-                <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('sectors.') else 'text-gray-300' }}"
-                   href="{{ url_for('sectors.index') }}" {% if request.endpoint and request.endpoint.startswith('sectors.')
-                %}aria-current="page"{% endif %}>
-                <svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
-                     viewBox="0 0 20 20">
-                    <path d="M2 18h16V8L10 2 2 8v10Zm6-2v-5h4v5H8Z"/>
+                Inicio
+            </a>
+            {% if has_permission("usuario_index") %}
+            <a href="{{ url_for('users.index') }}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors
+                      {% if active_page == 'usuarios' %}bg-blue-50 text-blue-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                 </svg>
-                <span>Sectores y servicios</span>
-                </a>
-            </li>
-			{% endif %}
-			{% if g.current_user and g.current_user.rol.nombre == "Administrador" %}
-            <li class="shrink-0">
-                <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('staff.') else 'text-gray-300' }}"
-                   href="{{ url_for('staff.index') }}" {% if request.endpoint and request.endpoint.startswith('staff.')
-                %}aria-current="page"{% endif %}>
-                <svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
-                     viewBox="0 0 20 20">
-                    <path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM1 18a6 6 0 0 1 12 0H1Zm12-8a4 4 0 1 0-2.2-7.34A5.5 5.5 0 0 1 10.7 10H13Zm0 2c-.4 0-.8 0-1.2.1A7.9 7.9 0 0 1 15 18h4a6 6 0 0 0-6-6Z"/>
+                Usuarios
+            </a>
+            {% endif %}
+
+            {% if has_permission("sector_index") %}
+            <a href="{{ url_for('sectors.index') }}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors
+                      {% if active_page == 'sectores' %}bg-blue-50 text-blue-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/>
+                    <line x1="9" y1="9" x2="9" y2="9.01"/><line x1="9" y1="13" x2="9" y2="13.01"/>
+                    <line x1="9" y1="17" x2="9" y2="17.01"/>
                 </svg>
-                <span>Personal</span>
-                </a>
-            </li>
-			{% endif %}
-			{% if g.current_user and g.current_user.rol.nombre != "Jefe de Servicio" and has_permission("tipo_menu_index") %}
-            <li class="shrink-0">
-                <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('menu_types.') else 'text-gray-300' }}"
-                   href="{{ url_for('menu_types.index') }}" {% if request.endpoint and request.endpoint.startswith('menu_types.')
-                %}aria-current="page"{% endif %}>
-                <svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
-                     viewBox="0 0 20 20">
-                    <path d="M2 2h16v16H2V2Zm3 3v2h2V5H5Zm4 0v2h2V5H9Zm4 0v2h2V5h-2ZM5 9v2h2V9H5Zm4 0v2h2V9H9Zm4 0v2h2V9h-2Zm-8 4v2h10v-2H5Z"/>
+                Sectores y servicios
+            </a>
+            {% endif %}
+
+            {% if has_permission("personal_index") %}
+            <a href="{{ url_for('staff.index') }}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors
+                      {% if active_page == 'personal' %}bg-blue-50 text-blue-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>
                 </svg>
-                <span>Tipos de menú</span>
-                </a>
-            </li>
-			{% endif %}
-			{% if g.current_user and g.current_user.rol.nombre != "Jefe de Servicio" and has_permission("tipo_personal_index") %}
-            <li class="shrink-0">
-                <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('staff_types.') else 'text-gray-300' }}"
-                   href="{{ url_for('staff_types.index') }}" {% if request.endpoint and request.endpoint.startswith('staff_types.')
-                %}aria-current="page"{% endif %}>
-                <svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
-                     viewBox="0 0 20 20">
-                    <path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM1 18a6 6 0 0 1 12 0H1Zm12-8a4 4 0 1 0-2.2-7.34A5.5 5.5 0 0 1 10.7 10H13Zm0 2c-.4 0-.8 0-1.2.1A7.9 7.9 0 0 1 15 18h4a6 6 0 0 0-6-6Z"/>
+                Personal
+            </a>
+            {% endif %}
+
+            {% if has_permission("tipo_menu_index") %}
+            <a href="{{ url_for('menu_types.index') }}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors
+                      {% if active_page == 'tipos_menu' %}bg-blue-50 text-blue-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M4 6h16M4 12h16M4 18h16"/>
                 </svg>
-                <span>Tipos de personal</span>
-                </a>
-            </li>
-			{% endif %}
-			{% if g.current_user and g.current_user.rol.nombre == "Administrador" and has_permission("configuracion_show") %}
-            <li class="shrink-0">
-                <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if request.endpoint and request.endpoint.startswith('settings.') else 'text-gray-300' }}"
-                   href="{{ url_for('settings.index') }}" {% if request.endpoint and request.endpoint.startswith('settings.')
-                %}aria-current="page"{% endif %}>
-                <svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
-                     viewBox="0 0 20 20">
-                    <path fill-rule="evenodd"
-                          d="M11.5 1h-3l-.5 2.1a7 7 0 0 0-1.5.9L4.4 3.4l-1.5 2.6 1.5 1.6a7 7 0 0 0 0 1.8l-1.5 1.6 1.5 2.6 2.1-.6a7 7 0 0 0 1.5.9l.5 2.1h3l.5-2.1a7 7 0 0 0 1.5-.9l2.1.6 1.5-2.6-1.5-1.6a7 7 0 0 0 0-1.8l1.5-1.6-1.5-2.6-2.1.6a7 7 0 0 0-1.5-.9L11.5 1ZM10 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"
-                          clip-rule="evenodd"/>
+                Tipos de menú
+            </a>
+            {% endif %}
+
+            {% if has_permission("tipo_personal_index") %}
+            <a href="{{ url_for('staff_types.index') }}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors
+                      {% if active_page == 'tipos_personal' %}bg-blue-50 text-blue-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M19 8v6"/><path d="M22 11h-6"/>
                 </svg>
-                <span>Configuración</span>
-                </a>
-            </li>
-			{% endif %}
-        </ul>
-    </nav>
+                Tipos de personal
+            </a>
+            {% endif %}
+
+            {% if has_permission("configuracion_show") %}
+            <a href="{{ url_for('settings.index') }}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors
+                      {% if active_page == 'configuracion' %}bg-blue-50 text-blue-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                Configuración
+            </a>
+            {% endif %}
+
+            {% if has_permission("pedido_index") and g.current_user and g.current_user.sector_id %}
+            <a href="{{ url_for('requests.index') }}"
+               class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors
+                      {% if active_page == 'pedidos' %}bg-blue-50 text-blue-800{% else %}text-slate-600 hover:bg-slate-100{% endif %}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                Mis pedidos
+            </a>
+            {% endif %}
+        </nav>
+    </div>
+
+    {# Pie del sidebar: info institucional #}
+    <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-500">
+        <p class="font-medium text-slate-700 mb-0.5">Servicio de Alimentación</p>
+        <p>Carga de pedidos del día hasta las 09:30 hs.</p>
+    </div>
 </aside>

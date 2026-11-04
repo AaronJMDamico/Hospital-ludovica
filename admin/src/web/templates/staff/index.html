@@ -5,24 +5,26 @@
 {% block content %}
 <section aria-labelledby="staff-title">
     {# Encabezado del módulo. #}
-    <header class="mb-6">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h1 id="staff-title" class="text-2xl font-bold tracking-tight text-gray-900">Gestión de personal</h1>
-                <p class="mt-1 text-gray-600">Consulta y administra el personal registrado.</p>
-            </div>
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.import_csv') }}">
-                    <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 13V1m0 0L6 5m4-4 4 4M1 13v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
-                    Importar CSV
-                </a>
-                <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('staff.new') }}">
-                    <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 18 18"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 1v16M1 9h16"/></svg>
-                    Nuevo personal
-                </a>
-            </div>
-        </div>
-    </header>
+     <header class="mb-6">
+         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+             <div>
+                 <h1 id="staff-title" class="text-2xl font-bold tracking-tight text-gray-900">Gestión de personal</h1>
+                 <p class="mt-1 text-gray-600">Consulta y administra el personal registrado.</p>
+             </div>
+             {% if has_permission("personal_new") %}
+             <div class="flex flex-col gap-3 sm:flex-row">
+                 <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for('staff.import_csv') }}">
+                     <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 13V1m0 0L6 5m4-4 4 4M1 13v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
+                     Importar CSV
+                 </a>
+                 <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for('staff.new') }}">
+                     <svg class="size-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 18 18"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 1v16M1 9h16"/></svg>
+                     Nuevo personal
+                 </a>
+             </div>
+             {% endif %}
+         </div>
+     </header>
 
     {# Los errores de validación de filtros se informan sin romper el listado. #}
     {% if errors %}
@@ -167,6 +169,7 @@
             </dl>
 
             {# Acciones sobre el miembro del personal. #}
+            {% if has_permission("personal_update") %}
             <div class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
                 <a class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200"
                    href="{{ url_for('staff.update', staff_id=persona.id) }}"
@@ -175,6 +178,7 @@
                     Editar
                 </a>
                 {% if persona.activo %}
+                {% if has_permission("personal_destroy") %}
                 <form method="post" action="{{ url_for('staff.delete', staff_id=persona.id) }}"
                       onsubmit="return confirm('¿Eliminar a este miembro del personal? Quedará como inactivo.');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -186,7 +190,9 @@
                     </button>
                 </form>
                 {% endif %}
+                {% endif %}
             </div>
+            {% endif %}
         </article>
         {% endfor %}
     </div>
