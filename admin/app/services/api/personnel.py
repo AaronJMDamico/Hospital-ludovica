@@ -162,14 +162,16 @@ def actualizar_personal(actor, persona, datos, sector_jefe=None):
         raise ErrorPersonal(400, "No se puede asignar personal a un sector inactivo.")
 
     try:
-        persona.modificar_con_auditoria(
-            actor.id,
+        persona.actualizar(
+            actor_id=actor.id,
             dni=datos["dni"],
             nombre=datos["nombre"],
             apellido=datos["apellido"],
             tipo_personal_id=tipo.id,
             tipo_menu_id=menu.id,
             sector_id=sector_id,
+            usuario_id=persona.usuario_id,
+            activo=persona.activo,
         )
     except IntegrityError:
         raise ErrorPersonal(409, "Ya existe una persona con ese DNI.")

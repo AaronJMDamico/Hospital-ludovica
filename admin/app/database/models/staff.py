@@ -79,42 +79,49 @@ class Staff(db.Model):
             raise
         self.save()
 
-    def actualizar(self, *, nombre, apellido, dni, tipo_personal_id,
-                   tipo_menu_id, sector_id, usuario_id, activo) -> None:
-        """Actualiza los datos y confirma. Si falla, hace rollback y relanza."""
+    def actualizar(
+            self,
+            *,
+            actor_id: int,
+            dni: str,
+            nombre: str,
+            apellido: str,
+            tipo_personal_id: int,
+            tipo_menu_id: int,
+            sector_id: int | None,
+            usuario_id: int | None,
+            activo: bool,
+    ) -> None:
+        """Actualiza los datos de la persona, registra la auditoría y confirma.
+
+        Args:
+            actor_id: ID del usuario que realiza la modificación.
+            dni: Documento nacional de identidad.
+            nombre: Nombre de la persona.
+            apellido: Apellido de la persona.
+            tipo_personal_id: ID del tipo de personal.
+            tipo_menu_id: ID del tipo de menú.
+            sector_id: ID del sector, o ``None`` si es residente.
+            usuario_id: ID del usuario asociado, o ``None`` si no tiene.
+            activo: Estado activo o inactivo de la persona.
+        """
+        campos = (
+            "dni", "nombre", "apellido", "tipo_personal_id",
+            "tipo_menu_id", "sector_id", "usuario_id", "activo",
+        )
+        anterior = {c: getattr(self, c) for c in campos}
+
+        self.dni = dni.strip()
         self.nombre = nombre.strip()
         self.apellido = apellido.strip()
-        self.dni = dni.strip()
-        self.tipo_personal_id = tipo_personal_id
-        self.tipo_menu_id = tipo_menu_id
-        self.sector_id = sector_id or None
-        self.usuario_id = usuario_id or None
-        self.activo = bool(activo)
-        self.save()
-
-    def dar_de_baja(self) -> None:
-        """Baja lógica. Si falla, hace rollback y relanza."""
-        self.activo = False
-        self.save()
-
-    def modificar_con_auditoria(self, actor_id: int, *, dni: str, nombre: str,
-                                apellido: str, tipo_personal_id: int,
-                                tipo_menu_id: int, sector_id: int | None) -> None:
-        """Actualiza los datos, registra la operación en auditoría y confirma."""
-        anterior = {
-            "dni": self.dni,
-            "nombre": self.nombre,
-            "apellido": self.apellido,
-            "tipo_personal_id": self.tipo_personal_id,
-            "tipo_menu_id": self.tipo_menu_id,
-            "sector_id": self.sector_id,
-        }
-        self.dni = dni
-        self.nombre = nombre
-        self.apellido = apellido
         self.tipo_personal_id = tipo_personal_id
         self.tipo_menu_id = tipo_menu_id
         self.sector_id = sector_id
+        self.usuario_id = usuario_id
+        self.activo = bool(activo)
+
+        nuevo = {c: getattr(self, c) for c in campos}
+
         try:
             db.session.flush()
             OperationHistory.registrar(
@@ -122,22 +129,17 @@ class Staff(db.Model):
                 entidad="personal",
                 entidad_id=self.id,
                 accion="modificar",
-                detalle={
-                    "anterior": anterior,
-                    "nuevo": {
-                        "dni": self.dni,
-                        "nombre": self.nombre,
-                        "apellido": self.apellido,
-                        "tipo_personal_id": self.tipo_personal_id,
-                        "tipo_menu_id": self.tipo_menu_id,
-                        "sector_id": self.sector_id,
-                    },
-                },
+                detalle={"anterior": anterior, "nuevo": nuevo},
             )
             db.session.commit()
         except Exception:
             db.session.rollback()
             raise
+
+    def dar_de_baja(self) -> None:
+        """Baja lógica. Si falla, hace rollback y relanza."""
+        self.activo = False
+        self.save()
 
     def tiene_historial(self) -> bool:
         """Indica si la persona figura en pedidos o retiró entregas."""

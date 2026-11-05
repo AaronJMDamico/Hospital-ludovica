@@ -1,6 +1,6 @@
 """Controller para actualizar personal."""
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, g, redirect, render_template, request, url_for
 from app.controllers.staff import staff_bp
 from app.database.models import Staff
 from app.forms.staff.update import SIN_VALOR, StaffUpdateForm, load_choices
@@ -35,6 +35,7 @@ def update(staff_id):
         try:
             errores = update_staff(
                 staff,
+                actor_id=g.current_user.id,
                 nombre=form.nombre.data,
                 apellido=form.apellido.data,
                 dni=form.dni.data,

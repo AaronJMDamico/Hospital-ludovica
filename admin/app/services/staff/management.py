@@ -132,12 +132,13 @@ def create_staff(data, actor_id):
     return staff, {}
 
 
-def update_staff(staff: Staff, *, nombre, apellido, dni, tipo_personal_id,
-                 tipo_menu_id, sector_id, usuario_id, activo) -> dict:
-    """Valida reglas de negocio y actualiza los datos de una persona del personal.
-
+def update_staff(staff: Staff, *, actor_id: int, nombre, apellido, dni,
+                 tipo_personal_id, tipo_menu_id, sector_id, usuario_id,
+                 activo) -> dict:
+    """Valida reglas de negocio, actualiza una persona del personal y audita.
     Args:
         staff: Instancia de ``Staff`` a modificar.
+        actor_id: ID del usuario que realiza la modificación.
         nombre: Nombre de la persona.
         apellido: Apellido de la persona.
         dni: Documento nacional de identidad.
@@ -146,7 +147,6 @@ def update_staff(staff: Staff, *, nombre, apellido, dni, tipo_personal_id,
         sector_id: ID del sector seleccionado (0 o None si no aplica).
         usuario_id: ID del usuario asociado (0 o None si no tiene).
         activo: Estado activo/inactivo de la persona.
-
     Returns:
         dict: Diccionario de errores por campo (vacío si se actualizó con éxito).
     """
@@ -195,16 +195,20 @@ def update_staff(staff: Staff, *, nombre, apellido, dni, tipo_personal_id,
     if errors:
         return errors
 
-    staff.actualizar(
-        nombre=cleaned["nombre"],
-        apellido=cleaned["apellido"],
-        dni=cleaned["dni"],
-        tipo_personal_id=tipo.id,
-        tipo_menu_id=menu.id,
-        sector_id=sector.id if sector else None,
-        usuario_id=usuario_id or None,
-        activo=activo,
-    )
+    try:
+        staff.actualizar(
+            actor_id=actor_id,
+            nombre=cleaned["nombre"],
+            apellido=cleaned["apellido"],
+            dni=cleaned["dni"],
+            tipo_personal_id=tipo.id,
+            tipo_menu_id=menu.id,
+            sector_id=sector.id if sector else None,
+            usuario_id=usuario_id or None,
+            activo=bool(activo),
+        )
+    except IntegrityError:
+        return {"dni": "El DNI ya está registrado por otro miembro del personal."}
     return {}
 
 
