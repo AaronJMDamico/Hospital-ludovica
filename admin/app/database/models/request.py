@@ -314,7 +314,7 @@ class RequestDetail(db.Model):
     tipo_menu_id = db.Column(db.Integer, db.ForeignKey(
         "tipo_menu.id"), nullable=False)
     condicion_id = db.Column(
-        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=False
+        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=True
     )
 
     # ------------------------------------------------------------------
@@ -418,7 +418,9 @@ class RequestDetail(db.Model):
 
     @classmethod
     def resumen(cls, desde=None, hasta=None, sector_id=None,
-                tipo_comida_id=None, tipo_menu_id=None, agrupar=()) -> list:
+                tipo_comida_id=None, tipo_menu_id=None, agrupar=(),
+                condicion=None, solo_residentes=False,
+                excluir_residentes=False) -> list:
         """Conteos de comidas pedidas, autorizadas y entregadas, agrupados.
 
         Devuelve una lista de dicts: {"grupo", "pedidas", "autorizadas",
@@ -426,6 +428,8 @@ class RequestDetail(db.Model):
         """
         from app.database.models.authorization import AuthorizationDetail
         from app.database.models.delivery import DeliveryDetail
+        from app.database.models.staff import Staff
+        from app.database.models.catalogues import StaffType
 
         pedidas = func.count(cls.id).label("pedidas")
         autorizadas = func.count(
@@ -460,6 +464,25 @@ class RequestDetail(db.Model):
             stmt = stmt.where(cls.tipo_comida_id == tipo_comida_id)
         if tipo_menu_id:
             stmt = stmt.where(cls.tipo_menu_id == tipo_menu_id)
+        if condicion in {"regular", "excepcion"}:
+            stmt = stmt.where(
+                cls.condicion.has(nombre=(
+                    "Regular" if condicion == "regular" else "Excepcion"
+                ))
+            )
+        if solo_residentes:
+            stmt = stmt.where(
+                cls.persona.has(Staff.tipo_personal.has(
+                    db.func.lower(StaffType.nombre) == "residente"
+                )),
+                cls.tipo_comida.has(nombre="Almuerzo"),
+            )
+        elif excluir_residentes:
+            stmt = stmt.where(~cls.persona.has(
+                Staff.tipo_personal.has(
+                    db.func.lower(StaffType.nombre) == "residente"
+                )
+            ))
         if columnas:
             stmt = stmt.group_by(*columnas).order_by(*orden)
 

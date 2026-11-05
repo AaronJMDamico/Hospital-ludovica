@@ -6,7 +6,6 @@ from app.database.models import (
     AuthorizationDetail,
     Delivery,
     FoodType,
-    MenuType,
     Staff,
 )
 from app.utils.paginations import paginate
@@ -22,27 +21,29 @@ class ErrorEntrega(Exception):
         self.detalles = detalles
 
 
-def registrar_entrega(usuario, persona_ids, tipo_comida_id, tipo_menu_id,
-                      responsable_id):
+def registrar_entrega(usuario, persona_ids, tipo_comida, responsable_id=None,
+                      responsable_tercero=None):
     """Registra en una sola transacción la entrega de una comida a varias personas.
 
-    La fecha de la comida es hoy y la fecha/hora de la entrega, y el usuario,
-    se completan en el servidor. Levanta ``ErrorEntrega`` (400 o 409) si alguna
-    persona no puede retirar; en ese caso no se registra ninguna.
+    La fecha de la comida, la fecha/hora de la entrega y el usuario se
+    completan en el servidor. El tipo de menú se toma de cada autorización.
+    Levanta ``ErrorEntrega`` (400 o 409) si alguna persona no puede retirar;
+    en ese caso no se registra ninguna.
     """
     errores = {}
-    if FoodType.find_by_id(tipo_comida_id) is None:
-        errores["tipo_comida_id"] = "El tipo de comida no existe."
-    if MenuType.find_by_id(tipo_menu_id) is None:
-        errores["tipo_menu_id"] = "El tipo de menú no existe."
-    if Staff.obtener(responsable_id) is None:
-        errores["responsable_id"] = "El responsable del retiro no existe."
+    comida = FoodType.por_nombre(tipo_comida)
+    if comida is None:
+        errores["tipo_comida"] = "El tipo de comida no existe."
+    if responsable_id is not None and responsable_id not in persona_ids:
+        errores["responsable"] = "El responsable debe pertenecer al grupo del retiro."
+    if responsable_id is not None and Staff.obtener(responsable_id) is None:
+        errores["responsable"] = "El responsable del retiro no existe."
     if errores:
         raise ErrorEntrega(400, "Solicitud inválida", errores)
 
     por_persona = {}
     for detalle in AuthorizationDetail.de_personas_y_comida(
-            persona_ids, tipo_comida_id, date.today()
+            persona_ids, comida.id, date.today()
     ):
         por_persona.setdefault(detalle.pedido_detalle.persona_id, []).append(detalle)
 
@@ -67,19 +68,15 @@ def registrar_entrega(usuario, persona_ids, tipo_comida_id, tipo_menu_id,
             409, "Hay personas con esa comida ya entregada.",
             {"persona_ids": ya_entregadas})
 
-    menu_distinto = [d.pedido_detalle.persona_id for d in elegidos
-                     if d.pedido_detalle.tipo_menu_id != tipo_menu_id]
-    if menu_distinto:
-        raise ErrorEntrega(
-            400, "El tipo de menú no coincide con el autorizado.",
-            {"persona_ids": menu_distinto})
+    if responsable_id is None and responsable_tercero is None:
+        responsable_id = persona_ids[0]
 
     try:
         entrega = Delivery.crear_con_detalles(
             usuario_id=usuario.id,
             responsable_id=responsable_id,
             autorizacion_detalles=elegidos,
-            tipo_menu_id=tipo_menu_id,
+            responsable_tercero=responsable_tercero,
         )
     except IntegrityError:
         current_app.logger.warning(
@@ -89,7 +86,7 @@ def registrar_entrega(usuario, persona_ids, tipo_comida_id, tipo_menu_id,
 
     current_app.logger.info(
         "Entrega registrada (entrega_id=%s, usuario_id=%s, personas=%s, tipo_comida_id=%s).",
-        entrega.id, usuario.id, persona_ids, tipo_comida_id)
+        entrega.id, usuario.id, persona_ids, comida.id)
     return entrega
 
 def buscar_entregas(filtros):

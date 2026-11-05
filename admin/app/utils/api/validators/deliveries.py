@@ -19,7 +19,7 @@ def validar_entrega(cuerpo):
         return {}, {"cuerpo": "El cuerpo debe ser un objeto JSON."}
     datos, errores = {}, {}
 
-    ids = cuerpo.get("persona_ids")
+    ids = cuerpo.get("person_ids", cuerpo.get("persona_ids"))
     if not isinstance(ids, list) or not ids:
         errores["persona_ids"] = "Debe ser una lista con al menos una persona."
     elif len(ids) > PERSONAS_ENTREGA_MAX:
@@ -29,14 +29,43 @@ def validar_entrega(cuerpo):
     elif len(set(ids)) != len(ids):
         errores["persona_ids"] = "No puede haber personas repetidas."
     else:
-        datos["persona_ids"] = ids
+        datos["person_ids"] = ids
 
-    for campo in ("tipo_comida_id", "tipo_menu_id", "responsable_id"):
-        valor = cuerpo.get(campo)
-        if _entero_positivo(valor):
-            datos[campo] = valor
+    tipo_comida = cuerpo.get("tipo_comida")
+    if not isinstance(tipo_comida, str) or tipo_comida.strip().lower() not in {
+        "desayuno", "almuerzo", "merienda", "cena"
+    }:
+        errores["tipo_comida"] = "Debe ser desayuno, almuerzo, merienda o cena."
+    else:
+        datos["tipo_comida"] = tipo_comida.strip().lower()
+
+    responsable = cuerpo.get("responsable")
+    if responsable is not None:
+        if _entero_positivo(responsable):
+            datos["responsable_id"] = responsable
+        elif isinstance(responsable, dict):
+            faltantes = [
+                campo for campo in ("dni", "nombre", "apellido")
+                if not isinstance(responsable.get(campo), str)
+                or not responsable[campo].strip()
+            ]
+            if faltantes:
+                errores["responsable"] = (
+                    "Un responsable no registrado requiere dni, nombre y apellido."
+                )
+            else:
+                datos["responsable_tercero"] = {
+                    campo: responsable[campo].strip()
+                    for campo in ("dni", "nombre", "apellido")
+                }
         else:
-            errores[campo] = "Es obligatorio y debe ser un entero positivo."
+            errores["responsable"] = (
+                "Debe ser el id de una persona o los datos de un tercero."
+            )
+    elif isinstance(ids, list) and len(ids) > 1:
+        errores["responsable"] = (
+            "El responsable es obligatorio para retiros de varias personas."
+        )
     return datos, errores
 
 

@@ -258,6 +258,10 @@ class AuthorizationDetail(db.Model):
         stmt = cls._comidas_base()
         if "fecha" in filtros:
             stmt = stmt.where(Request.fecha == filtros["fecha"])
+        if "fecha_inicio" in filtros:
+            stmt = stmt.where(Request.fecha >= filtros["fecha_inicio"])
+        if "fecha_fin" in filtros:
+            stmt = stmt.where(Request.fecha <= filtros["fecha_fin"])
         if "dni" in filtros:
             stmt = stmt.where(Staff.dni == filtros["dni"])
         if "nombre" in filtros:
