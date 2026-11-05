@@ -153,10 +153,7 @@ export async function request(
   if (auth && error.status === 401) {
     void handlers.onUnauthorized?.(error)
   }
-  const rutaNormalizada = String(path).replace(/^\/+|\/+$/g, '')
-  if (error.status === 503 && rutaNormalizada !== 'configuration') {
-    void handlers.onUnavailable?.(error)
-  }
+  if (error.status === 503) void handlers.onUnavailable?.(error)
   throw error
 }
 

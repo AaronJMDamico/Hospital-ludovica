@@ -33,12 +33,8 @@ setApiHandlers({
       })
     }
   },
-  onUnavailable: async () => {
-    try {
-      await configurationStore.actualizarConfiguracion()
-    } catch {
-      // Si no se puede consultar la configuración, se conserva la pantalla actual.
-    }
+  onUnavailable: (error) => {
+    configurationStore.activarMantenimiento(error.mensaje)
   },
 })
 

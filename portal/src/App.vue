@@ -17,6 +17,11 @@ const configurationStore = useConfigurationStore()
     <LoadingSpinner etiqueta="Cargando la configuración del sistema…" />
   </main>
 
+  <MaintenanceView
+    v-else-if="configurationStore.sitioEnMantenimiento"
+    :mensaje="configurationStore.mensajeMantenimiento"
+  />
+
   <main v-else-if="configurationStore.error" class="inicio-portal">
     <ApiErrorNotice
       :error="configurationStore.error"
@@ -24,11 +29,6 @@ const configurationStore = useConfigurationStore()
       siempre-reintentar
     />
   </main>
-
-  <MaintenanceView
-    v-else-if="configurationStore.sitioEnMantenimiento"
-    :mensaje="configurationStore.mensajeMantenimiento"
-  />
 
   <RouterView v-else />
 </template>
