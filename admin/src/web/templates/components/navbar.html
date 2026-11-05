@@ -1,16 +1,13 @@
-<header class="relative z-20 flex h-16 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4 shadow-sm sm:px-6">
-	<a class="flex items-center gap-3 font-semibold text-gray-900" href="{{ url_for('home.index') }}" aria-label="Ir al inicio">
-		<span class="flex size-10 items-center justify-center rounded-lg bg-blue-700 text-sm font-bold text-white" aria-hidden="true">GH</span>
-		<span class="text-lg">Gestión Hospitalaria</span>
+<header class="relative z-20 flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-2 shadow-sm sm:px-6">
+	<a class="flex min-w-0 items-center gap-3 font-semibold text-gray-900" href="{{ url_for('home.index') }}" aria-label="Ir al inicio">
+		<span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-sm font-bold text-white" aria-hidden="true">GH</span>
+		<span class="truncate text-base sm:text-lg">Gestión Hospitalaria</span>
 	</a>
 
-	{% set first_name = session.get('nombre') or session.get('first_name', '') %}
-	{% set last_name = session.get('apellido') or session.get('last_name', '') %}
-	{% set display_name = (first_name ~ ' ' ~ last_name) | trim %}
-	<details class="group relative">
+	<details class="group relative shrink-0">
 		<summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-100">
-			<span>{{ display_name or 'Usuario' }}</span>
-			<svg class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+			<span class="max-w-36 truncate sm:max-w-xs">{{ usuario.nombre_completo }}</span>
+			<svg class="size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
 				<path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4"/>
 			</svg>
 		</summary>

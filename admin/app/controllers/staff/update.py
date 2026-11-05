@@ -1,6 +1,6 @@
 """Controller para actualizar personal."""
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, g, redirect, render_template, request, url_for
 from app.controllers.staff import staff_bp
 from app.database.models import Staff
 from app.forms.staff.update import SIN_VALOR, StaffUpdateForm, load_choices
@@ -14,7 +14,7 @@ def update(staff_id):
     """Actualiza cualquier dato del personal, excepto id y fecha de creación."""
     staff = Staff.obtener(staff_id)
     if not staff:
-        flash("Personal no encontrado.", "danger")
+        flash("Personal no encontrado.", "error")
         return redirect(url_for("staff.index"))
 
     form = StaffUpdateForm()
@@ -35,6 +35,7 @@ def update(staff_id):
         try:
             errores = update_staff(
                 staff,
+                actor_id=g.current_user.id,
                 nombre=form.nombre.data,
                 apellido=form.apellido.data,
                 dni=form.dni.data,
@@ -45,7 +46,7 @@ def update(staff_id):
                 activo=form.activo.data,
             )
         except Exception:
-            flash("No fue posible actualizar el personal. Error interno.", "danger")
+            flash("No fue posible actualizar el personal. Error interno.", "error")
             return render_template("staff/update.html", form=form, staff=staff)
 
         if errores:

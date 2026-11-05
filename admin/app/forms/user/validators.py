@@ -1,3 +1,4 @@
+"""Validadores personalizados de WTForms para el módulo de usuarios."""
 from wtforms.validators import ValidationError
 
 

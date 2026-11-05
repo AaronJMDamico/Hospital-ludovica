@@ -24,6 +24,7 @@ class AutorizacionError(ReglaError):
     codigo_http = 400
 
     def __init__(self, mensaje, detalles=None):
+        """Inicializa el error de autorización con mensaje y detalles opcionales."""
         super().__init__(mensaje)
         self.mensaje = mensaje
         self.detalles = detalles
@@ -41,6 +42,7 @@ class PedidoNoEncontradoError(AutorizacionError):
     codigo_http = 404
 
     def __init__(self):
+        """Inicializa el error 404 cuando el pedido no existe."""
         super().__init__("El recurso no existe")
 
 

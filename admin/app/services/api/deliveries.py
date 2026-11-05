@@ -16,6 +16,7 @@ class ErrorEntrega(Exception):
     """Error de negocio al registrar una entrega, con su código HTTP."""
 
     def __init__(self, codigo, mensaje, detalles=None):
+        """Inicializa el error de entrega con código HTTP, mensaje y detalles."""
         super().__init__(mensaje)
         self.codigo = codigo
         self.mensaje = mensaje
