@@ -52,7 +52,7 @@ defineProps({
   },
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'blur'])
 </script>
 
 <template>
@@ -77,6 +77,7 @@ const emit = defineEmits(['update:modelValue'])
           : 'border-gray-300 focus:ring-blue-500 focus:border-blue-500'
       "
       @input="emit('update:modelValue', $event.target.value)"
+      @blur="emit('blur', $event)"
     />
     <p v-if="error" class="mt-1 text-xs text-red-600">
       {{ error }}
