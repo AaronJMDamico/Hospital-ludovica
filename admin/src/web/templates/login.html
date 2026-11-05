@@ -18,7 +18,7 @@
                     Iniciar sesión
                 </h1>
 
-                <form class="space-y-4" method="post" action="{{ url_for('loginController.login') }}">
+                <form class="space-y-4" method="post" action="{{ url_for('loginController.login') }}" novalidate>
                     {{ form.hidden_tag() }}
 
                     {% for error in form.form_errors %}
@@ -42,4 +42,5 @@
     </div>
 </section>
 
+<script src="{{ url_for('static', filename='js/auth/login_form.js') }}" defer></script>
 {% endblock %}

@@ -10,7 +10,7 @@
     </div>
 
     <div class="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <form method="POST">
+        <form method="POST" novalidate>
             {{ form.hidden_tag() }}
 
             {% for error in form.form_errors %}
