@@ -20,6 +20,8 @@ const configurationStore = useConfigurationStore()
   <MaintenanceView
     v-else-if="configurationStore.sitioEnMantenimiento"
     :mensaje="configurationStore.mensajeMantenimiento"
+    :consultas-realizadas="configurationStore.consultasMantenimiento"
+    :accion-reintentar="configurationStore.verificarEstadoMantenimiento"
   />
 
   <main v-else-if="configurationStore.error" class="inicio-portal">

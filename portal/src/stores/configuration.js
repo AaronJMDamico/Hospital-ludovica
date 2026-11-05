@@ -9,6 +9,7 @@ export const useConfigurationStore = defineStore('configuration', () => {
   const configuracion = ref(null)
   const cargando = ref(false)
   const error = ref(null)
+  const consultasMantenimiento = ref(0)
 
   /** Indica si el portal está en mantenimiento según la última configuración recibida. */
   const sitioEnMantenimiento = computed(
@@ -64,13 +65,31 @@ export const useConfigurationStore = defineStore('configuration', () => {
     }
   }
 
+  /**
+   * Consulta si terminó el mantenimiento y actualiza la configuración del portal.
+   *
+   * @returns {Promise<object>} Configuración recibida desde la API.
+   * @throws {import('@/services/httpClient').ApiError} Si falla la solicitud.
+   */
+  async function verificarEstadoMantenimiento() {
+    consultasMantenimiento.value += 1
+    const datos = await http.get('configuration', undefined, { auth: false })
+    configuracion.value = datos
+    if (datos?.sitio_en_mantenimiento === false) {
+      consultasMantenimiento.value = 0
+    }
+    return datos
+  }
+
   return {
     configuracion,
     cargando,
     error,
     sitioEnMantenimiento,
     mensajeMantenimiento,
+    consultasMantenimiento,
     cargarConfiguracion,
     activarMantenimiento,
+    verificarEstadoMantenimiento,
   }
 })
