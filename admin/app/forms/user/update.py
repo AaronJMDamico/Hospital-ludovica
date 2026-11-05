@@ -1,3 +1,4 @@
+"""Formulario WTForms para la edición de usuarios."""
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, EmailField, SelectField
 from wtforms.validators import DataRequired, InputRequired, Length, Email, EqualTo, Optional, Regexp

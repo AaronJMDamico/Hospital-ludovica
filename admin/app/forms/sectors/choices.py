@@ -1,3 +1,4 @@
+"""Carga de opciones dinámicas para los formularios de sectores."""
 from app.services.sectors import management
 
 

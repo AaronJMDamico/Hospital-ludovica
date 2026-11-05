@@ -176,6 +176,7 @@ class User(db.Model):
         """Lista usuarios con filtros combinables, orden y paginación."""
 
         def like(column, text):
+            """Arma una condición ``ILIKE`` escapando comodines de SQL."""
             safe = text.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
             return column.ilike(f"%{safe}%", escape="\\")
 

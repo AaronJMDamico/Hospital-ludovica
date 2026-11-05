@@ -28,6 +28,7 @@ class ErrorPedido(Exception):
     """Error de negocio de pedidos con el código HTTP y detalles de respuesta."""
 
     def __init__(self, codigo, mensaje, detalles=None):
+        """Inicializa el error de pedido con código HTTP, mensaje y detalles."""
         super().__init__(mensaje)
         self.codigo = codigo
         self.mensaje = mensaje
