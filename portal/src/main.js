@@ -33,6 +33,13 @@ setApiHandlers({
       })
     }
   },
+  onUnavailable: async () => {
+    try {
+      await configurationStore.actualizarConfiguracion()
+    } catch {
+      // Si no se puede consultar la configuración, se conserva la pantalla actual.
+    }
+  },
 })
 
 // Inicia la carga antes del montaje para que App muestre su estado de espera.

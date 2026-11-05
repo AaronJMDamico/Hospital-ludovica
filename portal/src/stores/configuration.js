@@ -9,6 +9,7 @@ export const useConfigurationStore = defineStore('configuration', () => {
   const configuracion = ref(null)
   const cargando = ref(false)
   const error = ref(null)
+  let solicitudActualizacion = null
 
   /** Indica si el portal está en mantenimiento según la última configuración recibida. */
   const sitioEnMantenimiento = computed(
@@ -47,6 +48,27 @@ export const useConfigurationStore = defineStore('configuration', () => {
     }
   }
 
+  /**
+   * Actualiza la configuración para confirmar si un 503 corresponde a mantenimiento.
+   *
+   * @returns {Promise<object>} Configuración recibida desde la API.
+   */
+  function actualizarConfiguracion() {
+    if (!solicitudActualizacion) {
+      solicitudActualizacion = http
+        .get('configuration', undefined, { auth: false })
+        .then((datos) => {
+          configuracion.value = datos
+          return datos
+        })
+        .finally(() => {
+          solicitudActualizacion = null
+        })
+    }
+
+    return solicitudActualizacion
+  }
+
   return {
     configuracion,
     cargando,
@@ -54,5 +76,6 @@ export const useConfigurationStore = defineStore('configuration', () => {
     sitioEnMantenimiento,
     mensajeMantenimiento,
     cargarConfiguracion,
+    actualizarConfiguracion,
   }
 })
