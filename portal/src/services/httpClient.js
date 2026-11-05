@@ -44,14 +44,15 @@ const ERRORES = {
   503: ['no_disponible', 'El sistema se encuentra en mantenimiento.'],
 }
 
-const handlers = { onUnauthorized: null }
+const handlers = { onUnauthorized: null, onUnavailable: null }
 
-/** Registra la acción global que se ejecuta ante un 401 autenticado.
+/** Registra las acciones globales que se ejecutan ante respuestas 401 y 503.
  *
- * @param {{onUnauthorized?: (error: ApiError) => void}} configuracion Manejadores de la API.
+ * @param {{onUnauthorized?: (error: ApiError) => void, onUnavailable?: (error: ApiError) => void}} configuracion Manejadores globales de la API.
  */
-export function setApiHandlers({ onUnauthorized } = {}) {
+export function setApiHandlers({ onUnauthorized, onUnavailable } = {}) {
   handlers.onUnauthorized = onUnauthorized ?? null
+  handlers.onUnavailable = onUnavailable ?? null
 }
 
 /** Construye la URL completa y agrega los parámetros de consulta.
@@ -152,6 +153,7 @@ export async function request(
   if (auth && error.status === 401) {
     void handlers.onUnauthorized?.(error)
   }
+  if (error.status === 503) void handlers.onUnavailable?.(error)
   throw error
 }
 
