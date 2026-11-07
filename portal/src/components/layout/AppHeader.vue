@@ -2,8 +2,7 @@
 /** Presenta la identidad de la sesión y sus acciones principales. */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { http } from '@/services/httpClient'
-import { getUsuario, limpiarSesion } from '@/services/tokenStorage'
+import { useAuthStore } from '@/stores/auth'
 
 defineProps({
   menuAbierto: { type: Boolean, default: false },
@@ -11,8 +10,8 @@ defineProps({
 defineEmits(['toggle-menu'])
 
 const router = useRouter()
+const authStore = useAuthStore()
 const menuUsuarioRef = ref(null)
-const usuario = ref(getUsuario())
 const menuUsuarioAbierto = ref(false)
 const cerrandoSesion = ref(false)
 
@@ -31,10 +30,10 @@ function capitalizar(texto) {
 }
 
 const nombreCompleto = computed(() =>
-  capitalizar([usuario.value?.nombre, usuario.value?.apellido].filter(Boolean).join(' ')),
+  capitalizar([authStore.usuario?.nombre, authStore.usuario?.apellido].filter(Boolean).join(' ')),
 )
-const rol = computed(() => capitalizar(usuario.value?.rol?.nombre))
-const sector = computed(() => capitalizar(usuario.value?.sector?.nombre))
+const rol = computed(() => capitalizar(authStore.usuario?.rol?.nombre))
+const sector = computed(() => capitalizar(authStore.usuario?.sector?.nombre))
 const iniciales = computed(() => {
   const partes = nombreCompleto.value.split(/\s+/).filter(Boolean)
   return partes.length > 1
@@ -69,17 +68,15 @@ onUnmounted(() => {
   document.removeEventListener('keydown', cerrarMenuConEscape)
 })
 
-/** Cierra la sesión remota y elimina siempre las credenciales locales. */
+/** Cierra la sesión mediante el store y vuelve a la pantalla de acceso. */
 async function cerrarSesion() {
   if (cerrandoSesion.value) return
   cerrandoSesion.value = true
   try {
-    await http.post('auth/logout')
+    await authStore.cerrarSesion()
   } catch {
-    // La sesión local se elimina aunque el servidor no responda.
+    // El store limpia la sesión local aunque falle la revocación remota.
   } finally {
-    limpiarSesion()
-    usuario.value = null
     await router.replace({ name: 'login' })
     cerrandoSesion.value = false
   }
@@ -101,7 +98,7 @@ async function cerrarSesion() {
 
     <RouterLink
       class="app-header__marca"
-      :to="{ name: usuario?.rol?.nombre === 'Sector Comedor' ? 'entrega' : 'home' }"
+      :to="{ name: authStore.usuario?.rol?.nombre === 'Sector Comedor' ? 'entrega' : 'home' }"
     >
       <svg class="app-header__isotipo" viewBox="0 0 40 40" role="img" aria-label="Emblema de salud">
         <path d="M20 2.5 35 8v11.1c0 8.1-5.6 14.6-15 18.4C10.6 33.7 5 27.2 5 19.1V8l15-5.5Z" />
