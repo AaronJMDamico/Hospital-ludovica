@@ -311,9 +311,13 @@ alcance del Jefe; 404 si no existe.
 
 ### GET /api/sectors/{sector_id}/personnel
 
-Lista el personal asignado al sector indicado, con los mismos filtros y
-paginación de `GET /api/personnel`. Un Jefe de Servicio solo puede solicitar
-su propio sector.
+Lista el personal **activo** asignado al sector indicado (sector actual).
+Acepta los filtros de `GET /api/personnel`, pero `sector` y `estado` se
+ignoran: el sector viene de la ruta y el estado siempre es `activo`. No
+acepta `fecha`; si se envía, se ignora. Solo incluye personal fijo cuyo
+sector es ese. Los residentes no tienen sector, así que no aparecen aquí
+(sí aparecen en `GET /api/personnel` para un Jefe). Un Jefe de Servicio solo
+puede solicitar su propio sector.
 
 **Errores**: 400 si los filtros son inválidos; 401 si el token no es válido;
 403 si el Jefe solicita un sector ajeno; 404 si el sector no existe.
@@ -843,17 +847,19 @@ Reemplaza sector, comida y cantidad de un cupo. Solo Servicio de Alimentación (
 
 **Respuesta 200**: el cupo actualizado, con el formato de arriba.
 
-**Regla de lo ya entregado**: la nueva cantidad no puede ser menor a lo ya entregado hoy para el sector y la comida resultantes (una cantidad igual se permite). "Entregado hoy" es la cantidad de detalles de entrega cuya solicitud es de ese tipo de comida con condición Regular, de un pedido de ese sector con fecha de hoy (`date.today()` del servidor). No se filtra por autorizada.
+**Sin validación frente a lo entregado**: la modificación solo se aplica a los
+pedidos que se registren después del cambio. No afecta pedidos ni entregas
+existentes, así que la cantidad puede ser menor a lo ya entregado en el período.
 
 **Errores**
 
 | Código | Motivo |
 |---|---|
-| 400 | El body no es válido, el sector no existe o está inactivo, o la cantidad es menor a lo ya entregado hoy (`detalles` indica el campo). |
+| 400 | El body no es válido, la cantidad no es mayor que cero, o el sector no existe o está inactivo (`detalles` indica el campo). |
 | 401 | Falta el token o no es válido. |
 | 403 | El rol no tiene acceso a la API o no tiene el permiso `cupo_update`. |
 | 404 | El cupo no existe (se verifica antes de validar el body). |
-| 409 | El cambio choca con el cupo de otro sector y comida. |
+| 409 | Ya existe otro cupo para ese sector y ese tipo de comida. |
 
 `DELETE /api/quotas/{id}` no está implementado y responde 405. No hay interfaz web para administrar cupos.
 
