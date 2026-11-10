@@ -11,7 +11,7 @@ const configurationStore = useConfigurationStore()
 <template>
   <main
     v-if="configurationStore.cargando"
-    class="inicio-portal inicio-portal--cargando"
+    class="grid min-h-dvh place-content-center bg-slate-50 p-6 text-slate-700"
     aria-live="polite"
   >
     <LoadingSpinner etiqueta="Cargando la configuración del sistema…" />
@@ -24,7 +24,10 @@ const configurationStore = useConfigurationStore()
     :accion-reintentar="configurationStore.verificarEstadoMantenimiento"
   />
 
-  <main v-else-if="configurationStore.error" class="inicio-portal">
+  <main
+    v-else-if="configurationStore.error"
+    class="grid min-h-dvh place-content-center bg-slate-50 p-6 text-slate-700"
+  >
     <ApiErrorNotice
       :error="configurationStore.error"
       :accion-reintentar="configurationStore.cargarConfiguracion"
@@ -34,21 +37,3 @@ const configurationStore = useConfigurationStore()
 
   <RouterView v-else />
 </template>
-
-<style scoped>
-.inicio-portal {
-  display: grid;
-  min-height: 100vh;
-  place-content: center;
-  padding: 1.5rem;
-}
-
-.inicio-portal--cargando {
-  background: #292929;
-  color: #f5f5f5;
-}
-
-.inicio-portal--cargando :deep(.carga) {
-  color: inherit;
-}
-</style>
