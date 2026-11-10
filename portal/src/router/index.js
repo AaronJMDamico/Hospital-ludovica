@@ -58,15 +58,6 @@ const router = createRouter({
             titulo: 'Pedidos pendientes de autorización del día',
           },
         },
-        {
-          path: 'about',
-          name: 'about',
-          component: () => import('../views/AboutView.vue'),
-          meta: {
-            roles: [roles.jefeServicio, roles.servicioAlimentacion],
-            menu: { label: 'Acerca de', orden: 3 },
-          },
-        },
       ],
     },
     {
@@ -94,12 +85,6 @@ const router = createRouter({
       path: '/403',
       name: 'forbidden',
       component: AccessDeniedView,
-      meta: { public: true },
-    },
-    {
-      path: '/prueba-http',
-      name: 'http-test',
-      component: () => import('../views/HttpClientTestView.vue'),
       meta: { public: true },
     },
   ],
