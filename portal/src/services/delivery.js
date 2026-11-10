@@ -275,3 +275,127 @@ export function agruparComidasPorPersona(detalles = []) {
 
   return Array.from(mapaPersonas.values())
 }
+
+/**
+ * Formatea una fecha/hora ISO 8601 devuelta por la API en hora legible ``HH:MM``.
+ *
+ * @param {string} fechaHoraIso Cadena ISO 8601 (por ejemplo ``2026-11-10T12:30:00Z``).
+ * @returns {string} Hora formateada en ``HH:MM``.
+ */
+export function formatearHoraIso(fechaHoraIso) {
+  if (!fechaHoraIso) return '—'
+  const fecha = new Date(fechaHoraIso)
+  if (Number.isNaN(fecha.getTime())) {
+    const coincidencia = /T(\d{2}:\d{2})/.exec(String(fechaHoraIso))
+    return coincidencia ? coincidencia[1] : '—'
+  }
+  const horas = String(fecha.getHours()).padStart(2, '0')
+  const minutos = String(fecha.getMinutes()).padStart(2, '0')
+  return `${horas}:${minutos}`
+}
+
+/**
+ * Registra en una sola operación el retiro de comidas para una o varias personas
+ * mediante ``POST /api/deliveries`` (contrato Issue I5 + I18).
+ *
+ * @param {object} parametros Datos de la entrega a confirmar.
+ * @param {Array<number>} parametros.personaIds Lista de IDs de personal a entregar.
+ * @param {string} parametros.tipoComida Clave del tipo de comida (``desayuno``, ``almuerzo``, ``merienda`` o ``cena``).
+ * @param {number} [parametros.tipoComidaId] ID numérico del tipo de comida (compatibilidad).
+ * @param {number} [parametros.tipoMenuId] ID numérico del tipo de menú (compatibilidad).
+ * @param {number|{dni: string, nombre: string, apellido: string}|null} [parametros.responsable]
+ *   ID de una persona incluida en el retiro o datos de un tercero ``{ dni, nombre, apellido }``.
+ * @returns {Promise<object>} Objeto de la entrega creada devuelto por la API (201).
+ */
+export async function registrarEntregaComedor({
+  personaIds,
+  tipoComida,
+  tipoComidaId,
+  tipoMenuId,
+  responsable = null,
+}) {
+  const idsLimpios = Array.from(new Set((personaIds ?? []).map(Number).filter(Boolean)))
+  const claveComida = String(tipoComida ?? '').trim().toLowerCase()
+
+  const cuerpo = {
+    person_ids: idsLimpios,
+    persona_ids: idsLimpios,
+    tipo_comida: claveComida,
+  }
+
+  if (tipoComidaId) {
+    cuerpo.tipo_comida_id = Number(tipoComidaId)
+  }
+  if (tipoMenuId) {
+    cuerpo.tipo_menu_id = Number(tipoMenuId)
+  }
+
+  if (responsable !== null && responsable !== undefined) {
+    cuerpo.responsable = responsable
+    if (typeof responsable === 'number') {
+      cuerpo.responsable_id = responsable
+    }
+  } else if (idsLimpios.length === 1) {
+    cuerpo.responsable = idsLimpios[0]
+    cuerpo.responsable_id = idsLimpios[0]
+  }
+
+  return http.post('deliveries', cuerpo)
+}
+
+/**
+ * Consulta las entregas registradas en el día actual (``GET /api/deliveries``).
+ *
+ * @param {object} [filtros] Filtros opcionales de consulta.
+ * @param {string} [filtros.fecha=formatearFechaIsoLocal()] Fecha del turno (``AAAA-MM-DD``).
+ * @param {number|string} [filtros.tipo_comida_id] ID del tipo de comida para filtrar.
+ * @param {number|string} [filtros.sector_id] ID del sector para filtrar.
+ * @param {number} [filtros.page=1] Número de página.
+ * @returns {Promise<{ items: Array<object>, total: number, pagina: number, paginas: number }>}
+ */
+export async function listarEntregasDia({
+  fecha = formatearFechaIsoLocal(),
+  tipo_comida_id,
+  sector_id,
+  page = 1,
+} = {}) {
+  const respuesta = await http.get('deliveries', {
+    fecha_desde: fecha,
+    fecha_hasta: fecha,
+    tipo_comida_id: tipo_comida_id || undefined,
+    sector_id: sector_id || undefined,
+    page,
+  })
+  return {
+    items: respuesta?.items ?? [],
+    total: Number(respuesta?.total ?? 0),
+    pagina: Number(respuesta?.pagina ?? 1),
+    paginas: Number(respuesta?.paginas ?? 1),
+  }
+}
+
+/**
+ * Consulta los totales autorizados vs. entregados del día agrupados por comida y menú
+ * mediante ``GET /api/deliveries/summary``.
+ *
+ * @param {object} [filtros] Filtros opcionales.
+ * @param {string} [filtros.fecha=formatearFechaIsoLocal()] Fecha a consultar (``AAAA-MM-DD``).
+ * @param {number|string} [filtros.tipo_comida_id] ID del tipo de comida.
+ * @param {number|string} [filtros.sector_id] ID del sector.
+ * @returns {Promise<{ totales: { autorizadas: number, entregadas: number, diferencia: number }, resultados: Array<object> }>}
+ */
+export async function consultarResumenEntregasDia({
+  fecha = formatearFechaIsoLocal(),
+  tipo_comida_id,
+  sector_id,
+} = {}) {
+  const respuesta = await http.get('deliveries/summary', {
+    fecha,
+    tipo_comida_id: tipo_comida_id || undefined,
+    sector_id: sector_id || undefined,
+  })
+  return {
+    totales: respuesta?.totales ?? { autorizadas: 0, entregadas: 0, diferencia: 0 },
+    resultados: respuesta?.resultados ?? [],
+  }
+}
