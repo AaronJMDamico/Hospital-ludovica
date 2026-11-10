@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import AppMessage from './AppMessage.vue'
-import AsyncButton from './AsyncButton.vue'
+import BaseAlert from './BaseAlert.vue'
+import AsyncButton from '../buttons/AsyncButton.vue'
 
 /** Presenta errores HTTP comunes y permite reintentar fallos transitorios. */
 const props = defineProps({
@@ -11,7 +11,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['reintentar'])
-const tipoMensaje = computed(() => (props.error?.status === 403 ? 'advertencia' : 'error'))
+const varianteMensaje = computed(() => (props.error?.status === 403 ? 'warning' : 'error'))
 const titulo = computed(() => {
   const titulos = {
     400: 'Revisá los datos ingresados',
@@ -32,21 +32,16 @@ function reintentar() {
 </script>
 
 <template>
-  <AppMessage v-if="error" :tipo="tipoMensaje" :titulo="titulo" role="alert">
-    <p>{{ error.mensaje || 'Ocurrió un error inesperado.' }}</p>
+  <BaseAlert v-if="error" :variant="varianteMensaje" :title="titulo" role="alert">
+    <p class="m-0">{{ error.mensaje || 'Ocurrió un error inesperado.' }}</p>
     <AsyncButton
       v-if="(error.reintentable || siempreReintentar) && accionReintentar"
-      class="accion-reintentar"
+      class="mt-3"
       variante="secundario"
       texto-carga="Reintentando…"
       :accion="reintentar"
     >
       Reintentar
     </AsyncButton>
-  </AppMessage>
+  </BaseAlert>
 </template>
-
-<style scoped>
-p { margin: 0; }
-.accion-reintentar { margin-top: 0.75rem; }
-</style>
