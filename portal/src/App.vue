@@ -1,7 +1,7 @@
 <script setup>
 import { RouterView } from 'vue-router'
-import ApiErrorNotice from './components/ui/ApiErrorNotice.vue'
-import LoadingSpinner from './components/ui/LoadingSpinner.vue'
+import ApiErrorNotice from './components/alert/ApiErrorNotice.vue'
+import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
 import { useConfigurationStore } from './stores/configuration'
 import MaintenanceView from './views/MaintenanceView.vue'
 

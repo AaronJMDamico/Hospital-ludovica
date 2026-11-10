@@ -14,11 +14,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseButton from '@/components/buttons/BaseButton.vue'
 import BaseInput from '@/components/input/BaseInput.vue'
-import ApiErrorNotice from '@/components/ui/ApiErrorNotice.vue'
-import AppMessage from '@/components/ui/AppMessage.vue'
-import ConfirmModal from '@/components/ui/ConfirmModal.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
-import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
+import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
+import BaseAlert from '@/components/alert/BaseAlert.vue'
+import ConfirmModal from '@/components/modal/ConfirmModal.vue'
+import EmptyState from '@/components/alert/EmptyState.vue'
+import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
 import KioskMealSelector from '@/delivery/components/KioskMealSelector.vue'
 import KioskNumericKeypad from '@/delivery/components/KioskNumericKeypad.vue'
 import KioskSearchResults from '@/delivery/components/KioskSearchResults.vue'
@@ -222,25 +222,25 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- Alerta persistente si se pierde conexión con la API (mantiene la sesión activa) -->
-    <AppMessage
+    <BaseAlert
       v-if="!conectado"
-      tipo="advertencia"
-      titulo="Conexión interrumpida con el servidor"
+      variant="warning"
+      title="Sin conexión con el servidor"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2.5">
-        <p class="text-sm font-semibold">
-          {{ mensajeDesconexion }}
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-4">
+        <p class="m-0">
+          {{ mensajeDesconexion }} No se podrán buscar ni registrar entregas hasta recuperar la red.
         </p>
-        <button
-          type="button"
-          class="min-h-12 cursor-pointer rounded-lg border-2 border-amber-800 bg-white px-3.5 py-2 text-sm font-extrabold text-amber-800 hover:bg-amber-50 disabled:opacity-60"
-          :disabled="verificandoConexion"
+        <BaseButton
+          variant="secondary"
+          :loading="verificandoConexion"
+          loading-text="Verificando…"
           @click="comprobarConexionAhora"
         >
-          {{ verificandoConexion ? 'Verificando…' : 'Probar conexión ahora' }}
-        </button>
+          Reintentar conexión ahora
+        </BaseButton>
       </div>
-    </AppMessage>
+    </BaseAlert>
 
     <!-- Selector de turno de comida (automático según horario + cambio manual táctil) -->
     <KioskMealSelector
