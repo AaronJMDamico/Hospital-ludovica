@@ -71,7 +71,7 @@ const emit = defineEmits(['seleccionar', 'restaurar-horario'])
         class="flex min-h-14 cursor-pointer flex-col items-start justify-center gap-1 rounded-xl border-2 px-3.5 py-2.5 text-left transition-all focus:ring-4 focus:ring-blue-200 focus:outline-none active:scale-[0.99]"
         :class="
           comida.id === comidaSeleccionadaId
-            ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
+            ? 'border-blue-700 bg-blue-700 text-white shadow-sm'
             : comida.id === comidaAutomaticaId
               ? 'border-blue-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
               : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
@@ -94,7 +94,7 @@ const emit = defineEmits(['seleccionar', 'restaurar-horario'])
         </div>
         <span
           class="text-xs font-semibold"
-          :class="comida.id === comidaSeleccionadaId ? 'text-emerald-50' : 'text-slate-600'"
+          :class="comida.id === comidaSeleccionadaId ? 'text-blue-100' : 'text-slate-600'"
         >
           {{ comida.inicio }} a {{ comida.fin }} hs
         </span>

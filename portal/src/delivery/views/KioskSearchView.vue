@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
     >
       <div class="flex items-center gap-2.5">
         <span
-          class="grid size-10 place-items-center rounded-lg bg-emerald-700 text-lg text-white"
+          class="grid size-10 place-items-center rounded-lg bg-blue-700 text-lg text-white"
           aria-hidden="true"
         >
           🍽️
@@ -376,7 +376,7 @@ onBeforeUnmount(() => {
                 id="kiosco-solo-pendientes"
                 v-model="deliveryStore.soloPendientesSector"
                 type="checkbox"
-                class="size-5 shrink-0 accent-emerald-700"
+                class="size-5 shrink-0 accent-blue-600"
               />
               <span>
                 Mostrar solo personas con
@@ -413,7 +413,7 @@ onBeforeUnmount(() => {
               class="min-h-12 cursor-pointer rounded-xl border-2 px-3 py-2 text-left text-sm font-bold transition-colors focus:ring-4 focus:ring-blue-200 focus:outline-none disabled:opacity-50"
               :class="
                 sector.id === deliveryStore.sectorSeleccionadoId
-                  ? 'border-emerald-700 bg-emerald-700 text-white'
+                  ? 'border-blue-700 bg-blue-700 text-white'
                   : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
               "
               :disabled="deliveryStore.cargandoBusqueda"

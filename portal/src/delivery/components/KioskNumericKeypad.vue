@@ -170,7 +170,7 @@ function confirmarBusqueda() {
 
     <button
       type="submit"
-      class="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-base font-extrabold text-white transition-colors hover:bg-emerald-800 focus:ring-4 focus:ring-emerald-200 focus:outline-none disabled:cursor-wait disabled:opacity-60"
+      class="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-base font-extrabold text-white transition-colors hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 focus:outline-none disabled:cursor-wait disabled:opacity-60"
       :disabled="cargando"
       :aria-busy="cargando"
     >
