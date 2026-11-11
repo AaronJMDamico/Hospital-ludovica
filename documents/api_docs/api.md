@@ -445,6 +445,8 @@ El Jefe puede incluir personal fijo activo de su sector y residentes activos sin
 
 Devuelve el pedido y su detalle nominado solo si pertenece al sector del Jefe autenticado. Cada ítem incluye persona, tipo de comida, menú, condición y autorización. Si el pedido sigue Confirmado, los campos de autorización son `null`; si fue procesado, `autorizada` indica si se autorizó esa nominación y `cantidad_autorizada` vale `1` o `0`.
 
+Si el pedido está `Rechazado`, incluye `motivo_rechazo` con el texto ingresado al rechazarlo. Para los pedidos rechazados antes de que el motivo fuera obligatorio, el valor es `null`.
+
 **Errores**: 401 o 403 por autenticación o permisos; 404 si el pedido no existe o pertenece a otro sector.
 
 ### PUT /api/requests/{id}
@@ -863,10 +865,65 @@ existentes, así que la cantidad puede ser menor a lo ya entregado en el períod
 
 `DELETE /api/quotas/{id}` no está implementado y responde 405. No hay interfaz web para administrar cupos.
 
+### Autorización de pedidos
+
+Rol: Servicio de Alimentación (permiso `pedido_autorizar`; el rechazo usa `pedido_rechazar`). Jefe de Servicio y Sector Comedor reciben 403.
+
+Estados de un pedido: `Confirmado` (pendiente), `Autorizado` y `Rechazado`. Un pedido `Rechazado` es definitivo: no se autoriza ni se corrige. Un pedido `Autorizado` puede corregirse o rechazarse mientras sea de hoy o de una fecha futura y ninguna de sus comidas haya sido entregada. Los pedidos de días anteriores no se autorizan, corrigen ni rechazan. "Hoy" se calcula en la zona horaria de Buenos Aires.
+
+Las cantidades pedidas (solicitudes) no cambian; solo cambia su decisión de autorización.
+
+#### GET /api/authorizations
+
+Filtros (query, opcionales): `fecha_desde`, `fecha_hasta` (AAAA-MM-DD), `sector_id`, `tipo_comida_id`, `tipo_menu_id`, `estado` (`confirmado|autorizado|rechazado`), `pagina`, `por_pagina` (máx. 25), `agrupar=fecha`.
+
+Con `agrupar=fecha` devuelve solo las fechas del rango que tienen pedidos, con `fecha`, `pedidos`, `pendientes`, `autorizados` y `rechazados`. Exige `fecha_desde` y `fecha_hasta`.
+
+Sin agrupar, la salida es `{items, pagina, por_pagina, total, paginas}`. Cada item tiene `id`, `fecha`, `sector`, `estado` y `totales` (`pedidas`, `autorizadas`, `por_comida_menu`). `autorizadas` es `null` mientras el pedido está pendiente.
+
+**Errores**: 400 si los filtros son inválidos o si falta el rango con `agrupar=fecha`.
+
+#### GET /api/authorizations/{request_id}
+
+Detalle del pedido: lo mismo que el listado, más `fecha_modificacion` (ISO 8601 con `Z`, o `null` si el pedido nunca se modificó), `solicitudes` (`detalle_id`, `persona`, `tipo_comida`, `tipo_menu`, `condicion` y `autorizada`, que es `null` si está pendiente) y `resolucion` (`usuario_id`, `fecha_hora`, `motivo_rechazo`; `null` si está pendiente).
+
+**Errores**: 404 si el pedido no existe.
+
+#### PUT /api/authorizations/{request_id}
+
+Body:
+```json
+{
+  "fecha_modificacion": "2026-10-12T15:30:00.123456Z",
+  "solicitudes": [{"detalle_id": 12, "autorizada": true}]
+}
+```
+
+`fecha_modificacion` es obligatoria y debe enviarse tal como la devuelve el GET. Si el pedido nunca se modificó, el valor es `null`. `solicitudes` debe incluir todas las solicitudes del pedido. Las cantidades autorizadas se calculan en el servidor. La operación es todo o nada.
+
+Si el pedido se modificó después de abrirlo (por ejemplo, porque el Jefe agregó o quitó personas), la operación se rechaza para que se revise la versión actual.
+
+La salida es el pedido actualizado, con el mismo formato que el detalle.
+
+**Errores**: 400 si el body es inválido, falta `fecha_modificacion`, una solicitud no pertenece al pedido o faltan solicitudes; 404 si el pedido no existe; 409 si el pedido está `Rechazado`, es de un día anterior, tiene comidas ya entregadas o `fecha_modificacion` no coincide con la actual del pedido.
+
+#### POST /api/authorizations/{request_id}/reject
+
+Body:
+```json
+{"motivo": "texto de hasta 255 caracteres"}
+```
+
+El motivo es obligatorio. Desde `Confirmado`, el pedido pasa a `Rechazado`. Desde `Autorizado` (de hoy o futuro, sin entregas), además se dejan sin efecto sus autorizaciones y cada cambio queda registrado en auditoría.
+
+La salida es el pedido en estado `Rechazado`.
+
+**Errores**: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba `Rechazado`, es de un día anterior o tiene comidas ya entregadas.
+
 
 ## 5. Cómo agregar un endpoint protegido
 
-Las rutas de la API se definen sobre el blueprint `api_bp` (`app/controllers/api/`) y se importan al final de `app/controllers/api/__init__.py`. Los decoradores están en `app/utils/api_decorators.py`.
+Las rutas de la API se definen sobre el blueprint `api_bp` (`app/controllers/api/`) y se importan al final de `app/controllers/api/__init__.py`. Los decoradores están en `app/utils/api/decorators.py`.
 
 ```python
 from flask import jsonify
