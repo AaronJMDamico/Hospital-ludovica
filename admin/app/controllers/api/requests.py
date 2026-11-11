@@ -150,6 +150,12 @@ def _serializar_pedido(pedido, incluir_detalles=False, filtros=None):
             }
             for detalle in pedido.detalles
         ]
+        datos["motivo_rechazo"] = (
+            pedido.autorizacion.motivo_rechazo
+            if pedido.estado_pedido.nombre == "Rechazado"
+            and pedido.autorizacion is not None
+            else None
+        )
     return datos
 
 

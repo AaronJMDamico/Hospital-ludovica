@@ -4,15 +4,23 @@ Un pedido en estado Confirmado está pendiente. Resolverlo agrega filas
 (``Authorization`` y ``AuthorizationDetail``) y cambia solo su estado:
 las solicitudes originales (``RequestDetail``) nunca se modifican.
 """
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
 from sqlalchemy.exc import IntegrityError
 from app.database.models import Authorization, AuthorizationDetail, Request
 from app.database.models.catalogues import RequestState
 from app.services.users.management import ReglaError
-from app.utils.api.validators.authorization_validators import validar_decisiones, validar_motivo
+from app.utils.api.validators.authorization_validators import (
+    validar_decisiones,
+    validar_motivo_obligatorio,
+)
 
 ESTADO_CONFIRMADO = "Confirmado"
 ESTADO_AUTORIZADO = "Autorizado"
 ESTADO_RECHAZADO = "Rechazado"
+# Criterio único para "día anterior": la misma zona que usa el cálculo de cupos.
+ZONA_NEGOCIO = ZoneInfo("America/Argentina/Buenos_Aires")
 
 PERMISO_AUTORIZAR = "pedido_autorizar"
 PERMISO_RECHAZAR = "pedido_rechazar"
@@ -57,6 +65,10 @@ class AutorizacionDatosError(AutorizacionError):
 
     codigo_http = 400
 
+class ConflictoAutorizacionError(AutorizacionError):
+    """El estado del pedido o su versión impiden la operación."""
+
+    codigo_http = 409
 
 def _estado(nombre):
     """Devuelve el estado de pedido con ese nombre (debe estar seedado)."""
@@ -75,13 +87,25 @@ def listar_pedidos(filtros, pagina, por_pagina):
 
 
 def fechas_con_pedidos(filtros, pagina, por_pagina):
-    """Lista solo las fechas que tienen pedidos, con el conteo por estado.
+    """Lista solo las fechas con pedidos, con pendientes, autorizados y rechazados.
 
-    Devuelve ``(items, total)`` ya recortado a la página pedida.
+    Devuelve ``(items, total)``. Las claves del modelo se renombran a los
+    nombres que pide la consigna.
     """
-    return Request.fechas_con_pedidos_para_autorizacion(
+    filas, total = Request.fechas_con_pedidos_para_autorizacion(
         filtros, pagina, por_pagina
     )
+    items = [
+        {
+            "fecha": fila["fecha"],
+            "pedidos": fila["pedidos"],
+            "pendientes": fila["confirmado"],
+            "autorizados": fila["autorizado"],
+            "rechazados": fila["rechazado"],
+        }
+        for fila in filas
+    ]
+    return items, total
 
 
 def obtener_pedido(pedido_id):
@@ -106,19 +130,61 @@ def _exigir_permiso(actor, permiso):
             "No tenés permiso para realizar esta acción.")
 
 
-def _pedido_pendiente(pedido_id):
-    """Bloquea y devuelve el pedido si existe y sigue Confirmado (404 / 409)."""
+def _hoy():
+    """Fecha actual en la zona de negocio."""
+    return datetime.now(ZONA_NEGOCIO).date()
+
+
+def _ahora():
+    """Momento actual en UTC sin zona, como se guarda en la base."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _cargar_pedido(pedido_id):
+    """Bloquea y devuelve el pedido, o lanza 404 si no existe.
+
+    No valida el estado: cada operación decide qué estados acepta.
+    """
     pedido = Request.por_id_bloqueado(pedido_id)
     if pedido is None:
         raise PedidoNoEncontradoError()
-    if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
-        raise PedidoYaResueltoError(
-            f"El pedido ya fue resuelto (estado: {pedido.estado_pedido.nombre})."
-        )
     return pedido
 
 
-def resolver_pedido(actor, pedido_id, solicitudes):
+def _hay_entregas(pedido):
+    """Indica si alguna comida autorizada de este pedido ya fue entregada."""
+    if pedido.autorizacion is None:
+        return False
+    return any(d.entrega_detalle is not None for d in pedido.autorizacion.detalles)
+
+
+def _exigir_resoluble(pedido):
+    """Reglas comunes a autorizar, corregir y rechazar (409 si no se cumplen)."""
+    nombre = pedido.estado_pedido.nombre
+    if nombre == ESTADO_RECHAZADO:
+        raise ConflictoAutorizacionError(
+            "El pedido fue rechazado y no puede modificarse."
+        )
+    if pedido.fecha < _hoy():
+        raise ConflictoAutorizacionError(
+            "No se pueden resolver pedidos de días anteriores."
+        )
+    if nombre == ESTADO_AUTORIZADO and _hay_entregas(pedido):
+        raise ConflictoAutorizacionError(
+            "Ya se entregaron comidas de este pedido y no puede modificarse."
+        )
+
+
+def _exigir_version(pedido, version_enviada):
+    """Rechaza la operación si el pedido cambió después de que se abrió."""
+    if pedido.fecha_modificacion != version_enviada:
+        raise ConflictoAutorizacionError(
+            "El pedido fue modificado después de abrirlo. "
+            "Revisá la versión actual antes de continuar."
+        )
+
+
+def resolver_pedido(actor, pedido_id, solicitudes, version):
     """Autoriza un pedido decidiendo cada solicitud nominada.
 
     ``solicitudes`` es la lista ``[{"detalle_id", "autorizada"}]`` y debe
@@ -126,7 +192,7 @@ def resolver_pedido(actor, pedido_id, solicitudes):
     error no se guarda nada. Devuelve el pedido actualizado.
     """
     _exigir_permiso(actor, PERMISO_AUTORIZAR)
-    pedido = _pedido_pendiente(pedido_id)
+    pedido = _cargar_pedido(pedido_id)
     decisiones, errores = validar_decisiones(solicitudes)
     if errores:
         raise AutorizacionDatosError("Solicitud inválida", errores)
@@ -143,28 +209,39 @@ def resolver_pedido(actor, pedido_id, solicitudes):
             "Faltan decisiones para solicitudes del pedido.",
             {"detalle_ids": faltantes},
         )
-    estado_aut = _estado(ESTADO_AUTORIZADO)
-    try:
-        Authorization.registrar_autorizacion(
-            pedido, actor.id, decisiones, estado_aut.id
-        )
-    except IntegrityError:
-        raise PedidoYaResueltoError("El pedido ya fue resuelto.")
+    if pedido.estado_pedido.nombre == ESTADO_CONFIRMADO:
+        estado_aut = _estado(ESTADO_AUTORIZADO)
+        try:
+            Authorization.registrar_autorizacion(
+                pedido, actor.id, decisiones, estado_aut.id
+            )
+        except IntegrityError:
+            raise PedidoYaResueltoError("El pedido ya fue resuelto.")
+    else:
+        autorizacion = Authorization.por_pedido_id(pedido.id)
+        autorizacion.corregir(pedido, actor.id, decisiones, _ahora())
     return Request.find_by_id(pedido_id)
 
 
 def rechazar_pedido(actor, pedido_id, motivo=None):
     """Rechaza un pedido completo, con motivo opcional. Devuelve el pedido."""
     _exigir_permiso(actor, PERMISO_RECHAZAR)
-    pedido = _pedido_pendiente(pedido_id)
-    motivo, error = validar_motivo(motivo)
+    pedido = _cargar_pedido(pedido_id)
+    motivo, error = validar_motivo_obligatorio(motivo)
     if error:
         raise AutorizacionDatosError("Solicitud inválida", [error])
+    _exigir_resoluble(pedido)
     estado_rech = _estado(ESTADO_RECHAZADO)
-    try:
-        Authorization.registrar_rechazo(
-            pedido, actor.id, motivo, estado_rech.id
+    if pedido.estado_pedido.nombre == ESTADO_CONFIRMADO:
+        try:
+            Authorization.registrar_rechazo(
+                pedido, actor.id, motivo, estado_rech.id
+            )
+        except IntegrityError:
+            raise PedidoYaResueltoError("El pedido ya fue resuelto.")
+    else:
+        autorizacion = Authorization.por_pedido_id(pedido.id)
+        autorizacion.revocar_y_rechazar(
+            pedido, actor.id, motivo, estado_rech.id, _ahora()
         )
-    except IntegrityError:
-        raise PedidoYaResueltoError("El pedido ya fue resuelto.")
     return Request.find_by_id(pedido_id)
