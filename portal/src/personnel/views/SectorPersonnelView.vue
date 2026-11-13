@@ -6,6 +6,7 @@ import { listarPersonalDelSector } from '@/services/personnel'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
 import EmptyState from '@/components/alert/EmptyState.vue'
+import PersonnelFormModal from '@/personnel/components/PersonnelFormModal.vue'
 
 const authStore = useAuthStore()
 const sector = computed(() => authStore.usuario?.sector)
@@ -14,6 +15,9 @@ const paginaActual = ref(1)
 const resultado = ref({ items: [], total: 0, pagina: 1, paginas: 1, por_pagina: 25 })
 const cargando = ref(false)
 const errorCarga = ref(null)
+const formularioAbierto = ref(false)
+const personaSeleccionada = ref(null)
+const mensajeGuardado = ref('')
 
 /** Consulta la página y los filtros actuales para el sector de la sesión. */
 async function cargarPersonal() {
@@ -57,6 +61,29 @@ function cambiarPagina(pagina) {
   void cargarPersonal()
 }
 
+/** Abre el formulario vacío para dar de alta una ficha. */
+function agregarPersonal() {
+  personaSeleccionada.value = null
+  mensajeGuardado.value = ''
+  formularioAbierto.value = true
+}
+
+/** Abre el formulario con los datos actuales de la ficha seleccionada. */
+function editarPersonal(persona) {
+  personaSeleccionada.value = persona
+  mensajeGuardado.value = ''
+  formularioAbierto.value = true
+}
+
+/** Cierra el formulario y actualiza el listado luego de guardar. */
+async function finalizarGuardado() {
+  formularioAbierto.value = false
+  mensajeGuardado.value = personaSeleccionada.value ? 'Los cambios se guardaron correctamente.' : 'La ficha se creó correctamente.'
+  if (!personaSeleccionada.value) paginaActual.value = 1
+  await cargarPersonal()
+  personaSeleccionada.value = null
+}
+
 onMounted(cargarPersonal)
 </script>
 
@@ -68,9 +95,12 @@ onMounted(cargarPersonal)
         <h1 id="personal-titulo">Personal del sector</h1>
         <p v-if="sector?.nombre" class="personal__sector">{{ sector.nombre }}</p>
       </div>
-      <RouterLink class="personal__volver" :to="{ name: 'jefe-pedidos' }">
-        Volver a carga de pedidos
-      </RouterLink>
+      <div class="personal__acciones-cabecera">
+        <button class="personal__boton" type="button" @click="agregarPersonal">Agregar personal</button>
+        <RouterLink class="personal__volver" :to="{ name: 'jefe-pedidos' }">
+          Volver a carga de pedidos
+        </RouterLink>
+      </div>
     </header>
 
     <form class="personal__busqueda" role="search" @submit.prevent="buscar">
@@ -96,11 +126,11 @@ onMounted(cargarPersonal)
       </div>
     </form>
 
+    <p v-if="mensajeGuardado" class="personal__exito" role="status">{{ mensajeGuardado }}</p>
     <ApiErrorNotice :error="errorCarga" :accion-reintentar="cargarPersonal" siempre-reintentar />
 
     <div v-if="cargando" class="personal__cargando">
       <LoadingSpinner etiqueta="Cargando personal…" />
-      <span>Cargando personal…</span>
     </div>
 
     <template v-else-if="!errorCarga">
@@ -123,6 +153,7 @@ onMounted(cargarPersonal)
                 <th scope="col">DNI</th>
                 <th scope="col">Apellido y nombre</th>
                 <th scope="col">Tipo de menú</th>
+                <th scope="col"><span class="sr-only">Acciones</span></th>
               </tr>
             </thead>
             <tbody>
@@ -130,6 +161,7 @@ onMounted(cargarPersonal)
                 <td>{{ persona.dni }}</td>
                 <td>{{ persona.apellido }}, {{ persona.nombre }}</td>
                 <td>{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</td>
+                <td class="personal__acciones"><button type="button" class="personal__editar" @click="editarPersonal(persona)">Editar</button></td>
               </tr>
             </tbody>
           </table>
@@ -142,6 +174,7 @@ onMounted(cargarPersonal)
               <div><dt>DNI</dt><dd>{{ persona.dni }}</dd></div>
               <div><dt>Tipo de menú</dt><dd>{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</dd></div>
             </dl>
+            <button type="button" class="personal__editar" @click="editarPersonal(persona)">Editar ficha</button>
           </li>
         </ul>
 
@@ -156,6 +189,15 @@ onMounted(cargarPersonal)
         </nav>
       </template>
     </template>
+
+    <PersonnelFormModal
+      v-if="formularioAbierto && sector?.id"
+      :key="personaSeleccionada?.id ?? 'nueva'"
+      :persona="personaSeleccionada"
+      :sector-id="sector.id"
+      @cancelar="formularioAbierto = false"
+      @guardado="finalizarGuardado"
+    />
   </section>
 </template>
 
@@ -167,6 +209,8 @@ h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -.03em; }
 .personal__sector { margin: .35rem 0 0; color: #64748b; }
 .personal__volver { color: #1d4ed8; font-size: .9rem; font-weight: 600; text-decoration: none; }
 .personal__volver:hover { text-decoration: underline; }
+.personal__acciones-cabecera { display: flex; align-items: center; gap: .75rem; }
+.personal__exito { margin: 0 0 1rem; border-radius: .5rem; background: #ecfdf5; padding: .75rem 1rem; color: #047857; }
 .personal__busqueda { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .85rem; margin-bottom: 1.25rem; border: 1px solid #e2e8f0; border-radius: .8rem; background: white; padding: 1rem; }
 .personal__busqueda label { display: grid; flex: 1 1 13rem; gap: .35rem; color: #334155; font-size: .84rem; font-weight: 600; }
 .personal__busqueda input { min-height: 2.75rem; width: 100%; border: 1px solid #cbd5e1; border-radius: .45rem; padding: .55rem .7rem; color: #0f172a; font: inherit; }
@@ -181,6 +225,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .personal__tabla th, .personal__tabla td { padding: .85rem 1rem; border-bottom: 1px solid #e2e8f0; }
 .personal__tabla th { background: #f8fafc; color: #475569; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 .personal__tabla tbody tr:last-child td { border-bottom: 0; }
+.personal__acciones { text-align: right; }
+.personal__editar { min-height: 2.4rem; border: 1px solid #93c5fd; border-radius: .45rem; background: #eff6ff; padding: .4rem .7rem; color: #1d4ed8; font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
 .personal__tarjetas { display: none; margin: 0; padding: 0; list-style: none; }
 .personal__cargando { display: flex; align-items: center; gap: .65rem; padding: 1rem 0; color: #475569; }
 .personal__paginacion { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.25rem; }
@@ -190,6 +236,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 
 @media (max-width: 640px) {
   .personal__cabecera { align-items: flex-start; flex-direction: column; }
+  .personal__acciones-cabecera { flex-wrap: wrap; }
   .personal__busqueda { align-items: stretch; }
   .personal__busqueda label { flex-basis: 100%; }
   .personal__acciones-busqueda { width: 100%; }

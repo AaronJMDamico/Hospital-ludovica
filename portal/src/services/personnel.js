@@ -11,3 +11,37 @@ import { http } from './httpClient'
 export function listarPersonalDelSector(sectorId, filtros = {}) {
   return http.get(`sectors/${sectorId}/personnel`, filtros)
 }
+
+/**
+ * Obtiene los catálogos necesarios para el formulario de personal.
+ *
+ * @returns {Promise<{tiposMenu: object[], tiposPersonal: object[]}>} Opciones disponibles.
+ */
+export async function obtenerCatalogosPersonal() {
+  const [menus, tipos] = await Promise.all([
+    http.get('menu-types'),
+    http.get('personnel-types'),
+  ])
+  return { tiposMenu: menus.items ?? [], tiposPersonal: tipos.items ?? [] }
+}
+
+/**
+ * Crea una ficha de Personal Fijo.
+ *
+ * @param {object} datos Datos validados del formulario.
+ * @returns {Promise<object>} Ficha creada.
+ */
+export function crearPersonal(datos) {
+  return http.post('personnel', datos)
+}
+
+/**
+ * Reemplaza los datos de una ficha de Personal Fijo.
+ *
+ * @param {number} personaId Identificador de la ficha.
+ * @param {object} datos Datos validados del formulario.
+ * @returns {Promise<object>} Ficha actualizada.
+ */
+export function actualizarPersonal(personaId, datos) {
+  return http.put(`personnel/${personaId}`, datos)
+}
