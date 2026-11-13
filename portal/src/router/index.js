@@ -5,6 +5,7 @@ import LoginView from '../views/LoginView.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
+import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -46,6 +47,16 @@ const router = createRouter({
             roles: [roles.jefeServicio],
             menu: { label: 'Pedidos', orden: 2 },
             titulo: 'Carga de pedidos del sector',
+          },
+        },
+        {
+          path: 'pedidos/personal',
+          name: 'jefe-personal-sector',
+          component: SectorPersonnelView,
+          meta: {
+            roles: [roles.jefeServicio],
+            menu: { label: 'Personal del sector', orden: 3 },
+            titulo: 'Personal del sector',
           },
         },
         {
