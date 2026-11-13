@@ -37,12 +37,21 @@ def _serializar_entrega(entrega):
                           "nombre": detalle.tipo_menu.nombre},
         })
     usuario = entrega.usuario
+    responsable = (
+        _serializar_persona(entrega.responsable)
+        if entrega.responsable is not None
+        else {
+            "dni": entrega.responsable_dni,
+            "nombre": entrega.responsable_nombre,
+            "apellido": entrega.responsable_apellido,
+        }
+    )
     return {
         "id": entrega.id,
         "fecha_hora": entrega.fecha_hora.isoformat() + "Z",
         "usuario": {"id": usuario.id, "nombre": usuario.nombre,
                     "apellido": usuario.apellido},
-        "responsable": _serializar_persona(entrega.responsable),
+        "responsable": responsable,
         "items": items,
         "total": len(items),
     }
@@ -58,8 +67,12 @@ def crear_entrega():
         return api_error(400, "Solicitud inválida", detalles=errores)
     try:
         entrega = registrar_entrega(
-            g.current_user, datos["persona_ids"], datos["tipo_comida_id"],
-            datos["tipo_menu_id"], datos["responsable_id"])
+            g.current_user,
+            datos["person_ids"],
+            datos["tipo_comida"],
+            datos.get("responsable_id"),
+            datos.get("responsable_tercero"),
+        )
     except ErrorEntrega as error:
         return api_error(error.codigo, error.mensaje, detalles=error.detalles)
     return jsonify(_serializar_entrega(entrega)), 201

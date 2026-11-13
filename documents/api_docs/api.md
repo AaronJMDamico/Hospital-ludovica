@@ -655,16 +655,19 @@ Registra en una sola operación la entrega de una comida a una o varias personas
 
 ```json
 {
-  "persona_ids": [7, 8],
-  "tipo_comida_id": 2,
-  "tipo_menu_id": 1,
-  "responsable_id": 7
+  "person_ids": [7, 8],
+  "tipo_comida": "almuerzo",
+  "responsable": 7
 }
 ```
 
-- `persona_ids`: lista de ids de personal (entre 1 y 100, sin repetidos).
-- `tipo_comida_id` y `tipo_menu_id`: ids de los catálogos. El menú debe coincidir con el autorizado de cada persona.
-- `responsable_id`: id del personal que retira. Puede ser una de las personas incluidas u otra persona registrada.
+- `person_ids`: lista de ids de personal (entre 1 y 100, sin repetidos).
+- `tipo_comida`: `desayuno`, `almuerzo`, `merienda` o `cena`.
+- `responsable`: id de una persona registrada o `{ "dni", "nombre", "apellido" }`.
+  El DNI de un tercero debe contener entre 7 y 10 dígitos.
+  para un tercero no registrado. Es obligatorio si se incluyen varias personas y
+  se asigna la persona incluida cuando el retiro es individual.
+- El tipo de menú no se envía: se recupera de la autorización vigente de cada persona.
 
 **Respuesta 201**
 
@@ -686,7 +689,19 @@ Registra en una sola operación la entrega de una comida a una o varias personas
 }
 ```
 
-**Errores**: 400 si faltan datos, el responsable o un catálogo no existe, el menú no coincide, o una persona no tiene autorización vigente para esa comida y fecha (`detalles.persona_ids` indica cuáles); 409 si alguna persona ya tiene esa comida entregada (`detalles.persona_ids` indica cuáles).
+**Errores**: 400 si faltan datos o alguna persona no tiene autorización vigente
+para esa comida y fecha (`detalles.person_ids` indica cuáles); 409 si alguna
+persona ya tiene esa comida entregada.
+
+### Exportación CSV
+
+`GET /api/authorized-meals?formato=csv`, `GET /api/summaries/requests?formato=csv`,
+`GET /api/summaries/authorizations?formato=csv` y
+`GET /api/summaries/deliveries?formato=csv` requieren el rol Servicio de
+Alimentacion y los parámetros `fecha_inicio` y `fecha_fin`. Devuelven texto
+`text/csv`, sin paginación. Las comidas autorizadas tienen las columnas
+`apellido y nombre`, `DNI`, `sector`, `desayuno`, `almuerzo`, `merienda`,
+`cena` y `tipo de menú`; los resúmenes conservan sus totales y agrupamientos.
 
 ### GET /api/deliveries
 
@@ -735,6 +750,31 @@ Lista las entregas registradas, las más recientes primero. Está paginado segú
 Devuelve el detalle completo de una entrega, con la misma estructura que cada elemento de `items` del listado.
 
 **Errores**: 404 si la entrega no existe.
+
+### GET /api/deliveries/summary
+
+Devuelve el resumen del día con totales autorizados y entregados agrupados por
+tipo de comida y tipo de menú. Está disponible para Sector Comedor y Servicio
+de Alimentacion. Acepta `fecha` (por defecto, el día actual), `sector_id` y
+`tipo_comida_id`.
+
+### GET /api/summaries/requests
+
+Devuelve el total de comidas solicitadas. Acepta `desde`/`hasta` o
+`fecha_inicio`/`fecha_fin`, `sector_id`, `tipo_comida_id`, `tipo_menu_id`,
+`condicion` (`regular`, `excepcion` o `todas`) y `agrupar` (`dia`, `semana`,
+`mes`, `sector`, `comida`, `tipo_menu`).
+
+### GET /api/summaries/authorizations
+
+Devuelve comidas pedidas, autorizadas y su diferencia. Tiene los mismos filtros
+que el resumen de solicitudes y está disponible para Servicio de Alimentacion.
+
+### GET /api/summaries/deliveries
+
+Devuelve comidas autorizadas, entregadas y su diferencia. Tiene los mismos
+filtros que el resumen de solicitudes y está disponible para Servicio de
+Alimentacion.
 
 ### Cupos
 

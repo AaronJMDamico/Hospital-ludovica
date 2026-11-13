@@ -1,4 +1,4 @@
-"""Servicio de resúmenes: pedidos, autorizaciones y entregas de comidas.
+"""Servicio de resúmenes, consultas y exportaciones de comidas.
 
 Decisiones de diseño generales
 ------------------------------
@@ -21,6 +21,9 @@ Decisiones de diseño generales
 * La lógica vive acá y no en el controlador (MVC): el controlador de la API
   y el de la vista web llaman a la misma función.
 """
+import csv
+import io
+
 from datetime import date
 
 from app.database.models.catalogues import FoodType, MenuType
@@ -28,6 +31,7 @@ from app.database.models.request import (
     AGRUPAMIENTOS, TEMPORALES, RequestDetail,
 )
 from app.database.models.sector import Sector
+from app.database.models.staff import Staff
 from dataclasses import asdict, dataclass, replace
 from app.services.users.management import ReglaError
 # --------------------------------------------------------------------------
@@ -102,6 +106,7 @@ class Filtros:
     tipo_comida_id: int | None = None
     tipo_menu_id: int | None = None
     agrupar: tuple[str, ...] = ()
+    condicion: str = "todas"
 
     def como_dict(self) -> dict:
         """Versión serializable a JSON (fechas como ISO), para devolver los
@@ -166,13 +171,19 @@ def _parsear_agrupar(args):
 
 def _parsear_filtros(args) -> Filtros:
     """Valida todos los parámetros de query y arma el objeto ``Filtros``."""
+    desde = _parsear_fecha(args, "fecha_inicio") or _parsear_fecha(args, "desde")
+    hasta = _parsear_fecha(args, "fecha_fin") or _parsear_fecha(args, "hasta")
+    condicion = (args.get("condicion") or "todas").strip().lower()
+    if condicion not in {"regular", "excepcion", "todas"}:
+        raise ResumenError("'condicion' debe ser regular, excepcion o todas.")
     filtros = Filtros(
-        desde=_parsear_fecha(args, "desde"),
-        hasta=_parsear_fecha(args, "hasta"),
+        desde=desde,
+        hasta=hasta,
         sector_id=_parsear_entero(args, "sector_id"),
         tipo_comida_id=_parsear_entero(args, "tipo_comida_id"),
         tipo_menu_id=_parsear_entero(args, "tipo_menu_id"),
         agrupar=_parsear_agrupar(args),
+        condicion=condicion,
     )
     if filtros.desde and filtros.hasta and filtros.desde > filtros.hasta:
         raise ResumenError("'desde' no puede ser posterior a 'hasta'.")
@@ -243,15 +254,36 @@ def puede_ver_resumenes(actor) -> bool:
 
 
 
-def _consultar(filtros: Filtros) -> list[dict]:
+def _consultar(
+    filtros: Filtros,
+    *,
+    residentes=False,
+    excluir_residentes=False,
+) -> list[dict]:
     """Traduce los filtros validados a la consulta del modelo."""
+    residentes_ids = Staff.ids_por_tipo("residente")
+    persona_ids = None
+    excluir_persona_ids = residentes_ids if excluir_residentes else None
+    tipo_comida_id = filtros.tipo_comida_id
+    if residentes:
+        almuerzo = FoodType.por_nombre("Almuerzo")
+        if almuerzo is None:
+            raise ResumenError("No existe el tipo de comida Almuerzo.")
+        if tipo_comida_id is not None and tipo_comida_id != almuerzo.id:
+            persona_ids = set()
+        else:
+            persona_ids = residentes_ids
+            tipo_comida_id = almuerzo.id
     return RequestDetail.resumen(
         desde=filtros.desde,
         hasta=filtros.hasta,
         sector_id=filtros.sector_id,
-        tipo_comida_id=filtros.tipo_comida_id,
+        tipo_comida_id=tipo_comida_id,
         tipo_menu_id=filtros.tipo_menu_id,
         agrupar=filtros.agrupar,
+        condicion=filtros.condicion,
+        persona_ids=persona_ids,
+        excluir_persona_ids=excluir_persona_ids,
     )
 
 def _serializar_grupo(grupo: dict) -> dict:
@@ -306,13 +338,30 @@ def obtener_resumen(actor, tipo, args):
     """
     _verificar_permiso(actor, tipo)
     filtros = _aplicar_alcance(actor, _parsear_filtros(args))
-    resultados, totales = _dar_forma(tipo, _consultar(filtros))
-    return {
+    resultados, totales = _dar_forma(
+        tipo, _consultar(filtros, excluir_residentes=True)
+    )
+    respuesta = {
         "resumen": tipo,
         "filtros": filtros.como_dict(),  # los efectivos, ya con el alcance
         "totales": totales,
         "resultados": resultados,
     }
+    if filtros.condicion == "todas":
+        desglose = {}
+        for nombre in ("regular", "excepcion"):
+            parte = replace(filtros, condicion=nombre)
+            filas, total = _dar_forma(
+                tipo, _consultar(parte, excluir_residentes=True)
+            )
+            desglose[nombre] = {"totales": total, "resultados": filas}
+        filas, total = _dar_forma(
+            tipo, _consultar(filtros, residentes=True)
+        )
+        desglose["residentes"] = {"totales": total, "resultados": filas}
+        desglose["general"] = {"totales": totales, "resultados": resultados}
+        respuesta["totales_por_condicion"] = desglose
+    return respuesta
 
 def obtener_resumen_entregas_diarias(actor, args):
     """Resumen autorizado vs. entregado por comida y tipo de menú.
@@ -359,6 +408,40 @@ def obtener_resumen_entregas_diarias(actor, args):
         "totales": totales,
         "resultados": resultados,
     }
+
+
+def exportar_resumen_csv(datos: dict) -> str:
+    """Genera el CSV de un resumen ya calculado.
+
+    Args:
+        datos: Respuesta estructurada producida por ``obtener_resumen``.
+
+    Returns:
+        Contenido CSV con los grupos, métricas y condiciones del resumen.
+    """
+    salida = io.StringIO(newline="")
+    writer = csv.writer(salida)
+    metricas = list(datos["totales"])
+    bloques = datos.get("totales_por_condicion")
+    if bloques:
+        grupos = [
+            (condicion, fila)
+            for condicion, bloque in bloques.items()
+            for fila in bloque["resultados"]
+        ]
+    else:
+        grupos = [("", fila) for fila in datos["resultados"]]
+    nombres_grupo = sorted({
+        clave for _, fila in grupos for clave in fila["grupo"]
+    })
+    writer.writerow(["condicion"] + nombres_grupo + metricas)
+    for condicion, fila in grupos:
+        writer.writerow(
+            [condicion]
+            + [fila["grupo"].get(clave, "") for clave in nombres_grupo]
+            + [fila.get(clave, "") for clave in metricas]
+        )
+    return salida.getvalue()
 
 def opciones_filtros(actor):
     """Devuelve las listas de opciones disponibles para los filtros de resúmenes."""

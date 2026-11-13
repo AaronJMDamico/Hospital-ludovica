@@ -346,6 +346,10 @@ class AuthorizationDetail(db.Model):
         stmt = cls._comidas_base()
         if "fecha" in filtros:
             stmt = stmt.where(Request.fecha == filtros["fecha"])
+        if "fecha_inicio" in filtros:
+            stmt = stmt.where(Request.fecha >= filtros["fecha_inicio"])
+        if "fecha_fin" in filtros:
+            stmt = stmt.where(Request.fecha <= filtros["fecha_fin"])
         if "dni" in filtros:
             stmt = stmt.where(Staff.dni == filtros["dni"])
         if "nombre" in filtros:
@@ -357,6 +361,11 @@ class AuthorizationDetail(db.Model):
             stmt = stmt.where(
                 RequestDetail.tipo_comida_id == filtros["tipo_comida_id"])
         return stmt
+
+    @classmethod
+    def listar_comidas_autorizadas(cls, filtros):
+        """Ejecuta la consulta de comidas autorizadas para lectura."""
+        return db.session.scalars(cls.comidas_autorizadas(filtros)).all()
 
     @classmethod
     def de_persona(cls, persona_id, fecha):
