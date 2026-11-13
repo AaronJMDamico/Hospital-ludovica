@@ -4,6 +4,7 @@ import AccessDeniedView from '../views/AccessDeniedView.vue'
 import LoginView from '../views/LoginView.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import KioskLayout from '../layouts/KioskLayout.vue'
+import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -57,15 +58,6 @@ const router = createRouter({
             titulo: 'Pedidos pendientes de autorización del día',
           },
         },
-        {
-          path: 'about',
-          name: 'about',
-          component: () => import('../views/AboutView.vue'),
-          meta: {
-            roles: [roles.jefeServicio, roles.servicioAlimentacion],
-            menu: { label: 'Acerca de', orden: 3 },
-          },
-        },
       ],
     },
     {
@@ -75,7 +67,7 @@ const router = createRouter({
         {
           path: '',
           name: 'entrega',
-          component: HomeView,
+          component: KioskSearchView,
           meta: {
             roles: [roles.sectorComedor],
             titulo: 'Búsqueda de comensales · Modo Kiosco',
@@ -93,12 +85,6 @@ const router = createRouter({
       path: '/403',
       name: 'forbidden',
       component: AccessDeniedView,
-      meta: { public: true },
-    },
-    {
-      path: '/prueba-http',
-      name: 'http-test',
-      component: () => import('../views/HttpClientTestView.vue'),
       meta: { public: true },
     },
   ],

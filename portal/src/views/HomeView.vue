@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { http } from '@/services/httpClient'
 import { ROLES_PORTAL } from '@/services/auth'
 import { useAuthStore } from '@/stores/auth'
-import ApiErrorNotice from '@/components/ui/ApiErrorNotice.vue'
+import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 
 const route = useRoute()
 const authStore = useAuthStore()

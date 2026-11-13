@@ -15,7 +15,7 @@ def delete(staff_id):
     try:
         dado_de_baja = deactivate_staff(staff)
     except Exception:
-        flash("No fue posible eliminar el personal. Error interno.", "danger")
+        flash("No fue posible eliminar el personal. Error interno.", "error")
         return redirect(url_for("staff.index"))
 
     if not dado_de_baja:

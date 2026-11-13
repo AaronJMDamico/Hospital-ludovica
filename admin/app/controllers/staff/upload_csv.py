@@ -20,7 +20,7 @@ def import_csv():
         else:
             raw = archivo.read(MAX_CSV_BYTES + 1)
             if len(raw) > MAX_CSV_BYTES:
-                flash("El archivo supera el tamaño máximo de 2 MB.", "danger")
+                flash("El archivo supera el tamaño máximo de 2 MB.", "error")
             else:
                 report = import_staff_csv(raw, g.current_user.id)
     return render_template("staff/import.html", report=report)

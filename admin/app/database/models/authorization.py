@@ -125,6 +125,94 @@ class Authorization(db.Model):
             db.session.rollback()
             raise
 
+    # ------------------------------------------------------------------
+    # Correcciones de una autorización existente
+    # ------------------------------------------------------------------
+
+    def corregir(self, pedido, actor_id: int, decisiones: dict, ahora) -> list[dict]:
+        """Aplica nuevas decisiones sobre una autorización ya registrada.
+
+        Solo cambia las solicitudes cuyo valor es distinto. Las cantidades
+        pedidas (``RequestDetail``) no se tocan. Por cada solicitud modificada
+        queda un registro de auditoría (usuario y fecha/hora de ``OperationHistory``,
+        más valor anterior y nuevo). Si hubo cambios, quien corrige pasa a ser
+        el responsable de la autorización y se actualiza la versión del pedido.
+
+        Returns:
+            Lista de cambios ``{"detalle_id", "anterior", "nuevo"}``.
+        """
+        from app.database.models.history import OperationHistory
+
+        try:
+            por_detalle = {fila.pedido_detalle_id: fila for fila in self.detalles}
+            cambios = []
+            for detalle_id, nueva in decisiones.items():
+                fila = por_detalle[detalle_id]
+                if fila.autorizada == nueva:
+                    continue
+                anterior = fila.autorizada
+                fila.autorizada = nueva
+                cambios.append(
+                    {"detalle_id": detalle_id, "anterior": anterior, "nuevo": nueva}
+                )
+                OperationHistory.registrar(
+                    usuario_id=actor_id,
+                    entidad="solicitud",
+                    entidad_id=detalle_id,
+                    accion="corregir_autorizacion",
+                    detalle={"pedido_id": pedido.id,
+                             "anterior": anterior, "nuevo": nueva},
+                )
+            if cambios:
+                self.usuario_id = actor_id
+                self.fecha_hora = ahora
+                # Se fija explícitamente: el cambio es en las solicitudes y el
+                # onupdate de Request no se dispara si no cambia la fila del pedido.
+                pedido.fecha_modificacion = ahora
+            db.session.commit()
+            return cambios
+        except Exception:
+            db.session.rollback()
+            raise
+
+    def revocar_y_rechazar(self, pedido, actor_id: int, motivo: str,
+                           estado_rechazado_id: int, ahora) -> None:
+        """Deja sin efecto una autorización y rechaza el pedido, en una transacción.
+
+        Pasa a no autorizadas las solicitudes que estaban autorizadas (cada una
+        queda en auditoría), guarda el motivo y cambia el pedido a Rechazado.
+        """
+        from app.database.models.history import OperationHistory
+
+        try:
+            for fila in self.detalles:
+                if not fila.autorizada:
+                    continue
+                fila.autorizada = False
+                OperationHistory.registrar(
+                    usuario_id=actor_id,
+                    entidad="solicitud",
+                    entidad_id=fila.pedido_detalle_id,
+                    accion="corregir_autorizacion",
+                    detalle={"pedido_id": pedido.id,
+                             "anterior": True, "nuevo": False},
+                )
+            self.usuario_id = actor_id
+            self.fecha_hora = ahora
+            self.motivo_rechazo = motivo
+            pedido.estado_pedido_id = estado_rechazado_id
+            pedido.fecha_modificacion = ahora
+            OperationHistory.registrar(
+                usuario_id=actor_id,
+                entidad="pedido",
+                entidad_id=pedido.id,
+                accion="rechazar",
+                detalle={"motivo": motivo, "estado_anterior": "Autorizado"},
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
 
 class AuthorizationDetail(db.Model):
     """Autorización o no autorización de una solicitud nominada puntual.

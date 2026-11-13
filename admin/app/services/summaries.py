@@ -286,6 +286,7 @@ def _dar_forma(tipo, filas):
     la suma es exacta y se evita una segunda consulta.
     """
     def armar(base):
+        """Calcula las métricas del resumen solicitado a partir de los conteos base."""
         datos = {"pedidas": base["pedidas"],
                  "autorizadas": base["autorizadas"],
                  "entregadas": base["entregadas"]}

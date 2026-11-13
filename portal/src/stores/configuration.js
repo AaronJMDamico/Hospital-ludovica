@@ -21,6 +21,36 @@ export const useConfigurationStore = defineStore('configuration', () => {
     () => configuracion.value?.mensaje_mantenimiento ?? '',
   )
 
+  /** Cantidad predeterminada de registros por página definida por el sistema. */
+  const itemsPorPagina = computed(
+    () => configuracion.value?.items_por_pagina ?? 25,
+  )
+
+  /** Hora límite (HH:MM) del día anterior para cargar, modificar o eliminar pedidos. */
+  const horarioCorte = computed(
+    () => configuracion.value?.horario_corte ?? '18:00',
+  )
+
+  /** Rangos horarios configurados para cada tipo de comida del día. */
+  const horariosComida = computed(() => ({
+    desayuno: {
+      inicio: configuracion.value?.horario_desayuno_inicio ?? '07:00',
+      fin: configuracion.value?.horario_desayuno_fin ?? '10:00',
+    },
+    almuerzo: {
+      inicio: configuracion.value?.horario_almuerzo_inicio ?? '12:00',
+      fin: configuracion.value?.horario_almuerzo_fin ?? '15:00',
+    },
+    merienda: {
+      inicio: configuracion.value?.horario_merienda_inicio ?? '15:00',
+      fin: configuracion.value?.horario_merienda_fin ?? '18:00',
+    },
+    cena: {
+      inicio: configuracion.value?.horario_cena_inicio ?? '19:00',
+      fin: configuracion.value?.horario_cena_fin ?? '22:00',
+    },
+  }))
+
   /**
    * Consulta y almacena la configuración pública del sistema.
    *
@@ -87,6 +117,9 @@ export const useConfigurationStore = defineStore('configuration', () => {
     error,
     sitioEnMantenimiento,
     mensajeMantenimiento,
+    itemsPorPagina,
+    horarioCorte,
+    horariosComida,
     consultasMantenimiento,
     cargarConfiguracion,
     activarMantenimiento,

@@ -107,6 +107,7 @@ SECTORES = [
     "Residentes Jefes",
     "Niño Sano 63 Y 16",
     "Genetica Idip",
+    "Residentes"
 ]
 
 # Roles del sistema (Etapa 1, sección "Roles del sistema").

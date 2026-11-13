@@ -132,15 +132,12 @@ El portal debe compilarse con `npm run build` antes de desplegarlo. No editar ma
 3. **Permisos**: patrón `modulo_accion` (ej.: `pedido_index`, `usuario_bloquear`). Los permisos por
    rol se definen en `app/database/seeds.py` (`PERMISOS_POR_ROL`); el Administrador recibe todos.
    En vistas web se aplican con los decoradores de `app/utils/decorators.py`, que comparten la misma
-   respuesta: **401** si no hay sesión (`g.current_user` nulo) y **403** si no corresponde el acceso.
-   Elegir uno según el alcance:
-   - `@permission_required("permiso")`: cualquier usuario **logueado con el permiso**, sin restricción
-     de rol (ej.: vistas de `staff/`, índices de catálogos `tipo_menu_index` / `tipo_personal_index`).
-   - `@admin_permission_required("permiso")`: solo usuarios con **rol "Administrador"** que además
-     tengan el permiso (ej.: módulos `user/`, `sectors/`, `settings/`, altas/ediciones de catálogos).
-   - `@jefe_permission_required("permiso")`: solo usuarios con **rol "Jefe de Servicio"**, con el
-     permiso y con **sector asignado** (si no lo tiene, 403 con mensaje para pedirle al Administrador).
-     Usado en todo el módulo `requests/` (ej.: `pedido_index`, `pedido_new`).
+   respuesta: **401** si no hay sesión (`g.current_user` nulo) y **403** si no corresponde el acceso,
+   evaluando exclusivamente los permisos asignados al usuario (sin comparar nombres de rol):
+   - `@permission_required("permiso")` y `@admin_permission_required("permiso")`: cualquier usuario
+     **logueado que posea el permiso**.
+   - `@jefe_permission_required("permiso")`: usuarios **con el permiso** y con **sector asignado**
+     (si no lo tiene, 403 con mensaje para pedirle al Administrador). Usado en el módulo `requests/`.
    En la API el equivalente es `@api_permission_required` (ver regla 4).
 4. **API JSON** (prefijo `/api`):
    - Orden de decoradores: `@api_bp.get("/ruta")` → `@token_required` → `@api_permission_required("permiso")`.

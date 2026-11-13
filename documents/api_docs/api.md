@@ -228,6 +228,10 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | POST | `/api/requests` | Jefe de Servicio | Crea pedidos diarios nominados para un rango de fechas. |
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
 | PUT | `/api/requests/{id}` | Jefe de Servicio | Reemplaza las nominaciones de un pedido confirmado. |
+| GET | `/api/authorizations` | Servicio de Alimentación | Lista pedidos para autorizar con filtros, o las fechas con pedidos con `agrupar=fecha`. |
+| GET | `/api/authorizations/{request_id}` | Servicio de Alimentación | Devuelve el detalle de un pedido para su autorización. |
+| PUT | `/api/authorizations/{request_id}` | Servicio de Alimentación | Autoriza un pedido o corrige su autorización, con control de versión por `fecha_modificacion`. |
+| POST | `/api/authorizations/{request_id}/reject` | Servicio de Alimentación | Rechaza un pedido con motivo obligatorio. |
 | DELETE | `/api/requests/{id}` | Jefe de Servicio | Elimina un pedido confirmado. |
 | GET | `/api/authorized-meals` | Servicio de Alimentación y Sector Comedor | Lista las comidas autorizadas y si ya fueron entregadas. |
 | GET | `/api/authorized-meals/{person_id}` | Servicio de Alimentación y Sector Comedor | Devuelve las comidas autorizadas de una persona en una fecha. |
@@ -311,9 +315,13 @@ alcance del Jefe; 404 si no existe.
 
 ### GET /api/sectors/{sector_id}/personnel
 
-Lista el personal asignado al sector indicado, con los mismos filtros y
-paginación de `GET /api/personnel`. Un Jefe de Servicio solo puede solicitar
-su propio sector.
+Lista el personal **activo** asignado al sector indicado (sector actual).
+Acepta los filtros de `GET /api/personnel`, pero `sector` y `estado` se
+ignoran: el sector viene de la ruta y el estado siempre es `activo`. No
+acepta `fecha`; si se envía, se ignora. Solo incluye personal fijo cuyo
+sector es ese. Los residentes no tienen sector, así que no aparecen aquí
+(sí aparecen en `GET /api/personnel` para un Jefe). Un Jefe de Servicio solo
+puede solicitar su propio sector.
 
 **Errores**: 400 si los filtros son inválidos; 401 si el token no es válido;
 403 si el Jefe solicita un sector ajeno; 404 si el sector no existe.
@@ -440,6 +448,8 @@ El Jefe puede incluir personal fijo activo de su sector y residentes activos sin
 ### GET /api/requests/{id}
 
 Devuelve el pedido y su detalle nominado solo si pertenece al sector del Jefe autenticado. Cada ítem incluye persona, tipo de comida, menú, condición y autorización. Si el pedido sigue Confirmado, los campos de autorización son `null`; si fue procesado, `autorizada` indica si se autorizó esa nominación y `cantidad_autorizada` vale `1` o `0`.
+
+Si el pedido está `Rechazado`, incluye `motivo_rechazo` con el texto ingresado al rechazarlo. Para los pedidos rechazados antes de que el motivo fuera obligatorio, el valor es `null`.
 
 **Errores**: 401 o 403 por autenticación o permisos; 404 si el pedido no existe o pertenece a otro sector.
 
@@ -882,24 +892,81 @@ Reemplaza sector, comida y cantidad de un cupo. Solo Servicio de Alimentación (
 
 **Respuesta 200**: el cupo actualizado, con el formato de arriba.
 
-**Regla de lo ya entregado**: la nueva cantidad no puede ser menor a lo ya entregado hoy para el sector y la comida resultantes (una cantidad igual se permite). "Entregado hoy" es la cantidad de detalles de entrega cuya solicitud es de ese tipo de comida con condición Regular, de un pedido de ese sector con fecha de hoy (`date.today()` del servidor). No se filtra por autorizada.
+**Sin validación frente a lo entregado**: la modificación solo se aplica a los
+pedidos que se registren después del cambio. No afecta pedidos ni entregas
+existentes, así que la cantidad puede ser menor a lo ya entregado en el período.
 
 **Errores**
 
 | Código | Motivo |
 |---|---|
-| 400 | El body no es válido, el sector no existe o está inactivo, o la cantidad es menor a lo ya entregado hoy (`detalles` indica el campo). |
+| 400 | El body no es válido, la cantidad no es mayor que cero, o el sector no existe o está inactivo (`detalles` indica el campo). |
 | 401 | Falta el token o no es válido. |
 | 403 | El rol no tiene acceso a la API o no tiene el permiso `cupo_update`. |
 | 404 | El cupo no existe (se verifica antes de validar el body). |
-| 409 | El cambio choca con el cupo de otro sector y comida. |
+| 409 | Ya existe otro cupo para ese sector y ese tipo de comida. |
 
 `DELETE /api/quotas/{id}` no está implementado y responde 405. No hay interfaz web para administrar cupos.
+
+### Autorización de pedidos
+
+Rol: Servicio de Alimentación (permiso `pedido_autorizar`; el rechazo usa `pedido_rechazar`). Jefe de Servicio y Sector Comedor reciben 403.
+
+Estados de un pedido: `Confirmado` (pendiente), `Autorizado` y `Rechazado`. Un pedido `Rechazado` es definitivo: no se autoriza ni se corrige. Un pedido `Autorizado` puede corregirse o rechazarse mientras sea de hoy o de una fecha futura y ninguna de sus comidas haya sido entregada. Los pedidos de días anteriores no se autorizan, corrigen ni rechazan. "Hoy" se calcula en la zona horaria de Buenos Aires.
+
+Las cantidades pedidas (solicitudes) no cambian; solo cambia su decisión de autorización.
+
+#### GET /api/authorizations
+
+Filtros (query, opcionales): `fecha_desde`, `fecha_hasta` (AAAA-MM-DD), `sector_id`, `tipo_comida_id`, `tipo_menu_id`, `estado` (`confirmado|autorizado|rechazado`), `pagina`, `por_pagina` (máx. 25), `agrupar=fecha`.
+
+Con `agrupar=fecha` devuelve solo las fechas del rango que tienen pedidos, con `fecha`, `pedidos`, `pendientes`, `autorizados` y `rechazados`. Exige `fecha_desde` y `fecha_hasta`.
+
+Sin agrupar, la salida es `{items, pagina, por_pagina, total, paginas}`. Cada item tiene `id`, `fecha`, `sector`, `estado` y `totales` (`pedidas`, `autorizadas`, `por_comida_menu`). `autorizadas` es `null` mientras el pedido está pendiente.
+
+**Errores**: 400 si los filtros son inválidos o si falta el rango con `agrupar=fecha`.
+
+#### GET /api/authorizations/{request_id}
+
+Detalle del pedido: lo mismo que el listado, más `fecha_modificacion` (ISO 8601 con `Z`, o `null` si el pedido nunca se modificó), `solicitudes` (`detalle_id`, `persona`, `tipo_comida`, `tipo_menu`, `condicion` y `autorizada`, que es `null` si está pendiente) y `resolucion` (`usuario_id`, `fecha_hora`, `motivo_rechazo`; `null` si está pendiente).
+
+**Errores**: 404 si el pedido no existe.
+
+#### PUT /api/authorizations/{request_id}
+
+Body:
+```json
+{
+  "fecha_modificacion": "2026-10-12T15:30:00.123456Z",
+  "solicitudes": [{"detalle_id": 12, "autorizada": true}]
+}
+```
+
+`fecha_modificacion` es obligatoria y debe enviarse tal como la devuelve el GET. Si el pedido nunca se modificó, el valor es `null`. `solicitudes` debe incluir todas las solicitudes del pedido. Las cantidades autorizadas se calculan en el servidor. La operación es todo o nada.
+
+Si el pedido se modificó después de abrirlo (por ejemplo, porque el Jefe agregó o quitó personas), la operación se rechaza para que se revise la versión actual.
+
+La salida es el pedido actualizado, con el mismo formato que el detalle.
+
+**Errores**: 400 si el body es inválido, falta `fecha_modificacion`, una solicitud no pertenece al pedido o faltan solicitudes; 404 si el pedido no existe; 409 si el pedido está `Rechazado`, es de un día anterior, tiene comidas ya entregadas o `fecha_modificacion` no coincide con la actual del pedido.
+
+#### POST /api/authorizations/{request_id}/reject
+
+Body:
+```json
+{"motivo": "texto de hasta 255 caracteres"}
+```
+
+El motivo es obligatorio. Desde `Confirmado`, el pedido pasa a `Rechazado`. Desde `Autorizado` (de hoy o futuro, sin entregas), además se dejan sin efecto sus autorizaciones y cada cambio queda registrado en auditoría.
+
+La salida es el pedido en estado `Rechazado`.
+
+**Errores**: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba `Rechazado`, es de un día anterior o tiene comidas ya entregadas.
 
 
 ## 5. Cómo agregar un endpoint protegido
 
-Las rutas de la API se definen sobre el blueprint `api_bp` (`app/controllers/api/`) y se importan al final de `app/controllers/api/__init__.py`. Los decoradores están en `app/utils/api_decorators.py`.
+Las rutas de la API se definen sobre el blueprint `api_bp` (`app/controllers/api/`) y se importan al final de `app/controllers/api/__init__.py`. Los decoradores están en `app/utils/api/decorators.py`.
 
 ```python
 from flask import jsonify

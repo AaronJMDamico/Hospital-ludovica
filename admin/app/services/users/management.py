@@ -21,6 +21,7 @@ class ReglaError(Exception):
     """
 
     def __init__(self, mensaje: str, campo: str | None = None):
+        """Inicializa la excepción con el mensaje y el campo afectado opcional."""
         super().__init__(mensaje)
         self.campo = campo
 

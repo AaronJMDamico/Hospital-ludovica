@@ -20,6 +20,7 @@ class ErrorCupo(Exception):
     """Error de negocio de cupos con el código HTTP y detalles de respuesta."""
 
     def __init__(self, codigo, mensaje, detalles=None):
+        """Inicializa el error de cupo con código HTTP, mensaje y detalles."""
         super().__init__(mensaje)
         self.codigo = codigo
         self.mensaje = mensaje
@@ -130,6 +131,7 @@ def entregadas_hoy(sector_id, tipo_comida_id):
 
 def crear_cupo(actor, sector_id, tipo_comida_id, cantidad):
     """Crea un cupo con auditoría en la misma transacción."""
+    _exigir_cantidad_positiva(cantidad)   # NUEVO
     _exigir_sector_activo(sector_id)
     _exigir_combinacion_libre(sector_id, tipo_comida_id)
     try:
@@ -146,28 +148,46 @@ def crear_cupo(actor, sector_id, tipo_comida_id, cantidad):
 def actualizar_cupo(actor, cupo, sector_id, tipo_comida_id, cantidad):
     """Reemplaza los valores de un cupo sin tocar pedidos ni entregas.
 
-    La condición Regular o Excepción de cada solicitud se guarda al
-    crearla y no se recalcula por un cambio de cupo. Valida contra la
-    combinación resultante: si la nueva cantidad es menor a lo ya
-    entregado hoy, rechaza con 400. Un valor igual o mayor se permite.
+    Orden de validaciones, de acuerdo con la consigna (Etapa 2):
+      - 400 si la cantidad no es mayor que cero.
+      - 400 si el sector no existe o está inactivo.
+      - 404 (cupo inexistente) lo resuelve el controlador antes de llegar acá.
+      - 409 si otro cupo ya usa ese sector y tipo de comida.
+
+    No hay validación contra lo ya entregado: la modificación solo se aplica
+    a los pedidos que se registren después del cambio, así que no afecta
+    pedidos ni entregas existentes.
     """
+    _exigir_cantidad_positiva(cantidad)
     _exigir_sector_activo(sector_id)
     _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=cupo.id)
-    entregadas = entregadas_hoy(sector_id, tipo_comida_id)
-    if cantidad < entregadas:
-        raise ErrorCupo(
-            400,
-            f"La cantidad no puede ser menor que las {entregadas} "
-            "comidas ya entregadas hoy.",
-            {"cantidad": f"Ya se entregaron {entregadas} comidas hoy "
-                         "para ese sector y esa comida."},
-        )
     try:
         cupo.actualizar_con_auditoria(
             actor.id, sector_id, tipo_comida_id, cantidad
         )
     except IntegrityError as exc:
+        # Carrera entre dos requests: la restricción uq_cupo_sector_comida
+        # rechaza el duplicado aunque la comprobación previa haya pasado.
         raise ErrorCupo(
             409, "Ya existe un cupo para ese sector y esa comida."
         ) from exc
     return cupo
+
+def _exigir_cantidad_positiva(cantidad):
+    """Rechaza cantidades que no sean enteros mayores que cero (400).
+
+    Se excluyen ``bool`` (en Python ``True`` es ``int``) y ``None``.
+    La misma regla existe en ``validar_cupo`` para el endpoint; acá queda
+    también para que el servicio no dependa de quien lo llame.
+    """
+    if (
+        cantidad is None
+        or isinstance(cantidad, bool)
+        or not isinstance(cantidad, int)
+        or cantidad <= 0
+    ):
+        raise ErrorCupo(
+            400,
+            "La cantidad debe ser un entero mayor que cero.",
+            {"cantidad": "La cantidad debe ser un entero mayor que cero."},
+        )

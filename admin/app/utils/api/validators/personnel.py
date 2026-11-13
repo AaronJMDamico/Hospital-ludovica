@@ -29,7 +29,7 @@ def validar_filtros_personal(args):
         "tipo_personal": None,
         "estado": args.get("estado", "activo").strip().lower(),
         "pagina": 1,
-        "por_pagina": 25,
+        "por_pagina": None,
     }
     errores = {}
 

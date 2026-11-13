@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
-import AppMessage from '@/components/ui/AppMessage.vue'
-import AsyncButton from '@/components/ui/AsyncButton.vue'
+import BaseAlert from '@/components/alert/BaseAlert.vue'
+import AsyncButton from '@/components/buttons/AsyncButton.vue'
 
 /** Presenta el aviso público mientras el portal está en mantenimiento. */
 const props = defineProps({
@@ -35,14 +35,14 @@ function registrarError(error) {
       <p class="contador-consultas" aria-live="polite">
         Consultas de verificación desde esta pantalla: {{ consultasRealizadas }}
       </p>
-      <AppMessage
+      <BaseAlert
         v-if="errorReintento"
         class="error-reintento"
-        tipo="error"
-        titulo="No se pudo consultar el estado"
+        variant="error"
+        title="No se pudo consultar el estado"
       >
         <p>{{ errorReintento.mensaje || 'Revisá tu conexión e intentá nuevamente.' }}</p>
-      </AppMessage>
+      </BaseAlert>
       <AsyncButton
         class="boton-reintentar"
         variante="secundario"
