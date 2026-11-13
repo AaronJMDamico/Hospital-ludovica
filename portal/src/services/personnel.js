@@ -45,3 +45,13 @@ export function crearPersonal(datos) {
 export function actualizarPersonal(personaId, datos) {
   return http.put(`personnel/${personaId}`, datos)
 }
+
+/**
+ * Elimina una ficha sin historial o la desactiva si conserva registros asociados.
+ *
+ * @param {number} personaId Identificador de la ficha.
+ * @returns {Promise<{id: number, eliminado: boolean, activo: boolean|null}>} Resultado de la operación.
+ */
+export function eliminarPersonal(personaId) {
+  return http.delete(`personnel/${personaId}`)
+}

@@ -2,10 +2,11 @@
 /** Lista y permite buscar personal fijo activo del sector del Jefe autenticado. */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { listarPersonalDelSector } from '@/services/personnel'
+import { eliminarPersonal, listarPersonalDelSector } from '@/services/personnel'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
 import EmptyState from '@/components/alert/EmptyState.vue'
+import ConfirmModal from '@/components/modal/ConfirmModal.vue'
 import PersonnelFormModal from '@/personnel/components/PersonnelFormModal.vue'
 
 const authStore = useAuthStore()
@@ -18,6 +19,9 @@ const errorCarga = ref(null)
 const formularioAbierto = ref(false)
 const personaSeleccionada = ref(null)
 const mensajeGuardado = ref('')
+const personaAEliminar = ref(null)
+const eliminando = ref(false)
+const errorAccion = ref(null)
 
 /** Consulta la página y los filtros actuales para el sector de la sesión. */
 async function cargarPersonal() {
@@ -82,6 +86,40 @@ async function finalizarGuardado() {
   if (!personaSeleccionada.value) paginaActual.value = 1
   await cargarPersonal()
   personaSeleccionada.value = null
+}
+
+/** Abre la confirmación para eliminar o desactivar la ficha elegida. */
+function solicitarEliminacion(persona) {
+  personaAEliminar.value = persona
+  errorAccion.value = null
+  mensajeGuardado.value = ''
+}
+
+/** Ejecuta la baja y comunica si el registro se eliminó o se desactivó por su historial. */
+async function confirmarEliminacion() {
+  if (!personaAEliminar.value || eliminando.value) return
+  const persona = personaAEliminar.value
+  eliminando.value = true
+  errorAccion.value = null
+  try {
+    const respuesta = await eliminarPersonal(persona.id)
+    mensajeGuardado.value = respuesta.eliminado
+      ? `La ficha de ${persona.nombre} ${persona.apellido} se eliminó definitivamente.`
+      : `${persona.nombre} ${persona.apellido} tenía historial asociado; se desactivó y ya no aparecerá en el listado.`
+    personaAEliminar.value = null
+    if (resultado.value.items.length === 1 && paginaActual.value > 1) {
+      paginaActual.value -= 1
+    }
+    await cargarPersonal()
+  } catch (error) {
+    errorAccion.value = {
+      ...error,
+      status: error?.status ?? 0,
+      mensaje: error?.mensaje ?? error?.message ?? 'No se pudo eliminar la ficha.',
+    }
+  } finally {
+    eliminando.value = false
+  }
 }
 
 onMounted(cargarPersonal)
@@ -161,7 +199,10 @@ onMounted(cargarPersonal)
                 <td>{{ persona.dni }}</td>
                 <td>{{ persona.apellido }}, {{ persona.nombre }}</td>
                 <td>{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</td>
-                <td class="personal__acciones"><button type="button" class="personal__editar" @click="editarPersonal(persona)">Editar</button></td>
+                <td class="personal__acciones">
+                  <button type="button" class="personal__editar" :disabled="eliminando" @click="editarPersonal(persona)">Editar</button>
+                  <button type="button" class="personal__eliminar" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar</button>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -174,7 +215,10 @@ onMounted(cargarPersonal)
               <div><dt>DNI</dt><dd>{{ persona.dni }}</dd></div>
               <div><dt>Tipo de menú</dt><dd>{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</dd></div>
             </dl>
-            <button type="button" class="personal__editar" @click="editarPersonal(persona)">Editar ficha</button>
+            <div class="personal__acciones-tarjeta">
+              <button type="button" class="personal__editar" :disabled="eliminando" @click="editarPersonal(persona)">Editar ficha</button>
+              <button type="button" class="personal__eliminar" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar ficha</button>
+            </div>
           </li>
         </ul>
 
@@ -198,6 +242,17 @@ onMounted(cargarPersonal)
       @cancelar="formularioAbierto = false"
       @guardado="finalizarGuardado"
     />
+    <ConfirmModal
+      :abierto="Boolean(personaAEliminar)"
+      :titulo="`¿Eliminar la ficha de ${personaAEliminar?.nombre ?? ''} ${personaAEliminar?.apellido ?? ''}?`"
+      texto-confirmar="Eliminar ficha"
+      :cargando="eliminando"
+      @cancelar="personaAEliminar = null"
+      @confirmar="confirmarEliminacion"
+    >
+      <span v-if="errorAccion" role="alert">{{ errorAccion.mensaje }}</span>
+      <span v-else>Si la persona tiene solicitudes o entregas asociadas, el sistema conservará la ficha y la desactivará para mantener el historial. Si no tiene historial, se eliminará definitivamente.</span>
+    </ConfirmModal>
   </section>
 </template>
 
@@ -225,8 +280,11 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .personal__tabla th, .personal__tabla td { padding: .85rem 1rem; border-bottom: 1px solid #e2e8f0; }
 .personal__tabla th { background: #f8fafc; color: #475569; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 .personal__tabla tbody tr:last-child td { border-bottom: 0; }
-.personal__acciones { text-align: right; }
+.personal__acciones { text-align: right; white-space: nowrap; }
+.personal__acciones .personal__editar { margin-right: .45rem; }
 .personal__editar { min-height: 2.4rem; border: 1px solid #93c5fd; border-radius: .45rem; background: #eff6ff; padding: .4rem .7rem; color: #1d4ed8; font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.personal__eliminar { min-height: 2.4rem; border: 1px solid #fecaca; border-radius: .45rem; background: #fff7f7; padding: .4rem .7rem; color: #b91c1c; font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.personal__acciones-tarjeta { display: flex; gap: .55rem; margin-top: .85rem; }
 .personal__tarjetas { display: none; margin: 0; padding: 0; list-style: none; }
 .personal__cargando { display: flex; align-items: center; gap: .65rem; padding: 1rem 0; color: #475569; }
 .personal__paginacion { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.25rem; }
@@ -249,6 +307,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   .personal__tarjeta dl div { display: flex; justify-content: space-between; gap: .75rem; font-size: .86rem; }
   .personal__tarjeta dt { color: #64748b; }
   .personal__tarjeta dd { margin: 0; text-align: right; }
+  .personal__acciones-tarjeta button { flex: 1; }
   .personal__paginacion { gap: .5rem; }
   .personal__paginacion span { text-align: center; }
 }
