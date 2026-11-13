@@ -6,6 +6,7 @@ import AppLayout from '../layouts/AppLayout.vue'
 import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
+import QuotasView from '../quotas/views/QuotasView.vue'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -67,6 +68,16 @@ const router = createRouter({
             roles: [roles.servicioAlimentacion],
             menu: { label: 'Pendientes de autorización', orden: 2 },
             titulo: 'Pedidos pendientes de autorización del día',
+          },
+        },
+        {
+          path: 'cupos',
+          name: 'alimentacion-cupos',
+          component: QuotasView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Cupos por sector', orden: 3 },
+            titulo: 'Administración de cupos',
           },
         },
       ],

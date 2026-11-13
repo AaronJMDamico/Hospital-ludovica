@@ -8,6 +8,7 @@ const props = defineProps({
   error: { type: Object, default: null },
   accionReintentar: { type: Function, default: null },
   siempreReintentar: { type: Boolean, default: false },
+  tituloConflicto: { type: String, default: 'No se pudo completar por un conflicto' },
 })
 
 const emit = defineEmits(['reintentar'])
@@ -17,7 +18,7 @@ const titulo = computed(() => {
     400: 'Revisá los datos ingresados',
     403: 'Acceso denegado',
     404: 'No se encontró el recurso',
-    409: 'No se pudo completar por un conflicto',
+    409: props.tituloConflicto,
     500: 'Error del servidor',
     0: 'Problema de conexión',
   }
@@ -33,7 +34,7 @@ function reintentar() {
 
 <template>
   <BaseAlert v-if="error" :variant="varianteMensaje" :title="titulo" role="alert">
-    <p class="m-0">{{ error.mensaje || 'Ocurrió un error inesperado.' }}</p>
+    <p class="m-0">{{ error.mensaje || 'No se pudo completar la operación.' }}</p>
     <AsyncButton
       v-if="(error.reintentable || siempreReintentar) && accionReintentar"
       class="mt-3"
