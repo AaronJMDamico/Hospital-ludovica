@@ -10,7 +10,7 @@ from app.extensions import db
 
 # Agrupamientos válidos: viven junto a la consulta que los implementa
 TEMPORALES = {"dia": "day", "semana": "week", "mes": "month"}
-ENTIDADES = {"sector", "comida", "tipo_menu"}
+ENTIDADES = {"sector", "comida", "tipo_menu", "condicion"}
 AGRUPAMIENTOS = set(TEMPORALES) | ENTIDADES
 
 
@@ -404,6 +404,16 @@ class RequestDetail(db.Model):
         elif nombre == "comida":
             tabla, id_col, nom_col = FoodType, FoodType.id, FoodType.nombre
             union = RequestDetail.tipo_comida_id == FoodType.id
+        elif nombre == "condicion":
+            from app.database.models.catalogues import RequestCondition
+
+            condicion = func.coalesce(RequestCondition.nombre, "Sin condicion")
+            return (
+                [condicion.label("condicion_nombre")],
+                [condicion.label("condicion_nombre")],
+                [(RequestCondition, RequestDetail.condicion_id == RequestCondition.id, True)],
+                lambda m: m["condicion_nombre"],
+            )
         else:  # tipo_menu
             tabla, id_col, nom_col = MenuType, MenuType.id, MenuType.nombre
             union = RequestDetail.tipo_menu_id == MenuType.id
@@ -419,8 +429,8 @@ class RequestDetail(db.Model):
     @classmethod
     def resumen(cls, desde=None, hasta=None, sector_id=None,
                 tipo_comida_id=None, tipo_menu_id=None, agrupar=(),
-                condicion=None, solo_residentes=False,
-                excluir_residentes=False) -> list:
+                condicion=None, persona_ids=None,
+                excluir_persona_ids=None) -> list:
         """Conteos de comidas pedidas, autorizadas y entregadas, agrupados.
 
         Devuelve una lista de dicts: {"grupo", "pedidas", "autorizadas",
@@ -428,8 +438,6 @@ class RequestDetail(db.Model):
         """
         from app.database.models.authorization import AuthorizationDetail
         from app.database.models.delivery import DeliveryDetail
-        from app.database.models.staff import Staff
-        from app.database.models.catalogues import StaffType
 
         pedidas = func.count(cls.id).label("pedidas")
         autorizadas = func.count(
@@ -451,8 +459,13 @@ class RequestDetail(db.Model):
                        DeliveryDetail.autorizacion_detalle_id == AuthorizationDetail.id)
         )
         for _, _, _, joins, _ in dimensiones:
-            for tabla, condicion in joins:
-                stmt = stmt.join(tabla, condicion)
+            for join in joins:
+                tabla, condicion = join[:2]
+                externo = len(join) > 2 and join[2]
+                stmt = (
+                    stmt.outerjoin(tabla, condicion)
+                    if externo else stmt.join(tabla, condicion)
+                )
 
         if desde:
             stmt = stmt.where(Request.fecha >= desde)
@@ -470,19 +483,10 @@ class RequestDetail(db.Model):
                     "Regular" if condicion == "regular" else "Excepcion"
                 ))
             )
-        if solo_residentes:
-            stmt = stmt.where(
-                cls.persona.has(Staff.tipo_personal.has(
-                    db.func.lower(StaffType.nombre) == "residente"
-                )),
-                cls.tipo_comida.has(nombre="Almuerzo"),
-            )
-        elif excluir_residentes:
-            stmt = stmt.where(~cls.persona.has(
-                Staff.tipo_personal.has(
-                    db.func.lower(StaffType.nombre) == "residente"
-                )
-            ))
+        if persona_ids is not None:
+            stmt = stmt.where(cls.persona_id.in_(persona_ids))
+        if excluir_persona_ids:
+            stmt = stmt.where(cls.persona_id.not_in(excluir_persona_ids))
         if columnas:
             stmt = stmt.group_by(*columnas).order_by(*orden)
 

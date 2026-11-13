@@ -31,6 +31,7 @@ from app.database.models.request import (
     AGRUPAMIENTOS, TEMPORALES, RequestDetail,
 )
 from app.database.models.sector import Sector
+from app.database.models.staff import Staff
 from dataclasses import asdict, dataclass, replace
 from app.services.users.management import ReglaError
 # --------------------------------------------------------------------------
@@ -256,20 +257,33 @@ def puede_ver_resumenes(actor) -> bool:
 def _consultar(
     filtros: Filtros,
     *,
-    solo_residentes=False,
+    residentes=False,
     excluir_residentes=False,
 ) -> list[dict]:
     """Traduce los filtros validados a la consulta del modelo."""
+    residentes_ids = Staff.ids_por_tipo("residente")
+    persona_ids = None
+    excluir_persona_ids = residentes_ids if excluir_residentes else None
+    tipo_comida_id = filtros.tipo_comida_id
+    if residentes:
+        almuerzo = FoodType.por_nombre("Almuerzo")
+        if almuerzo is None:
+            raise ResumenError("No existe el tipo de comida Almuerzo.")
+        if tipo_comida_id is not None and tipo_comida_id != almuerzo.id:
+            persona_ids = set()
+        else:
+            persona_ids = residentes_ids
+            tipo_comida_id = almuerzo.id
     return RequestDetail.resumen(
         desde=filtros.desde,
         hasta=filtros.hasta,
         sector_id=filtros.sector_id,
-        tipo_comida_id=filtros.tipo_comida_id,
+        tipo_comida_id=tipo_comida_id,
         tipo_menu_id=filtros.tipo_menu_id,
         agrupar=filtros.agrupar,
         condicion=filtros.condicion,
-        solo_residentes=solo_residentes,
-        excluir_residentes=excluir_residentes,
+        persona_ids=persona_ids,
+        excluir_persona_ids=excluir_persona_ids,
     )
 
 def _serializar_grupo(grupo: dict) -> dict:
@@ -342,7 +356,7 @@ def obtener_resumen(actor, tipo, args):
             )
             desglose[nombre] = {"totales": total, "resultados": filas}
         filas, total = _dar_forma(
-            tipo, _consultar(filtros, solo_residentes=True)
+            tipo, _consultar(filtros, residentes=True)
         )
         desglose["residentes"] = {"totales": total, "resultados": filas}
         desglose["general"] = {"totales": totales, "resultados": resultados}

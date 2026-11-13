@@ -40,7 +40,10 @@ def _serializar_comida(detalle_aut):
 @api_permission_required("comida_autorizada_index")
 def listar_comidas_autorizadas():
     """Lista comidas autorizadas filtrando por fecha, DNI, nombre, sector o comida."""
-    es_csv = request.args.get("formato", "").lower() == "csv"
+    formato = request.args.get("formato", "").lower()
+    if formato not in {"", "csv"}:
+        return api_error(400, "El formato debe ser csv.")
+    es_csv = formato == "csv"
     if es_csv and g.current_user.rol.nombre != "Servicio de Alimentacion":
         return api_error(403, "La exportación CSV está reservada a Servicio de Alimentacion.")
     if es_csv and (

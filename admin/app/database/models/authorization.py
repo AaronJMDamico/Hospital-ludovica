@@ -363,6 +363,11 @@ class AuthorizationDetail(db.Model):
         return stmt
 
     @classmethod
+    def listar_comidas_autorizadas(cls, filtros):
+        """Ejecuta la consulta de comidas autorizadas para lectura."""
+        return db.session.scalars(cls.comidas_autorizadas(filtros)).all()
+
+    @classmethod
     def de_persona(cls, persona_id, fecha):
         """Comidas autorizadas de una persona en una fecha (lista ejecutada)."""
         from app.database.models.request import Request

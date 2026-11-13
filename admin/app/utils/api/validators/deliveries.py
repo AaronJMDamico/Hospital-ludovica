@@ -21,13 +21,13 @@ def validar_entrega(cuerpo):
 
     ids = cuerpo.get("person_ids", cuerpo.get("persona_ids"))
     if not isinstance(ids, list) or not ids:
-        errores["persona_ids"] = "Debe ser una lista con al menos una persona."
+        errores["person_ids"] = "Debe ser una lista con al menos una persona."
     elif len(ids) > PERSONAS_ENTREGA_MAX:
-        errores["persona_ids"] = "No puede superar las 100 personas por entrega."
+        errores["person_ids"] = "No puede superar las 100 personas por entrega."
     elif not all(_entero_positivo(i) for i in ids):
-        errores["persona_ids"] = "Todos los ids deben ser enteros positivos."
+        errores["person_ids"] = "Todos los ids deben ser enteros positivos."
     elif len(set(ids)) != len(ids):
-        errores["persona_ids"] = "No puede haber personas repetidas."
+        errores["person_ids"] = "No puede haber personas repetidas."
     else:
         datos["person_ids"] = ids
 
@@ -52,6 +52,13 @@ def validar_entrega(cuerpo):
             if faltantes:
                 errores["responsable"] = (
                     "Un responsable no registrado requiere dni, nombre y apellido."
+                )
+            elif (
+                not responsable["dni"].strip().isdigit()
+                or not 7 <= len(responsable["dni"].strip()) <= 10
+            ):
+                errores["responsable"] = (
+                    "El DNI del responsable debe contener entre 7 y 10 dígitos."
                 )
             else:
                 datos["responsable_tercero"] = {

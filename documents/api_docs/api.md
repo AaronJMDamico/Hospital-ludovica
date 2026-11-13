@@ -663,7 +663,8 @@ Registra en una sola operación la entrega de una comida a una o varias personas
 
 - `person_ids`: lista de ids de personal (entre 1 y 100, sin repetidos).
 - `tipo_comida`: `desayuno`, `almuerzo`, `merienda` o `cena`.
-- `responsable`: id de una persona registrada o `{ "dni", "nombre", "apellido" }`
+- `responsable`: id de una persona registrada o `{ "dni", "nombre", "apellido" }`.
+  El DNI de un tercero debe contener entre 7 y 10 dígitos.
   para un tercero no registrado. Es obligatorio si se incluyen varias personas y
   se asigna la persona incluida cuando el retiro es individual.
 - El tipo de menú no se envía: se recupera de la autorización vigente de cada persona.

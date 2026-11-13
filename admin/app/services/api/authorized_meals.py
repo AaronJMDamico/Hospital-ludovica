@@ -3,7 +3,6 @@ import csv
 import io
 
 from app.database.models import AuthorizationDetail, Staff
-from app.extensions import db
 from app.utils.paginations import paginate
 
 
@@ -37,18 +36,29 @@ def exportar_comidas_autorizadas_csv(filtros) -> str:
         "apellido y nombre", "DNI", "sector", "desayuno",
         "almuerzo", "merienda", "cena", "tipo de menú",
     ])
-    consulta = AuthorizationDetail.comidas_autorizadas(filtros)
-    for detalle in db.session.scalars(consulta):
+    personas = {}
+    for detalle in AuthorizationDetail.listar_comidas_autorizadas(filtros):
         persona = detalle.pedido_detalle.persona
         comida = detalle.pedido_detalle.tipo_comida.nombre.lower()
+        clave = persona.id
+        fila = personas.setdefault(clave, {
+            "nombre": f"{persona.apellido}, {persona.nombre}",
+            "dni": persona.dni,
+            "sector": detalle.pedido_detalle.pedido.sector.nombre,
+            "comidas": set(),
+            "menus": set(),
+        })
+        fila["comidas"].add(comida)
+        fila["menus"].add(detalle.pedido_detalle.tipo_menu.nombre)
+    for fila in personas.values():
         writer.writerow([
-            f"{persona.apellido}, {persona.nombre}",
-            persona.dni,
-            detalle.pedido_detalle.pedido.sector.nombre,
-            "Sí" if comida == "desayuno" else "",
-            "Sí" if comida == "almuerzo" else "",
-            "Sí" if comida == "merienda" else "",
-            "Sí" if comida == "cena" else "",
-            detalle.pedido_detalle.tipo_menu.nombre,
+            fila["nombre"],
+            fila["dni"],
+            fila["sector"],
+            "Sí" if "desayuno" in fila["comidas"] else "",
+            "Sí" if "almuerzo" in fila["comidas"] else "",
+            "Sí" if "merienda" in fila["comidas"] else "",
+            "Sí" if "cena" in fila["comidas"] else "",
+            ", ".join(sorted(fila["menus"])),
         ])
     return salida.getvalue()

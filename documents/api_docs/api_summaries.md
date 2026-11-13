@@ -11,7 +11,7 @@ Roles: `pedidos` lo ven Servicio de Alimentación y Jefe de Servicio (solo su se
 
 ### GET /api/summaries/requests
 Totales de comidas pedidas según el agrupamiento.
-Filtros (query, todos opcionales): `desde`, `hasta` (AAAA-MM-DD), `sector_id`, `tipo_comida_id`, `tipo_menu_id`, `agrupar` (se puede repetir o separar con comas: `dia`, `semana`, `mes` — solo uno temporal a la vez — `sector`, `comida`, `tipo_menu`).
+Filtros (query, todos opcionales): `desde`, `hasta` (AAAA-MM-DD), `sector_id`, `tipo_comida_id`, `tipo_menu_id`, `condicion` (`regular`, `excepcion` o `todas`) y `agrupar` (se puede repetir o separar con comas: `dia`, `semana`, `mes` — solo uno temporal a la vez — `sector`, `comida`, `tipo_menu`, `condicion`).
 Salida: `{resumen: "pedidos", filtros, totales: {pedidas}, resultados: [{grupo, pedidas}]}`. `filtros` trae los efectivamente aplicados (ya con el alcance por sector).
 Errores: 400 filtros o agrupamiento inválidos; 403 sin permiso o jefe sin sector.
 
