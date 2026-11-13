@@ -10,7 +10,7 @@ from app.extensions import db
 
 # Agrupamientos válidos: viven junto a la consulta que los implementa
 TEMPORALES = {"dia": "day", "semana": "week", "mes": "month"}
-ENTIDADES = {"sector", "comida", "tipo_menu"}
+ENTIDADES = {"sector", "comida", "tipo_menu", "condicion"}
 AGRUPAMIENTOS = set(TEMPORALES) | ENTIDADES
 
 
@@ -314,7 +314,7 @@ class RequestDetail(db.Model):
     tipo_menu_id = db.Column(db.Integer, db.ForeignKey(
         "tipo_menu.id"), nullable=False)
     condicion_id = db.Column(
-        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=False
+        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=True
     )
 
     # ------------------------------------------------------------------
@@ -404,6 +404,16 @@ class RequestDetail(db.Model):
         elif nombre == "comida":
             tabla, id_col, nom_col = FoodType, FoodType.id, FoodType.nombre
             union = RequestDetail.tipo_comida_id == FoodType.id
+        elif nombre == "condicion":
+            from app.database.models.catalogues import RequestCondition
+
+            condicion = func.coalesce(RequestCondition.nombre, "Sin condicion")
+            return (
+                [condicion.label("condicion_nombre")],
+                [condicion.label("condicion_nombre")],
+                [(RequestCondition, RequestDetail.condicion_id == RequestCondition.id, True)],
+                lambda m: m["condicion_nombre"],
+            )
         else:  # tipo_menu
             tabla, id_col, nom_col = MenuType, MenuType.id, MenuType.nombre
             union = RequestDetail.tipo_menu_id == MenuType.id
@@ -418,7 +428,9 @@ class RequestDetail(db.Model):
 
     @classmethod
     def resumen(cls, desde=None, hasta=None, sector_id=None,
-                tipo_comida_id=None, tipo_menu_id=None, agrupar=()) -> list:
+                tipo_comida_id=None, tipo_menu_id=None, agrupar=(),
+                condicion=None, persona_ids=None,
+                excluir_persona_ids=None) -> list:
         """Conteos de comidas pedidas, autorizadas y entregadas, agrupados.
 
         Devuelve una lista de dicts: {"grupo", "pedidas", "autorizadas",
@@ -447,8 +459,13 @@ class RequestDetail(db.Model):
                        DeliveryDetail.autorizacion_detalle_id == AuthorizationDetail.id)
         )
         for _, _, _, joins, _ in dimensiones:
-            for tabla, condicion in joins:
-                stmt = stmt.join(tabla, condicion)
+            for join in joins:
+                tabla, condicion = join[:2]
+                externo = len(join) > 2 and join[2]
+                stmt = (
+                    stmt.outerjoin(tabla, condicion)
+                    if externo else stmt.join(tabla, condicion)
+                )
 
         if desde:
             stmt = stmt.where(Request.fecha >= desde)
@@ -460,6 +477,16 @@ class RequestDetail(db.Model):
             stmt = stmt.where(cls.tipo_comida_id == tipo_comida_id)
         if tipo_menu_id:
             stmt = stmt.where(cls.tipo_menu_id == tipo_menu_id)
+        if condicion in {"regular", "excepcion"}:
+            stmt = stmt.where(
+                cls.condicion.has(nombre=(
+                    "Regular" if condicion == "regular" else "Excepcion"
+                ))
+            )
+        if persona_ids is not None:
+            stmt = stmt.where(cls.persona_id.in_(persona_ids))
+        if excluir_persona_ids:
+            stmt = stmt.where(cls.persona_id.not_in(excluir_persona_ids))
         if columnas:
             stmt = stmt.group_by(*columnas).order_by(*orden)
 

@@ -21,7 +21,10 @@ class Delivery(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     fecha_hora = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
     usuario_id = db.Column(db.Integer, db.ForeignKey("usuario.id"), nullable=False)
-    responsable_id = db.Column(db.Integer, db.ForeignKey("personal.id"), nullable=False)
+    responsable_id = db.Column(db.Integer, db.ForeignKey("personal.id"), nullable=True)
+    responsable_dni = db.Column(db.String(10), nullable=True)
+    responsable_nombre = db.Column(db.String(80), nullable=True)
+    responsable_apellido = db.Column(db.String(80), nullable=True)
 
     # ------------------------------------------------------------------
     # Relaciones
@@ -47,18 +50,32 @@ class Delivery(db.Model):
     # ------------------------------------------------------------------
 
     @classmethod
-    def crear_con_detalles(cls, usuario_id: int, responsable_id: int,
-                           autorizacion_detalles, tipo_menu_id: int) -> "Delivery":
-        """Crea la entrega con todos sus detalles en una única transacción."""
+    def crear_con_detalles(cls, usuario_id: int, responsable_id: int | None,
+                           autorizacion_detalles, responsable_tercero=None) -> "Delivery":
+        """Crea la entrega con todos sus detalles en una única transacción.
+
+        Args:
+            usuario_id: Usuario autenticado que registra la entrega.
+            responsable_id: Personal registrado que retira la comida, si aplica.
+            autorizacion_detalles: Detalles autorizados que se entregan.
+            responsable_tercero: Datos del responsable no registrado, si aplica.
+
+        Returns:
+            La entrega persistida.
+        """
         try:
             entrega = cls(usuario_id=usuario_id, responsable_id=responsable_id)
+            if responsable_tercero:
+                entrega.responsable_dni = responsable_tercero["dni"]
+                entrega.responsable_nombre = responsable_tercero["nombre"]
+                entrega.responsable_apellido = responsable_tercero["apellido"]
             db.session.add(entrega)
             db.session.flush()
             for detalle in autorizacion_detalles:
                 db.session.add(DeliveryDetail(
                     entrega_id=entrega.id,
                     autorizacion_detalle_id=detalle.id,
-                    tipo_menu_id=tipo_menu_id,
+                    tipo_menu_id=detalle.pedido_detalle.tipo_menu_id,
                 ))
             db.session.commit()
             return entrega
