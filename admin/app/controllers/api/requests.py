@@ -222,7 +222,17 @@ def detalle_pedido(request_id):
 @token_required
 @api_permission_required("pedido_new")
 def crear_pedido():
-    """Crea pedidos diarios para cada fecha del rango enviado."""
+    """Valida y crea un pedido por cada fecha no excluida del rango.
+
+    Args:
+        No recibe argumentos; obtiene los datos del request actual.
+
+    Returns:
+        Respuesta JSON con los pedidos creados o el error correspondiente.
+
+    Raises:
+        No propaga errores de dominio; los traduce al formato estándar de la API.
+    """
     sector_id, error = _sector_jefe()
     if error is not None:
         return error
@@ -237,6 +247,7 @@ def crear_pedido():
             datos["fecha_fin"],
             datos["items"],
             periodicidad=datos["periodicidad"],
+            fechas_excluidas=datos["fechas_excluidas"],
         )
     except ErrorPedido as error:
         return _traducir_error(error)

@@ -432,16 +432,19 @@ Crea un pedido por cada día del período inclusivo para el sector del Jefe aute
 
 ```json
 {
-  "periodicidad": "diaria",
+  "periodicidad": "semanal",
   "fecha_inicio": "2026-10-12",
-  "fecha_fin": "2026-10-12",
+  "fecha_fin": "2026-10-18",
+  "fechas_excluidas": ["2026-10-17", "2026-10-18"],
   "items": [
     {"persona_id": 7, "tipo_comida": "Almuerzo"}
   ]
 }
 ```
 
-`periodicidad` es obligatoria: `diaria` admite una fecha, `semanal` hasta 7 días y `mensual` hasta 31 días. Se aplica la misma lista de nominaciones a cada fecha. Cada objeto de `items` admite solo `persona_id` y `tipo_comida`; no se envían `tipo_menu` ni `condicion`. También se admite el formato alternativo `detalle`, con una lista de ids de personas por nombre de comida. No se admite `sector_id`: si se envía, la respuesta es 400. El sector siempre se obtiene del Jefe autenticado.
+`periodicidad` es obligatoria: `diaria` admite una fecha, `semanal` hasta 7 días y `mensual` hasta 31 días. El límite se calcula sobre todo el rango, incluidas las fechas excluidas. Se aplica la misma lista de nominaciones a cada fecha no excluida. Cada objeto de `items` admite solo `persona_id` y `tipo_comida`; no se envían `tipo_menu` ni `condicion`. También se admite el formato alternativo `detalle`, con una lista de ids de personas por nombre de comida. No se admite `sector_id`: si se envía, la respuesta es 400. El sector siempre se obtiene del Jefe autenticado.
+
+`fechas_excluidas` es opcional y por defecto equivale a una lista vacía. Debe ser una lista de fechas válidas `AAAA-MM-DD`, sin repeticiones, todas dentro del rango, y debe quedar al menos un día para crear. Las fechas excluidas no generan pedidos y no se validan por fecha pasada, corte vencido, pedido existente ni conflicto de Residentes. El resto de las fechas conserva las validaciones y la atomicidad habitual. Esta ampliación de la API fue solicitada por el portal para permitir excluir días puntuales de cargas semanales o mensuales.
 
 El servidor valida las fechas con su hora en la zona de negocio `America/Argentina/Buenos_Aires`. Para cada fecha, no se puede crear un pedido si ya pasó la fecha (`motivo`: `La fecha ya pasó.`) o si pasó el horario de corte del día anterior (`motivo`: `El horario de corte ya pasó.`). El horario de corte vigente se obtiene de la configuración (ver `GET /api/configuration`); hasta el límite inclusive se permite la operación. En un período se rechaza todo si una sola fecha está bloqueada.
 
@@ -449,7 +452,9 @@ El Jefe puede incluir residentes activos de cualquier sector y Personal Fijo act
 
 **Respuesta 201**: `{ "items": [<un pedido serializado por fecha>], "total": <cantidad de fechas> }`. Cada pedido incluye `id`, `sector`, `fecha_pedido`, `estado`, `fecha_creacion`, `fecha_modificacion`, `totales`, `items` y `motivo_rechazo`. Cada ítem incluye persona, comida, menú, condición y autorización; en pedidos Confirmados, `autorizada` y `cantidad_autorizada` son `null`.
 
-**Validaciones y orden**: 401 por token → 403 por permiso/alcance del Jefe → 400 por body → 400 por periodicidad/rango → 400 por fechas pasadas o corte vencido → 400 por personas inválidas → validación del sector activo → 409 por fechas ya ocupadas → 409 por conflictos de residentes. Los conflictos de fecha se consultan en conjunto y se devuelven todos, ordenados ascendentemente. Cualquier pedido existente del sector ocupa la fecha, sin importar su estado. El conflicto de residentes se refiere a la misma persona, fecha y comida asignadas a otro sector; se excluyen pedidos Rechazados.
+**Validaciones y orden**: 401 por token → 403 por permiso/alcance del Jefe → 400 por body, incluida la validación de `fechas_excluidas` → 400 por periodicidad/rango → 400 por fecha pasada o corte vencido entre los días no excluidos → 400 por personas inválidas → validación del sector activo → 409 por fechas no excluidas ya ocupadas → 409 por conflictos de Residentes en fechas no excluidas. Los conflictos de fecha se consultan en conjunto y se devuelven todos, ordenados ascendentemente. Cualquier pedido existente del sector ocupa la fecha, sin importar su estado. El conflicto de Residentes se refiere a la misma persona, fecha y comida asignadas a otro sector; se excluyen pedidos Rechazados.
+
+Un error 400 en `fechas_excluidas` se devuelve en `detalles.fechas_excluidas` como una lista de `{fecha, motivo}`. Se informa una sola vez cada problema, por ejemplo una fecha con formato inválido, fuera del rango o repetida; si se excluyen todos los días, se informa que debe quedar al menos uno sin excluir.
 
 Ejemplo real de 409 por fechas ocupadas:
 

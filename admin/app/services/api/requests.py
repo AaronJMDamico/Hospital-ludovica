@@ -424,7 +424,7 @@ def obtener_pedido_detalle(sector_id, pedido_id):
 
 
 def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
-                  periodicidad="diaria"):
+                  periodicidad="diaria", *, fechas_excluidas=None):
     """Crea todos los pedidos del período o ninguno.
 
     Valida las personas y comidas, consulta en una sola operación todos los
@@ -437,6 +437,7 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
         fecha_fin: Último día del período, inclusive.
         items: Nominaciones comunes a cada fecha del período.
         periodicidad: Tipo de período solicitado.
+        fechas_excluidas: Fechas del rango que no deben generar pedidos.
 
     Returns:
         Pedidos creados con sus relaciones cargadas.
@@ -445,7 +446,23 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
         ErrorPedido: Si la solicitud es inválida o hay fechas ocupadas.
     """
     validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin)
-    dias = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
+    dias_rango = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
+    excluidas = set(fechas_excluidas or ())
+    dias = [fecha for fecha in dias_rango if fecha not in excluidas]
+    if not dias:
+        raise ErrorPedido(
+            400,
+            "Solicitud inválida",
+            {
+                "fechas_excluidas": [
+                    {
+                        "fecha": fecha.isoformat(),
+                        "motivo": "Debe quedar al menos un día del período sin excluir.",
+                    }
+                    for fecha in dias_rango
+                ]
+            },
+        )
     _validar_fechas_habilitadas(dias)
     personal = _cargar_personal(items, sector_id)
     comidas = _cargar_comidas(items)
