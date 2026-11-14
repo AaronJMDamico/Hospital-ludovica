@@ -1,5 +1,5 @@
 """Validación de bodies y filtros para los pedidos nominados."""
-from datetime import date
+from datetime import date, timedelta
 
 COMIDAS = ("Desayuno", "Almuerzo", "Merienda", "Cena")
 MENUS = ("general", "vegetariano", "celiaco")
@@ -81,6 +81,79 @@ def _validar_items(items):
     return normalizados, errores
 
 
+def _validar_fechas_excluidas(fechas, inicio, fin):
+    """Valida y normaliza las fechas que se omiten de una carga periódica.
+
+    Args:
+        fechas: Valor recibido en ``fechas_excluidas`` o ``None`` si se omitió.
+        inicio: Primer día del rango, si es una fecha válida.
+        fin: Último día del rango, si es una fecha válida.
+
+    Returns:
+        Tupla con las fechas válidas y únicas, y los errores por exclusión.
+
+    Raises:
+        No lanza excepciones; devuelve los problemas dentro de la tupla.
+    """
+    if not isinstance(fechas, list):
+        return [], [{"fecha": fechas, "motivo": "Debe ser una lista de fechas."}]
+
+    normalizadas = []
+    errores = []
+    fechas_vistas = set()
+    errores_vistos = set()
+
+    def agregar_error(fecha, motivo):
+        """Agrega un único detalle por combinación de fecha y motivo.
+
+        Args:
+            fecha: Valor recibido para identificar el día problemático.
+            motivo: Explicación de la validación que no se cumple.
+
+        Returns:
+            None.
+
+        Raises:
+            No lanza excepciones.
+        """
+        clave = (repr(fecha), motivo)
+        if clave not in errores_vistos:
+            errores_vistos.add(clave)
+            errores.append({"fecha": fecha, "motivo": motivo})
+
+    for valor in fechas:
+        fecha = _fecha_iso(valor)
+        if fecha is None:
+            agregar_error(valor, "Debe ser una fecha válida con formato AAAA-MM-DD.")
+            continue
+        if fecha in fechas_vistas:
+            agregar_error(valor, "La fecha está repetida.")
+            continue
+        fechas_vistas.add(fecha)
+        normalizadas.append(fecha)
+        if inicio is not None and fin is not None and not inicio <= fecha <= fin:
+            agregar_error(
+                valor,
+                "La fecha debe estar dentro del rango fecha_inicio-fecha_fin.",
+            )
+
+    if inicio is not None and fin is not None and fin >= inicio:
+        cantidad_rango = (fin - inicio).days + 1
+        dias_del_rango = {
+            inicio + timedelta(days=offset)
+            for offset in range(cantidad_rango)
+        }
+        if len(fechas_vistas.intersection(dias_del_rango)) == cantidad_rango:
+            for fecha in sorted(fechas_vistas):
+                if inicio <= fecha <= fin:
+                    agregar_error(
+                        fecha.isoformat(),
+                        "Debe quedar al menos un día del período sin excluir.",
+                    )
+
+    return normalizadas, errores
+
+
 def _validar_detalle_comidas(detalle):
     """Valida el detalle por comida y lo convierte a ítems planos."""
     if detalle is None:
@@ -119,11 +192,17 @@ def validar_creacion_pedidos(cuerpo):
 
     Returns:
         Tupla con los datos normalizados y los errores encontrados.
+
+    Raises:
+        No lanza excepciones; devuelve los errores de validación.
     """
     if not isinstance(cuerpo, dict):
         return {}, {"cuerpo": "El cuerpo debe ser un objeto JSON."}
     errores = {}
-    permitidos = {"fecha_inicio", "fecha_fin", "items", "periodicidad", "detalle"}
+    permitidos = {
+        "fecha_inicio", "fecha_fin", "items", "periodicidad", "detalle",
+        "fechas_excluidas",
+    }
     if "sector_id" in cuerpo:
         errores["sector_id"] = "El sector se obtiene del usuario autenticado."
     campos_desconocidos = set(cuerpo) - permitidos
@@ -165,6 +244,15 @@ def validar_creacion_pedidos(cuerpo):
                         f"El rango no puede superar {MAX_DIAS_RANGO} días."
                     )
 
+    if "fechas_excluidas" in cuerpo:
+        fechas_excluidas, errores_exclusiones = _validar_fechas_excluidas(
+            cuerpo["fechas_excluidas"], inicio, fin
+        )
+    else:
+        fechas_excluidas, errores_exclusiones = [], []
+    if errores_exclusiones:
+        errores["fechas_excluidas"] = errores_exclusiones
+
     crudos = []
     if isinstance(cuerpo.get("items"), list):
         crudos.extend(cuerpo.get("items"))
@@ -180,6 +268,7 @@ def validar_creacion_pedidos(cuerpo):
         "fecha_inicio": inicio,
         "fecha_fin": fin,
         "items": items,
+        "fechas_excluidas": fechas_excluidas,
     }, errores
 
 
