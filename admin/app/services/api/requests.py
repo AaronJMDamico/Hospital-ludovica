@@ -1,5 +1,5 @@
 """Reglas de negocio para los pedidos nominados de los sectores."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.exc import IntegrityError
 
@@ -15,6 +15,8 @@ from app.database.models import (
 )
 from app.database.transaction import transaccion
 from app.services.audit import registrar_operacion
+from app.services.api.authorizations import ZONA_NEGOCIO
+from app.services.settings.configuration import obtener_ajustes
 from app.utils.api.decorators import MENSAJE_PERMISO
 from app.utils.api.validators.requests import MAX_DIAS_POR_PERIODICIDAD
 
@@ -22,6 +24,48 @@ ESTADO_CONFIRMADO = "Confirmado"
 CONDICION_REGULAR = "Regular"
 CONDICION_EXCEPCION = "Excepcion"
 ORDEN_COMIDAS = ("Desayuno", "Almuerzo", "Merienda", "Cena")
+
+
+def _ahora_negocio():
+    """Obtiene el momento actual en la zona de negocio ya usada por la API.
+
+    Returns:
+        Momento actual en ``ZONA_NEGOCIO``, reemplazable en las pruebas.
+    """
+    return datetime.now(ZONA_NEGOCIO)
+
+
+def _validar_fechas_habilitadas(fechas):
+    """Rechaza fechas pasadas o cuyo corte del día anterior ya venció.
+
+    Args:
+        fechas: Fechas de pedido que deben estar habilitadas.
+
+    Raises:
+        ErrorPedido: Si una o más fechas ya pasaron o superaron el corte.
+    """
+    configuracion = obtener_ajustes()
+    ahora = _ahora_negocio()
+    bloqueadas = []
+    for fecha in sorted(set(fechas)):
+        if fecha < ahora.date():
+            motivo = "La fecha ya pasó."
+        else:
+            limite = datetime.combine(
+                fecha - timedelta(days=1),
+                configuracion.horario_corte,
+                tzinfo=ahora.tzinfo,
+            )
+            if ahora <= limite:
+                continue
+            motivo = "El horario de corte ya pasó."
+        bloqueadas.append({"fecha": fecha.isoformat(), "motivo": motivo})
+    if bloqueadas:
+        raise ErrorPedido(
+            400,
+            "Una o más fechas del pedido ya no están habilitadas.",
+            {"fechas": bloqueadas},
+        )
 
 
 class ErrorPedido(Exception):
@@ -62,32 +106,140 @@ def _exigir_sector_activo(sector_id):
 
 
 def _cargar_personal(items, sector_id):
-    """Valida y recupera el personal activo perteneciente al sector indicado."""
+    """Valida el personal y arma errores identificables por persona.
+
+    Los Residentes activos pueden incluirse desde cualquier sector. El
+    Personal Fijo debe pertenecer al sector del Jefe autenticado.
+
+    Args:
+        items: Nominaciones que se quieren cargar.
+        sector_id: Sector obtenido del usuario autenticado.
+
+    Returns:
+        Diccionario de personal indexado por ID.
+
+    Raises:
+        ErrorPedido: Si falta una persona o está inactiva, fuera de sector
+            o no es un tipo permitido.
+    """
     persona_ids = {item["persona_id"] for item in items}
     por_id = {persona.id: persona for persona in Staff.find_by_ids(persona_ids)}
     errores = {}
 
-    for indice, item in enumerate(items):
+    for item in items:
         persona_id = item["persona_id"]
         persona = por_id.get(persona_id)
-        campo = f"items[{indice}].persona_id"
         if persona is None:
-            errores[campo] = "La persona indicada no existe."
+            motivo = "La persona indicada no existe."
         elif not persona.activo:
-            errores[campo] = "No se puede incluir personal inactivo."
+            motivo = "No se puede incluir personal inactivo."
         elif persona.tipo_personal.requiere_sector:
             if persona.sector_id != sector_id:
-                errores[campo] = (
+                motivo = (
                     "El personal fijo debe pertenecer al sector del usuario."
                 )
+            else:
+                motivo = None
         elif persona.tipo_personal.nombre.casefold() != "residente":
-            errores[campo] = (
+            motivo = (
                 "Solo el personal Residente puede incluirse sin sector fijo."
             )
+        else:
+            motivo = None
+        if motivo is not None:
+            entrada = {"persona": {"id": persona_id}, "motivo": motivo}
+            if persona is not None:
+                entrada["persona"].update(
+                    {"nombre": persona.nombre, "apellido": persona.apellido}
+                )
+            errores[persona_id] = entrada
 
     if errores:
-        raise ErrorPedido(400, "Hay personas que no se pueden incluir.", errores)
+        raise ErrorPedido(
+            400,
+            "Una o más personas no pueden incluirse.",
+            {"personas": [errores[persona_id] for persona_id in sorted(errores)]},
+        )
     return por_id
+
+
+def _validar_conflictos_residentes(sector_id, fechas, items, personal, comidas,
+                                   excluir_pedido_id=None):
+    """Detecta asignaciones de comida incompatibles para Residentes.
+
+    Ejecuta una consulta conjunta para todas las personas, fechas y comidas,
+    excluye pedidos Rechazados y, durante un PUT, el pedido que se edita.
+
+    Args:
+        sector_id: Sector del Jefe que realiza la operación.
+        fechas: Fechas que cubre el pedido o período.
+        items: Nominaciones validadas.
+        personal: Personas recuperadas por ``_cargar_personal``.
+        comidas: Tipos de comida recuperados para los ítems.
+        excluir_pedido_id: Pedido editado, si la operación es un PUT.
+
+    Raises:
+        ErrorPedido: Si hay una asignación de otro sector para la misma
+            persona, fecha y comida.
+    """
+    residentes = [
+        item for item in items
+        if personal[item["persona_id"]].tipo_personal.es_residente()
+    ]
+    if not residentes:
+        return
+
+    objetivos = {
+        (
+            item["persona_id"],
+            fecha,
+            comidas[item["tipo_comida"]].id,
+        )
+        for item in residentes
+        for fecha in fechas
+    }
+    filas = Request.conflictos_residentes(
+        persona_ids={objetivo[0] for objetivo in objetivos},
+        fechas={objetivo[1] for objetivo in objetivos},
+        comida_ids={objetivo[2] for objetivo in objetivos},
+        sector_id=sector_id,
+        excluir_pedido_id=excluir_pedido_id,
+    )
+    conflictos = []
+    for (
+        persona_id, nombre, apellido, fecha, comida_id, tipo_comida,
+        otro_sector_id, otro_sector_nombre,
+    ) in filas:
+        if (persona_id, fecha, comida_id) not in objetivos:
+            continue
+        conflictos.append(
+            {
+                "persona": {
+                    "id": persona_id,
+                    "nombre": nombre,
+                    "apellido": apellido,
+                },
+                "fecha": fecha.isoformat(),
+                "tipo_comida": tipo_comida,
+                "sector": {
+                    "id": otro_sector_id,
+                    "nombre": otro_sector_nombre,
+                },
+            }
+        )
+    conflictos.sort(
+        key=lambda fila: (
+            fila["fecha"], fila["persona"]["apellido"].casefold(),
+            fila["persona"]["nombre"].casefold(), fila["persona"]["id"],
+            fila["tipo_comida"], fila["sector"]["id"],
+        )
+    )
+    if conflictos:
+        raise ErrorPedido(
+            409,
+            "Una o más personas residentes ya tienen asignada esa comida en la fecha indicada.",
+            {"residentes": conflictos},
+        )
 
 
 def _cargar_comidas(items):
@@ -172,6 +324,34 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None,
             usados_por_comida[comida.id] += 1
 
 
+def _recalcular_condiciones(pedido, detalles_ordenados, comidas):
+    """Recalcula todas las condiciones con el cupo actual y el orden estable.
+
+    Args:
+        pedido: Pedido cuyos detalles se van a recalcular.
+        detalles_ordenados: Filas ordenadas por incorporación.
+        comidas: Tipos de comida incluidos en el pedido.
+
+    Returns:
+        None.
+    """
+    condiciones = {
+        CONDICION_REGULAR: _condicion(CONDICION_REGULAR),
+        CONDICION_EXCEPCION: _condicion(CONDICION_EXCEPCION),
+    }
+    capacidades = _capacidades_bloqueadas(pedido.sector_id, comidas)
+    usados_por_comida = {}
+    for detalle in detalles_ordenados:
+        comida_id = detalle.tipo_comida_id
+        cantidad_regular = usados_por_comida.get(comida_id, 0)
+        es_regular = cantidad_regular < capacidades[comida_id]
+        detalle.condicion_id = condiciones[
+            CONDICION_REGULAR if es_regular else CONDICION_EXCEPCION
+        ].id
+        if es_regular:
+            usados_por_comida[comida_id] = cantidad_regular + 1
+
+
 def _pedido_cargado(sector_id, pedido_id, ajeno_403=False):
     """Carga el pedido con sus relaciones; 404 si no existe.
 
@@ -244,21 +424,65 @@ def obtener_pedido_detalle(sector_id, pedido_id):
 
 
 def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
-                  periodicidad="diaria"):
-    """Crea un pedido por fecha según la periodicidad, en una sola transacción."""
+                  periodicidad="diaria", *, fechas_excluidas=None):
+    """Crea todos los pedidos del período o ninguno.
+
+    Valida las personas y comidas, consulta en una sola operación todos los
+    conflictos del sector y persiste el período dentro de una transacción.
+
+    Args:
+        actor: Usuario autenticado que registra los pedidos.
+        sector_id: Sector obtenido del usuario autenticado.
+        fecha_inicio: Primer día del período, inclusive.
+        fecha_fin: Último día del período, inclusive.
+        items: Nominaciones comunes a cada fecha del período.
+        periodicidad: Tipo de período solicitado.
+        fechas_excluidas: Fechas del rango que no deben generar pedidos.
+
+    Returns:
+        Pedidos creados con sus relaciones cargadas.
+
+    Raises:
+        ErrorPedido: Si la solicitud es inválida o hay fechas ocupadas.
+    """
     validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin)
-    _exigir_sector_activo(sector_id)
+    dias_rango = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
+    excluidas = set(fechas_excluidas or ())
+    dias = [fecha for fecha in dias_rango if fecha not in excluidas]
+    if not dias:
+        raise ErrorPedido(
+            400,
+            "Solicitud inválida",
+            {
+                "fechas_excluidas": [
+                    {
+                        "fecha": fecha.isoformat(),
+                        "motivo": "Debe quedar al menos un día del período sin excluir.",
+                    }
+                    for fecha in dias_rango
+                ]
+            },
+        )
+    _validar_fechas_habilitadas(dias)
     personal = _cargar_personal(items, sector_id)
     comidas = _cargar_comidas(items)
-    dias = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
+    _exigir_sector_activo(sector_id)
 
-    existentes = Request.fechas_existentes(sector_id, dias)
-    if existentes:
+    conflictos = Request.conflictos_por_fecha(sector_id, dias)
+    if conflictos:
         raise ErrorPedido(
             409,
-            "Ya existe un pedido para una o más fechas del rango.",
-            {"fechas": [fecha.isoformat() for fecha in existentes]},
+            "Ya existe un pedido del sector para una o más fechas del período.",
+            {
+                "fechas": [
+                    {"fecha": fecha.isoformat(), "request_id": pedido_id}
+                    for fecha, pedido_id in conflictos
+                ]
+            },
         )
+    _validar_conflictos_residentes(
+        sector_id, dias, items, personal, comidas
+    )
 
     pedidos = []
     try:
@@ -273,53 +497,161 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
                     {"fecha": fecha.isoformat(), "cantidad_detalles": len(items)},
                 )
     except IntegrityError as exc:
+        conflictos = Request.conflictos_por_fecha(sector_id, dias)
+        if conflictos:
+            detalles = {
+                "fechas": [
+                    {"fecha": fecha.isoformat(), "request_id": pedido_id}
+                    for fecha, pedido_id in conflictos
+                ]
+            }
+            mensaje = (
+                "Ya existe un pedido del sector para una o más fechas del período."
+            )
+        else:
+            detalles = None
+            mensaje = "El pedido entra en conflicto con otro pedido o detalle existente."
         raise ErrorPedido(
             409,
-            "El pedido entra en conflicto con otro pedido o detalle existente.",
+            mensaje,
+            detalles,
         ) from exc
     return [_pedido_cargado(sector_id, pedido.id) for pedido in pedidos]
 
 
-def exigir_pedido_modificable(sector_id, pedido_id):
-    """Carga el pedido con bloqueo para PUT/DELETE: 404, 403 ajeno o 409."""
+def _pedido_bloqueado_del_sector(sector_id, pedido_id):
+    """Busca un pedido bloqueado y valida que pertenezca al sector indicado.
+
+    Args:
+        sector_id: Identificador del sector autenticado.
+        pedido_id: Identificador del pedido que se busca.
+
+    Returns:
+        El pedido bloqueado para evitar cambios concurrentes.
+
+    Raises:
+        ErrorPedido: Si el pedido no existe (404) o pertenece a otro sector (403).
+    """
     pedido = Request.find_by_id_locked(pedido_id)
     if pedido is None:
         raise ErrorPedido(404, "El pedido no existe.")
     if pedido.sector_id != sector_id:
         raise ErrorPedido(403, MENSAJE_PERMISO)
+    return pedido
+
+
+def exigir_pedido_modificable(sector_id, pedido_id):
+    """Exige que el pedido exista, sea del sector y esté Confirmado.
+
+    Args:
+        sector_id: Identificador del sector autenticado.
+        pedido_id: Identificador del pedido que se valida.
+
+    Returns:
+        El pedido bloqueado que puede modificarse o eliminarse.
+
+    Raises:
+        ErrorPedido: Si no existe (404), es de otro sector (403) o su estado
+            no permite modificarlo (409).
+    """
+    pedido = _pedido_bloqueado_del_sector(sector_id, pedido_id)
     if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
         raise ErrorPedido(409, "El pedido ya fue autorizado o rechazado.")
     return pedido
 
 
-def actualizar_pedido(actor, sector_id, pedido_id, items):
-    """Reemplaza ítems de un pedido confirmado y recalcula sus condiciones."""
+def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
+    """Reemplaza ítems de un pedido confirmado y recalcula sus condiciones.
+
+    Valida el personal y las asignaciones cruzadas de Residentes antes de
+    vaciar o modificar los detalles del pedido.
+
+    Args:
+        actor: Usuario autenticado que actualiza el pedido.
+        sector_id: Sector obtenido del usuario autenticado.
+        pedido_id: Identificador del pedido que se reemplaza.
+        items: Nominaciones nuevas para la fecha del pedido.
+        fecha: Fecha opcional enviada por el cliente para contrastar.
+
+    Returns:
+        Pedido actualizado con sus relaciones cargadas.
+
+    Raises:
+        ErrorPedido: Si los datos son inválidos, el pedido no existe (404),
+            pertenece a otro sector (403), no está Confirmado (409), venció
+            el corte (400) o existe un conflicto de asignación (409).
+    """
+    personal = _cargar_personal(items, sector_id)
+    comidas = _cargar_comidas(items)
     _exigir_sector_activo(sector_id)
-    pedido = Request.find_by_id_locked(pedido_id, sector_id)
-    if pedido is None:
-        raise ErrorPedido(404, "El pedido no existe.")
+    pedido = _pedido_bloqueado_del_sector(sector_id, pedido_id)
     if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
         raise ErrorPedido(
             409, "Solo se pueden modificar pedidos en estado Confirmado."
         )
-
-    personal = _cargar_personal(items, sector_id)
-    comidas = _cargar_comidas(items)
+    _validar_fechas_habilitadas([pedido.fecha])
+    if fecha is not None and fecha != pedido.fecha:
+        raise ErrorPedido(
+            400,
+            "La fecha enviada no coincide con la del pedido.",
+            {"fecha": "La fecha enviada no coincide con la del pedido."},
+        )
+    _validar_conflictos_residentes(
+        sector_id,
+        [pedido.fecha],
+        items,
+        personal,
+        comidas,
+        excluir_pedido_id=pedido.id,
+    )
+    detalles_existentes = sorted(pedido.detalles, key=lambda detalle: detalle.id)
     anteriores = [
-        {"persona_id": d.persona_id, "tipo_comida_id": d.tipo_comida_id}
-        for d in pedido.detalles
+        {"persona_id": detalle.persona_id,
+         "tipo_comida_id": detalle.tipo_comida_id}
+        for detalle in detalles_existentes
     ]
-    menus_guardados = {
-        (d.persona_id, d.tipo_comida_id): d.tipo_menu_id for d in pedido.detalles
+    por_clave = {
+        (detalle.persona_id, detalle.tipo_comida_id): detalle
+        for detalle in detalles_existentes
     }
+    claves_deseadas = {
+        (item["persona_id"], comidas[item["tipo_comida"]].id)
+        for item in items
+    }
+    conservados = [
+        detalle for detalle in detalles_existentes
+        if (detalle.persona_id, detalle.tipo_comida_id) in claves_deseadas
+    ]
+    nuevos = []
     try:
         with transaccion():
-            pedido.vaciar_detalles()
-            _crear_detalles(
-                pedido, items, personal, comidas,
-                excluye_pedido_id=pedido.id, menus_guardados=menus_guardados,
+            for detalle in detalles_existentes:
+                clave = (detalle.persona_id, detalle.tipo_comida_id)
+                if clave not in claves_deseadas:
+                    pedido.detalles.remove(detalle)
+            for item in items:
+                persona_id = item["persona_id"]
+                comida_id = comidas[item["tipo_comida"]].id
+                if (persona_id, comida_id) in por_clave:
+                    continue
+                detalle = RequestDetail(
+                    persona_id=persona_id,
+                    tipo_comida_id=comida_id,
+                    tipo_menu_id=personal[persona_id].tipo_menu_id,
+                )
+                pedido.detalles.append(detalle)
+                nuevos.append(detalle)
+            _recalcular_condiciones(
+                pedido,
+                [*conservados, *nuevos],
+                comidas,
             )
             pedido.modificado_por_id = actor.id
+            pedido.fecha_modificacion = (
+                _ahora_negocio()
+                .astimezone(timezone.utc)
+                .replace(tzinfo=None)
+            )
             registrar_operacion(
                 actor.id, "pedido", pedido.id, "actualizar",
                 {
@@ -344,6 +676,7 @@ def eliminar_pedido(actor, sector_id, pedido_id):
         raise ErrorPedido(
             409, "Solo se pueden eliminar pedidos en estado Confirmado."
         )
+    _validar_fechas_habilitadas([pedido.fecha])
     fecha = pedido.fecha.isoformat()
     with transaccion():
         registrar_operacion(

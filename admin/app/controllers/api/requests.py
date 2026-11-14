@@ -222,7 +222,17 @@ def detalle_pedido(request_id):
 @token_required
 @api_permission_required("pedido_new")
 def crear_pedido():
-    """Crea pedidos diarios para cada fecha del rango enviado."""
+    """Valida y crea un pedido por cada fecha no excluida del rango.
+
+    Args:
+        No recibe argumentos; obtiene los datos del request actual.
+
+    Returns:
+        Respuesta JSON con los pedidos creados o el error correspondiente.
+
+    Raises:
+        No propaga errores de dominio; los traduce al formato estándar de la API.
+    """
     sector_id, error = _sector_jefe()
     if error is not None:
         return error
@@ -237,6 +247,7 @@ def crear_pedido():
             datos["fecha_fin"],
             datos["items"],
             periodicidad=datos["periodicidad"],
+            fechas_excluidas=datos["fechas_excluidas"],
         )
     except ErrorPedido as error:
         return _traducir_error(error)
@@ -256,26 +267,27 @@ def crear_pedido():
 @token_required
 @api_permission_required("pedido_update")
 def editar_pedido(request_id):
-    """Reemplaza ítems de un pedido solo mientras esté Confirmado."""
+    """Reemplaza ítems de un pedido solo mientras esté Confirmado.
+
+    Args:
+        request_id: Identificador del pedido a modificar.
+
+    Returns:
+        Respuesta JSON con el pedido actualizado o el error correspondiente.
+    """
     sector_id, error = _sector_jefe()
     if error is not None:
         return error
-    try:
-        existente = servicio.exigir_pedido_modificable(sector_id, request_id)
-    except ErrorPedido as error:
-        return _traducir_error(error)
     datos, errores = validar_actualizacion_pedido(request.get_json(silent=True))
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
-    if datos["fecha"] is not None and datos["fecha"] != existente.fecha:
-        return api_error(
-            400,
-            "La fecha enviada no coincide con la del pedido.",
-            detalles={"fecha": "La fecha enviada no coincide con la del pedido."},
-        )
     try:
         pedido = servicio.actualizar_pedido(
-            g.current_user, sector_id, request_id, datos["items"]
+            g.current_user,
+            sector_id,
+            request_id,
+            datos["items"],
+            fecha=datos["fecha"],
         )
     except ErrorPedido as error:
         return _traducir_error(error)
