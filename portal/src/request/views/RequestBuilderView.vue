@@ -371,377 +371,396 @@ onUnmounted(() => {
 
     <div class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(19rem,0.9fr)] xl:items-start">
       <aside
-        class="contents xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:row-span-2 xl:grid xl:max-h-[calc(100vh-2rem)] xl:grid-rows-[auto_auto_minmax(0,1fr)] xl:gap-4 xl:self-start xl:overflow-hidden xl:rounded-2xl xl:border xl:border-slate-200 xl:bg-white xl:p-4 xl:shadow-sm"
-        tabindex="0"
-        role="region"
-        aria-label="Período, resumen y días del pedido"
+        class="contents xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:row-span-2 xl:flex xl:max-h-[calc(100vh-2rem)] xl:flex-col xl:self-start xl:overflow-hidden xl:rounded-2xl xl:border xl:border-slate-200 xl:bg-white xl:p-4 xl:shadow-sm"
       >
         <div
-          class="order-1 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:contents"
+          class="order-1 min-w-0 xl:order-none xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overflow-x-hidden"
+          tabindex="0"
+          role="region"
+          aria-label="Período, cupo y días del pedido; área desplazable"
         >
-          <section class="grid gap-4 xl:order-1" aria-labelledby="titulo-periodo">
-            <div>
-              <h2 id="titulo-periodo" class="text-xl font-bold text-slate-950">
-                Período del pedido
-              </h2>
-              <p class="mt-1 text-sm text-slate-700">
-                Horario de corte: {{ configurationStore.horarioCorte }} del día anterior. Hoy no
-                está disponible.
-              </p>
-            </div>
-
-            <div class="grid gap-4 min-[768px]:grid-cols-2 xl:grid-cols-1">
-              <div class="grid content-start gap-1.5">
-                <label for="periodicidad-pedido" class="text-sm font-semibold text-slate-900"
-                  >Periodicidad</label
-                >
-                <select
-                  id="periodicidad-pedido"
-                  :value="requestStore.periodicidad"
-                  :disabled="!requestStore.configuracionDisponible || requestStore.enviandoPedido"
-                  :aria-invalid="detallesErrorApi.campos.periodicidad.length > 0"
-                  aria-describedby="error-api-periodicidad"
-                  class="min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-950 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-100"
-                  @change="requestStore.cambiarPeriodicidad($event.target.value)"
-                >
-                  <option value="diaria">Diaria</option>
-                  <option value="semanal">Semanal</option>
-                  <option value="mensual">Mensual</option>
-                </select>
-                <ul
-                  v-if="detallesErrorApi.campos.periodicidad.length"
-                  id="error-api-periodicidad"
-                  class="grid gap-1 text-sm font-medium text-red-800"
-                  role="alert"
-                >
-                  <li
-                    v-for="(mensaje, indice) in detallesErrorApi.campos.periodicidad"
-                    :key="`periodicidad-${indice}`"
-                  >
-                    {{ mensaje }}
-                  </li>
-                </ul>
-                <span v-else id="error-api-periodicidad" class="sr-only"
-                  >Sin errores de periodicidad informados por la API.</span
-                >
-              </div>
-
-              <div class="grid content-start gap-1.5">
-                <label for="fecha-inicio-pedido" class="text-sm font-semibold text-slate-900"
-                  >Fecha de inicio</label
-                >
-                <input
-                  id="fecha-inicio-pedido"
-                  type="date"
-                  required
-                  :value="requestStore.fechaInicio"
-                  :min="requestStore.primeraFechaDisponible || undefined"
-                  :disabled="!requestStore.configuracionDisponible || requestStore.enviandoPedido"
-                  :aria-invalid="
-                    Boolean(
-                      requestStore.errorFechaInicio || detallesErrorApi.campos.fecha_inicio.length,
-                    )
-                  "
-                  aria-describedby="ayuda-fecha-inicio error-fecha-inicio errores-api-fecha-inicio errores-api-fechas"
-                  class="min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-950 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-100"
-                  @change="requestStore.cambiarFechaInicio($event.target.value)"
-                />
-                <p id="ayuda-fecha-inicio" class="text-sm text-slate-600">
-                  Elegí una fecha desde el
-                  {{ formatearFecha(requestStore.primeraFechaDisponible) || '—' }}.
-                </p>
-                <p
-                  v-if="requestStore.errorFechaInicio"
-                  id="error-fecha-inicio"
-                  class="text-sm font-medium text-red-800"
-                  role="alert"
-                >
-                  {{ requestStore.errorFechaInicio }}
-                </p>
-                <span v-else id="error-fecha-inicio" class="sr-only"
-                  >Sin errores de validación.</span
-                >
-                <p
-                  v-if="requestStore.fechaInicioDisponible && fechaLimiteTexto"
-                  class="text-sm font-medium text-slate-700"
-                >
-                  {{ fechaLimiteTexto }}
-                </p>
-                <ul
-                  v-if="detallesErrorApi.fechas.length"
-                  id="errores-api-fechas"
-                  class="grid gap-1 text-sm font-medium text-red-800"
-                  role="alert"
-                  aria-label="Fechas informadas por la API"
-                >
-                  <li
-                    v-for="(mensaje, indice) in detallesErrorApi.fechas"
-                    :key="`fecha-api-${indice}`"
-                  >
-                    {{ mensaje }}
-                  </li>
-                </ul>
-                <span v-else id="errores-api-fechas" class="sr-only"
-                  >Sin errores de fechas informados por la API.</span
-                >
-                <ul
-                  v-if="detallesErrorApi.campos.fecha_inicio.length"
-                  id="errores-api-fecha-inicio"
-                  class="grid gap-1 text-sm font-medium text-red-800"
-                  role="alert"
-                >
-                  <li
-                    v-for="(mensaje, indice) in detallesErrorApi.campos.fecha_inicio"
-                    :key="`fecha-inicio-${indice}`"
-                  >
-                    {{ mensaje }}
-                  </li>
-                </ul>
-                <span v-else id="errores-api-fecha-inicio" class="sr-only"
-                  >Sin errores de fecha informados por la API.</span
-                >
-              </div>
-            </div>
-          </section>
-
-          <section
-            v-if="requestStore.periodicidad !== 'diaria' && requestStore.fechasPeriodo.length"
-            class="grid min-h-0 content-start gap-4 border-t border-slate-200 pt-4 xl:order-4 xl:overflow-y-auto"
-            aria-labelledby="titulo-dias-periodo"
-          >
-            <h2 id="titulo-dias-periodo" class="text-base font-bold text-slate-950">
-              Días del período
-            </h2>
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                class="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                :disabled="requestStore.enviandoPedido"
-                @click="requestStore.excluirFinesDeSemana()"
-              >
-                Excluir sábados y domingos
-              </button>
-              <button
-                type="button"
-                class="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                :disabled="requestStore.enviandoPedido || !requestStore.fechasExcluidas.length"
-                @click="requestStore.incluirTodosLosDias()"
-              >
-                Incluir todos los días
-              </button>
-            </div>
-            <ul
-              v-if="detallesErrorApi.campos.fechas_excluidas.length"
-              class="grid gap-1 text-sm font-medium text-red-800"
-              role="alert"
-              aria-label="Errores de días excluidos"
+          <div class="grid min-w-0 content-start gap-4">
+            <div
+              class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
             >
-              <li
-                v-for="(mensaje, indice) in detallesErrorApi.campos.fechas_excluidas"
-                :key="`exclusion-${indice}`"
-              >
-                {{ mensaje }}
-              </li>
-            </ul>
+              <section class="grid gap-4 xl:order-1" aria-labelledby="titulo-periodo">
+                <div>
+                  <h2 id="titulo-periodo" class="text-xl font-bold text-slate-950">
+                    Período del pedido
+                  </h2>
+                  <p class="mt-1 text-sm text-slate-700">
+                    Horario de corte: {{ configurationStore.horarioCorte }} del día anterior. Hoy no
+                    está disponible.
+                  </p>
+                </div>
 
-            <div v-for="mes in bloquesCalendario" :key="mes.clave" class="grid gap-2">
-              <h3 class="text-sm font-semibold text-slate-900">
-                {{ capitalizarInicio(mes.encabezado) }}
-              </h3>
-              <div
-                class="grid grid-cols-7 gap-1 text-center"
-                :aria-label="`Calendario de ${mes.encabezado}`"
+                <div class="grid gap-4 min-[768px]:grid-cols-2 xl:grid-cols-1">
+                  <div class="grid content-start gap-1.5">
+                    <label for="periodicidad-pedido" class="text-sm font-semibold text-slate-900"
+                      >Periodicidad</label
+                    >
+                    <select
+                      id="periodicidad-pedido"
+                      :value="requestStore.periodicidad"
+                      :disabled="
+                        !requestStore.configuracionDisponible || requestStore.enviandoPedido
+                      "
+                      :aria-invalid="detallesErrorApi.campos.periodicidad.length > 0"
+                      aria-describedby="error-api-periodicidad"
+                      class="min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-950 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-100"
+                      @change="requestStore.cambiarPeriodicidad($event.target.value)"
+                    >
+                      <option value="diaria">Diaria</option>
+                      <option value="semanal">Semanal</option>
+                      <option value="mensual">Mensual</option>
+                    </select>
+                    <ul
+                      v-if="detallesErrorApi.campos.periodicidad.length"
+                      id="error-api-periodicidad"
+                      class="grid gap-1 text-sm font-medium text-red-800"
+                      role="alert"
+                    >
+                      <li
+                        v-for="(mensaje, indice) in detallesErrorApi.campos.periodicidad"
+                        :key="`periodicidad-${indice}`"
+                      >
+                        {{ mensaje }}
+                      </li>
+                    </ul>
+                    <span v-else id="error-api-periodicidad" class="sr-only"
+                      >Sin errores de periodicidad informados por la API.</span
+                    >
+                  </div>
+
+                  <div class="grid content-start gap-1.5">
+                    <label for="fecha-inicio-pedido" class="text-sm font-semibold text-slate-900"
+                      >Fecha de inicio</label
+                    >
+                    <input
+                      id="fecha-inicio-pedido"
+                      type="date"
+                      required
+                      :value="requestStore.fechaInicio"
+                      :min="requestStore.primeraFechaDisponible || undefined"
+                      :disabled="
+                        !requestStore.configuracionDisponible || requestStore.enviandoPedido
+                      "
+                      :aria-invalid="
+                        Boolean(
+                          requestStore.errorFechaInicio ||
+                          detallesErrorApi.campos.fecha_inicio.length,
+                        )
+                      "
+                      aria-describedby="ayuda-fecha-inicio error-fecha-inicio errores-api-fecha-inicio errores-api-fechas"
+                      class="min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-950 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-100"
+                      @change="requestStore.cambiarFechaInicio($event.target.value)"
+                    />
+                    <p id="ayuda-fecha-inicio" class="text-sm text-slate-600">
+                      Elegí una fecha desde el
+                      {{ formatearFecha(requestStore.primeraFechaDisponible) || '—' }}.
+                    </p>
+                    <p
+                      v-if="requestStore.errorFechaInicio"
+                      id="error-fecha-inicio"
+                      class="text-sm font-medium text-red-800"
+                      role="alert"
+                    >
+                      {{ requestStore.errorFechaInicio }}
+                    </p>
+                    <span v-else id="error-fecha-inicio" class="sr-only"
+                      >Sin errores de validación.</span
+                    >
+                    <p
+                      v-if="requestStore.fechaInicioDisponible && fechaLimiteTexto"
+                      class="text-sm font-medium text-slate-700"
+                    >
+                      {{ fechaLimiteTexto }}
+                    </p>
+                    <ul
+                      v-if="detallesErrorApi.fechas.length"
+                      id="errores-api-fechas"
+                      class="grid gap-1 text-sm font-medium text-red-800"
+                      role="alert"
+                      aria-label="Fechas informadas por la API"
+                    >
+                      <li
+                        v-for="(mensaje, indice) in detallesErrorApi.fechas"
+                        :key="`fecha-api-${indice}`"
+                      >
+                        {{ mensaje }}
+                      </li>
+                    </ul>
+                    <span v-else id="errores-api-fechas" class="sr-only"
+                      >Sin errores de fechas informados por la API.</span
+                    >
+                    <ul
+                      v-if="detallesErrorApi.campos.fecha_inicio.length"
+                      id="errores-api-fecha-inicio"
+                      class="grid gap-1 text-sm font-medium text-red-800"
+                      role="alert"
+                    >
+                      <li
+                        v-for="(mensaje, indice) in detallesErrorApi.campos.fecha_inicio"
+                        :key="`fecha-inicio-${indice}`"
+                      >
+                        {{ mensaje }}
+                      </li>
+                    </ul>
+                    <span v-else id="errores-api-fecha-inicio" class="sr-only"
+                      >Sin errores de fecha informados por la API.</span
+                    >
+                  </div>
+                </div>
+              </section>
+
+              <section
+                v-if="requestStore.periodicidad !== 'diaria' && requestStore.fechasPeriodo.length"
+                class="grid min-w-0 content-start gap-4 border-t border-slate-200 pt-4"
+                aria-labelledby="titulo-dias-periodo"
               >
-                <span
-                  v-for="(dia, indice) in diasSemana"
-                  :key="dia"
-                  class="py-1 text-sm font-semibold text-slate-600"
-                  :aria-label="
-                    ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][
-                      indice
-                    ]
-                  "
+                <h2 id="titulo-dias-periodo" class="text-base font-bold text-slate-950">
+                  Días del período
+                </h2>
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    class="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    :disabled="requestStore.enviandoPedido"
+                    @click="requestStore.excluirFinesDeSemana()"
+                  >
+                    Excluir sábados y domingos
+                  </button>
+                  <button
+                    type="button"
+                    class="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    :disabled="requestStore.enviandoPedido || !requestStore.fechasExcluidas.length"
+                    @click="requestStore.incluirTodosLosDias()"
+                  >
+                    Incluir todos los días
+                  </button>
+                </div>
+                <ul
+                  v-if="detallesErrorApi.campos.fechas_excluidas.length"
+                  class="grid gap-1 text-sm font-medium text-red-800"
+                  role="alert"
+                  aria-label="Errores de días excluidos"
                 >
-                  {{ dia }}
-                </span>
-                <span
-                  v-for="hueco in mes.celdasVacias"
-                  :key="`vacio-${mes.clave}-${hueco}`"
-                  aria-hidden="true"
-                />
-                <button
-                  v-for="dia in mes.dias"
-                  :key="dia.fecha"
-                  type="button"
-                  class="relative flex aspect-square min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed"
-                  :class="
-                    requestStore.fechasExcluidas.includes(dia.fecha)
-                      ? 'border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      : 'border-blue-200 bg-blue-50 text-blue-900 hover:border-blue-400 hover:bg-blue-100'
-                  "
-                  :aria-pressed="!requestStore.fechasExcluidas.includes(dia.fecha)"
-                  :aria-label="`${dia.diaSemana} ${dia.fechaFormateada}, ${requestStore.fechasExcluidas.includes(dia.fecha) ? 'excluido' : 'incluido'}`"
-                  :disabled="requestStore.enviandoPedido"
-                  @click="requestStore.alternarExclusion(dia.fecha)"
-                >
-                  <span
-                    :class="requestStore.fechasExcluidas.includes(dia.fecha) ? 'line-through' : ''"
-                    >{{ dia.numero }}</span
+                  <li
+                    v-for="(mensaje, indice) in detallesErrorApi.campos.fechas_excluidas"
+                    :key="`exclusion-${indice}`"
                   >
-                  <svg
-                    v-if="requestStore.fechasExcluidas.includes(dia.fecha)"
-                    class="absolute right-1 top-1 size-3.5"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
+                    {{ mensaje }}
+                  </li>
+                </ul>
+
+                <div v-for="mes in bloquesCalendario" :key="mes.clave" class="grid gap-2">
+                  <h3 class="text-sm font-semibold text-slate-900">
+                    {{ capitalizarInicio(mes.encabezado) }}
+                  </h3>
+                  <div
+                    class="grid grid-cols-7 gap-1 text-center"
+                    :aria-label="`Calendario de ${mes.encabezado}`"
                   >
-                    <path stroke-linecap="round" d="m5 5 10 10M15 5 5 15" />
-                  </svg>
-                  <svg
-                    v-else
-                    class="absolute right-1 top-1 size-3.5"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                  >
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m4 10 4 4 8-8" />
-                  </svg>
-                </button>
-              </div>
+                    <span
+                      v-for="(dia, indice) in diasSemana"
+                      :key="dia"
+                      class="py-1 text-sm font-semibold text-slate-600"
+                      :aria-label="
+                        ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][
+                          indice
+                        ]
+                      "
+                    >
+                      {{ dia }}
+                    </span>
+                    <span
+                      v-for="hueco in mes.celdasVacias"
+                      :key="`vacio-${mes.clave}-${hueco}`"
+                      aria-hidden="true"
+                    />
+                    <button
+                      v-for="dia in mes.dias"
+                      :key="dia.fecha"
+                      type="button"
+                      class="relative flex aspect-square min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed"
+                      :class="
+                        requestStore.fechasExcluidas.includes(dia.fecha)
+                          ? 'border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          : 'border-blue-200 bg-blue-50 text-blue-900 hover:border-blue-400 hover:bg-blue-100'
+                      "
+                      :aria-pressed="!requestStore.fechasExcluidas.includes(dia.fecha)"
+                      :aria-label="`${dia.diaSemana} ${dia.fechaFormateada}, ${requestStore.fechasExcluidas.includes(dia.fecha) ? 'excluido' : 'incluido'}`"
+                      :disabled="requestStore.enviandoPedido"
+                      @click="requestStore.alternarExclusion(dia.fecha)"
+                    >
+                      <span
+                        :class="
+                          requestStore.fechasExcluidas.includes(dia.fecha) ? 'line-through' : ''
+                        "
+                        >{{ dia.numero }}</span
+                      >
+                      <svg
+                        v-if="requestStore.fechasExcluidas.includes(dia.fecha)"
+                        class="absolute right-1 top-1 size-3.5"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                      >
+                        <path stroke-linecap="round" d="m5 5 10 10M15 5 5 15" />
+                      </svg>
+                      <svg
+                        v-else
+                        class="absolute right-1 top-1 size-3.5"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                      >
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m4 10 4 4 8-8" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </section>
             </div>
-          </section>
+
+            <section
+              class="grid min-w-0 content-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+              aria-labelledby="titulo-cupos-totales"
+            >
+              <div>
+                <h2 id="titulo-cupos-totales" class="text-base font-bold text-slate-950">
+                  Cupo y totales por día
+                </h2>
+                <p class="mt-1 text-sm text-slate-700">
+                  Estimación con el cupo actual. La condición definitiva la calcula el sistema al
+                  registrar el pedido. Sin cupo asignado, las solicitudes quedan como Excepción.
+                </p>
+              </div>
+              <div v-if="requestStore.cargandoCupos" class="py-2">
+                <LoadingSpinner etiqueta="Cargando cupos del sector…" />
+              </div>
+              <ApiErrorNotice
+                v-else-if="requestStore.errorCupos"
+                :error="requestStore.errorCupos"
+                :accion-reintentar="requestStore.cargarCupos"
+                siempre-reintentar
+              />
+              <template v-else-if="requestStore.estimacionCupos">
+                <p
+                  v-if="requestStore.comidasConExcepciones.length"
+                  class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900"
+                  role="status"
+                >
+                  Hay excepciones:
+                  <span
+                    v-for="(comida, indice) in requestStore.comidasConExcepciones"
+                    :key="comida.comida"
+                  >
+                    <span v-if="indice" aria-hidden="true"> · </span>{{ comida.comida }}:
+                    {{ comida.excepciones }}
+                  </span>
+                </p>
+                <div class="grid gap-2 min-[768px]:grid-cols-2 xl:grid-cols-1">
+                  <article
+                    v-for="comida in requestStore.estimacionCupos.porComida"
+                    :key="comida.comida"
+                    class="grid min-w-0 gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <h3 class="font-semibold text-slate-950">{{ comida.comida }}</h3>
+                      <span
+                        class="rounded-full bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-800"
+                      >
+                        {{ comida.cupo ? `Cupo ${comida.cupo}` : 'Sin cupo' }}
+                      </span>
+                    </div>
+                    <template v-if="comida.cupo">
+                      <div
+                        class="h-2 overflow-hidden rounded-full bg-slate-200"
+                        role="progressbar"
+                        :aria-label="`Uso del cupo de ${comida.comida}`"
+                        :aria-valuemin="0"
+                        :aria-valuemax="comida.cupo"
+                        :aria-valuenow="comida.regulares"
+                      >
+                        <div
+                          class="h-full rounded-full bg-blue-700 transition-[width] duration-150 motion-reduce:transition-none"
+                          :style="{ width: `${comida.porcentajeUso}%` }"
+                        />
+                      </div>
+                      <p class="text-sm font-medium text-slate-700">
+                        Usado {{ comida.regulares }} de {{ comida.cupo }} · Quedan
+                        {{ comida.cupoRestante }}
+                      </p>
+                    </template>
+                    <p class="flex flex-wrap items-center gap-x-1.5 text-sm text-slate-800">
+                      <span>
+                        {{ comida.solicitadas }}
+                        {{ comida.solicitadas === 1 ? 'solicitada' : 'solicitadas' }}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span class="font-semibold text-emerald-800">
+                        {{ comida.regulares }}
+                        {{ comida.regulares === 1 ? 'regular' : 'regulares' }}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span class="font-semibold text-amber-900">
+                        {{ comida.excepciones }}
+                        {{ comida.excepciones === 1 ? 'excepción' : 'excepciones' }}
+                      </span>
+                    </p>
+                    <p
+                      v-if="comida.solicitadas"
+                      class="flex flex-wrap gap-x-2 text-[13px] text-slate-600"
+                    >
+                      <template v-for="(menu, indice) in comida.porTipoMenu" :key="menu.nombre">
+                        <span v-if="indice" aria-hidden="true">·</span>
+                        <span>{{ nombreMenu({ nombre: menu.nombre }) }} {{ menu.cantidad }}</span>
+                      </template>
+                    </p>
+                  </article>
+                </div>
+                <details class="rounded-xl border border-slate-200">
+                  <summary
+                    class="min-h-11 cursor-pointer px-3 py-2 text-sm font-semibold text-blue-900 hover:bg-slate-50"
+                  >
+                    Ver matriz completa por comida y menú
+                  </summary>
+                  <div
+                    class="max-h-48 overflow-x-hidden overflow-y-auto p-3"
+                    tabindex="0"
+                    role="region"
+                    aria-label="Matriz de solicitudes por comida y tipo de menú"
+                  >
+                    <dl class="grid gap-2 text-sm text-slate-800">
+                      <div
+                        v-for="fila in requestStore.estimacionCupos.matriz"
+                        :key="fila.comida"
+                        class="grid gap-1 border-b border-slate-200 pb-2 last:border-0"
+                      >
+                        <dt class="font-semibold">{{ fila.comida }}</dt>
+                        <dd class="flex flex-wrap gap-x-3 gap-y-1">
+                          <span v-for="menu in fila.porTipoMenu" :key="menu.nombre"
+                            >{{ nombreMenu({ nombre: menu.nombre }) }}: {{ menu.cantidad }}</span
+                          >
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                </details>
+              </template>
+            </section>
+          </div>
         </div>
 
-        <section
-          class="order-2 grid content-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm xl:order-2 xl:min-h-0 xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none"
-          aria-labelledby="titulo-cupos-totales"
-        >
-          <div>
-            <h2 id="titulo-cupos-totales" class="text-base font-bold text-slate-950">
-              Cupo y totales por día
-            </h2>
-            <p class="mt-1 text-sm text-slate-700">
-              La misma estimación se aplica a cada día. La condición definitiva la calcula el
-              sistema al registrar el pedido.
-            </p>
-          </div>
-          <div v-if="requestStore.cargandoCupos" class="py-2">
-            <LoadingSpinner etiqueta="Cargando cupos del sector…" />
-          </div>
-          <ApiErrorNotice
-            v-else-if="requestStore.errorCupos"
-            :error="requestStore.errorCupos"
-            :accion-reintentar="requestStore.cargarCupos"
-            siempre-reintentar
-          />
-          <template v-else-if="requestStore.estimacionCupos">
-            <p
-              v-if="requestStore.comidasConExcepciones.length"
-              class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900"
-              role="status"
-            >
-              Hay excepciones:
-              <span
-                v-for="(comida, indice) in requestStore.comidasConExcepciones"
-                :key="comida.comida"
-              >
-                <span v-if="indice" aria-hidden="true"> · </span>{{ comida.comida }}:
-                {{ comida.excepciones }}
-              </span>
-            </p>
-            <div class="grid gap-2 min-[768px]:grid-cols-2 xl:grid-cols-1">
-              <article
-                v-for="comida in requestStore.estimacionCupos.porComida"
-                :key="comida.comida"
-                class="grid gap-2 rounded-xl border border-slate-200 bg-white p-3"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="font-semibold text-slate-950">{{ comida.comida }}</h3>
-                  <span
-                    class="rounded-full bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-800"
-                  >
-                    Cupo {{ comida.cupo }}
-                  </span>
-                </div>
-                <dl class="grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-slate-700">
-                  <div class="flex justify-between gap-2">
-                    <dt>Solicitadas</dt>
-                    <dd class="font-semibold">{{ comida.solicitadas }}</dd>
-                  </div>
-                  <div class="flex justify-between gap-2">
-                    <dt>Regulares</dt>
-                    <dd class="font-semibold text-emerald-800">{{ comida.regulares }}</dd>
-                  </div>
-                  <div class="flex justify-between gap-2">
-                    <dt>Excepciones</dt>
-                    <dd class="font-semibold text-amber-900">{{ comida.excepciones }}</dd>
-                  </div>
-                  <div class="flex justify-between gap-2">
-                    <dt>Cupo restante</dt>
-                    <dd class="font-semibold">{{ comida.cupoRestante }}</dd>
-                  </div>
-                </dl>
-                <div
-                  class="h-2 overflow-hidden rounded-full bg-slate-200"
-                  role="progressbar"
-                  :aria-label="`Uso del cupo de ${comida.comida}`"
-                  :aria-valuemin="0"
-                  :aria-valuemax="comida.cupo || 1"
-                  :aria-valuenow="comida.regulares"
-                >
-                  <div
-                    class="h-full rounded-full bg-blue-700 transition-[width] duration-150 motion-reduce:transition-none"
-                    :style="{ width: `${comida.porcentajeUso}%` }"
-                  />
-                </div>
-                <p class="flex flex-wrap gap-x-2 text-sm text-slate-700">
-                  <template v-for="(menu, indice) in comida.porTipoMenu" :key="menu.nombre">
-                    <span v-if="indice" aria-hidden="true">·</span>
-                    <span>{{ nombreMenu({ nombre: menu.nombre }) }} {{ menu.cantidad }}</span>
-                  </template>
-                  <span v-if="!comida.porTipoMenu.length">Sin tipos de menú cargados</span>
-                </p>
-              </article>
-            </div>
-            <details class="rounded-xl border border-slate-200">
-              <summary
-                class="min-h-11 cursor-pointer px-3 py-2 text-sm font-semibold text-blue-900 hover:bg-slate-50"
-              >
-                Ver matriz completa por comida y menú
-              </summary>
-              <div
-                class="max-h-48 overflow-y-auto p-3"
-                tabindex="0"
-                role="region"
-                aria-label="Matriz de solicitudes por comida y tipo de menú"
-              >
-                <dl class="grid gap-2 text-sm text-slate-800">
-                  <div
-                    v-for="fila in requestStore.estimacionCupos.matriz"
-                    :key="fila.comida"
-                    class="grid gap-1 border-b border-slate-200 pb-2 last:border-0"
-                  >
-                    <dt class="font-semibold">{{ fila.comida }}</dt>
-                    <dd class="flex flex-wrap gap-x-3 gap-y-1">
-                      <span v-for="menu in fila.porTipoMenu" :key="menu.nombre"
-                        >{{ nombreMenu({ nombre: menu.nombre }) }}: {{ menu.cantidad }}</span
-                      >
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            </details>
-          </template>
-        </section>
-
         <form
-          class="order-4 grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:order-3 xl:rounded-none xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none"
+          class="order-4 grid shrink-0 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:order-none xl:rounded-none xl:border-0 xl:border-t xl:border-slate-200 xl:bg-white xl:px-0 xl:pb-0 xl:pt-4 xl:shadow-none"
           novalidate
           aria-label="Confirmación del pedido"
           @submit.prevent="confirmarPedido"
@@ -1088,7 +1107,7 @@ onUnmounted(() => {
                       </td>
                       <td v-for="comida in comidas" :key="comida" class="px-1 py-3 text-center">
                         <label
-                          class="relative mx-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
+                          class="mx-auto flex min-h-11 w-full max-w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
                           :class="
                             requestStore.haySolicitudEnCurso
                               ? 'cursor-not-allowed'
@@ -1107,7 +1126,7 @@ onUnmounted(() => {
                           />
                           <span
                             v-if="requestStore.estimacionesPorClave[`${persona.id}:${comida}`]"
-                            class="absolute right-0 top-0 flex size-4 items-center justify-center rounded-full border text-xs font-bold"
+                            class="inline-flex max-w-full flex-wrap items-center justify-center gap-x-1 break-all text-center text-sm font-semibold leading-tight"
                             :class="
                               clasesCondicion(
                                 requestStore.estimacionesPorClave[`${persona.id}:${comida}`]
@@ -1116,11 +1135,14 @@ onUnmounted(() => {
                             "
                             aria-hidden="true"
                           >
-                            {{
+                            <span aria-hidden="true">{{
                               requestStore.estimacionesPorClave[`${persona.id}:${comida}`]
                                 .condicion === 'Regular'
                                 ? '✓'
                                 : '!'
+                            }}</span>
+                            {{
+                              requestStore.estimacionesPorClave[`${persona.id}:${comida}`].condicion
                             }}
                           </span>
                           <span class="sr-only">{{ nombreCompleto(persona) }}: {{ comida }}</span>
@@ -1188,24 +1210,26 @@ onUnmounted(() => {
                     <label
                       v-for="comida in comidas"
                       :key="comida"
-                      class="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
+                      class="grid min-h-11 min-w-0 grid-cols-1 gap-y-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
                       :class="
                         requestStore.haySolicitudEnCurso ? 'cursor-not-allowed' : 'cursor-pointer'
                       "
                       :for="`tarjeta-comida-${persona.id}-${idComida(comida)}`"
                     >
-                      <input
-                        :id="`tarjeta-comida-${persona.id}-${idComida(comida)}`"
-                        type="checkbox"
-                        class="size-5 shrink-0 cursor-pointer accent-blue-800 disabled:cursor-not-allowed"
-                        :checked="requestStore.tieneSeleccion(persona.id, comida)"
-                        :disabled="requestStore.haySolicitudEnCurso"
-                        @change="requestStore.alternarComida(persona.id, comida)"
-                      />
-                      <span>{{ comida }}</span>
+                      <span class="flex min-w-0 flex-wrap items-center gap-2">
+                        <input
+                          :id="`tarjeta-comida-${persona.id}-${idComida(comida)}`"
+                          type="checkbox"
+                          class="size-5 shrink-0 cursor-pointer accent-blue-800 disabled:cursor-not-allowed"
+                          :checked="requestStore.tieneSeleccion(persona.id, comida)"
+                          :disabled="requestStore.haySolicitudEnCurso"
+                          @change="requestStore.alternarComida(persona.id, comida)"
+                        />
+                        <span class="min-w-0 break-words">{{ comida }}</span>
+                      </span>
                       <span
                         v-if="requestStore.estimacionesPorClave[`${persona.id}:${comida}`]"
-                        class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-sm font-semibold"
+                        class="ml-7 inline-flex w-fit max-w-[calc(100%-1.75rem)] flex-wrap items-center gap-1 rounded-full border px-2 py-1 text-sm font-semibold"
                         :class="
                           clasesCondicion(
                             requestStore.estimacionesPorClave[`${persona.id}:${comida}`].condicion,
