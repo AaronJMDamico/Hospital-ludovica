@@ -339,7 +339,11 @@ class AuthorizationDetail(db.Model):
 
     @classmethod
     def comidas_autorizadas(cls, filtros):
-        """Select de comidas autorizadas con filtros opcionales (sin ejecutar)."""
+        """Select de comidas autorizadas con filtros opcionales (sin ejecutar).
+
+        Incluye filtros de fecha, persona, sector, comida y tipo de menú para
+        que la consulta nominal y su exportación CSV usen los mismos criterios.
+        """
         from app.database.models.request import Request, RequestDetail
         from app.database.models.staff import Staff
 
@@ -360,6 +364,8 @@ class AuthorizationDetail(db.Model):
         if "tipo_comida_id" in filtros:
             stmt = stmt.where(
                 RequestDetail.tipo_comida_id == filtros["tipo_comida_id"])
+        if "tipo_menu_id" in filtros:
+            stmt = stmt.where(RequestDetail.tipo_menu_id == filtros["tipo_menu_id"])
         return stmt
 
     @classmethod

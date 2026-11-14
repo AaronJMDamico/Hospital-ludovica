@@ -62,6 +62,7 @@ def health():
 from app.controllers.api import auth  # noqa: F401  (registra las rutas de autenticación)
 from app.controllers.api import general  # noqa: F401  (registra las rutas de datos generales)
 from app.controllers.api import authorizations  # noqa: F401  (registra las rutas de autorización de pedidos)
+from app.controllers.api import resident_lunches  # noqa: F401 (registra la generación masiva de almuerzos de residentes)
 from app.controllers.api import requests  # noqa: F401 (registra las rutas de pedidos por sector)
 from app.controllers.api import quotas  # noqa: F401 (registra las rutas de cupos)
 from app.controllers.api import authorized_meals # noqa: F401 (registra las rutas de comidas autorizadas)

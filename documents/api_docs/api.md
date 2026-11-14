@@ -212,6 +212,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/sectors` | Servicio de Alimentación y Sector Comedor | Lista los sectores. |
 | GET | `/api/sectors/{id}` | Servicio de Alimentación y Sector Comedor | Devuelve un sector. |
 | GET | `/api/menu-types` | Los tres roles | Lista los tipos de menú. |
+| GET | `/api/food-types` | Roles con permiso de consulta de comidas autorizadas | Lista los tipos de comida disponibles para filtros. |
 | GET | `/api/personnel-types` | Los tres roles | Lista los tipos de personal. |
 | GET | `/api/configuration` | Público | Devuelve los ajustes generales necesarios para las interfaces. |
 | GET | `/api/quotas` | Roles autenticados con permiso de consulta | Lista los cupos (el Jefe de Servicio solo ve los de su sector). |
@@ -232,6 +233,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/authorizations/{request_id}` | Servicio de Alimentación | Devuelve el detalle de un pedido para su autorización. |
 | PUT | `/api/authorizations/{request_id}` | Servicio de Alimentación | Autoriza un pedido o corrige su autorización, con control de versión por `fecha_modificacion`. |
 | POST | `/api/authorizations/{request_id}/reject` | Servicio de Alimentación | Rechaza un pedido con motivo obligatorio. |
+| POST | `/api/resident-lunches` | Servicio de Alimentación | Genera almuerzos autorizados para residentes activos en una fecha o rango. |
 | DELETE | `/api/requests/{id}` | Jefe de Servicio | Elimina un pedido confirmado. |
 | GET | `/api/authorized-meals` | Servicio de Alimentación y Sector Comedor | Lista las comidas autorizadas y si ya fueron entregadas. |
 | GET | `/api/authorized-meals/{person_id}` | Servicio de Alimentación y Sector Comedor | Devuelve las comidas autorizadas de una persona en una fecha. |
@@ -580,10 +582,12 @@ Lista las comidas autorizadas: solo las solicitudes autorizadas de pedidos en es
 | Parámetro | Valores | Descripción |
 |---|---|---|
 | `fecha` | `AAAA-MM-DD` | Fecha del pedido. |
+| `fecha_inicio`, `fecha_fin` | `AAAA-MM-DD` | Rango inclusivo de fechas; ambos parámetros son obligatorios para CSV. |
 | `dni` | Solo números, hasta 10 | DNI exacto de la persona. |
 | `nombre` | Texto, hasta 80 | Búsqueda parcial en nombre o apellido. |
 | `sector_id` | Entero | Sector del pedido. |
 | `tipo_comida_id` | Entero | Tipo de comida. |
+| `tipo_menu_id` | Entero | Tipo de menú de la solicitud. |
 | `page` | Entero | Número de página. |
 
 **Respuesta 200**
@@ -963,6 +967,51 @@ El motivo es obligatorio. Desde `Confirmado`, el pedido pasa a `Rechazado`. Desd
 La salida es el pedido en estado `Rechazado`.
 
 **Errores**: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba `Rechazado`, es de un día anterior o tiene comidas ya entregadas.
+
+#### POST /api/resident-lunches
+
+Genera almuerzos autorizados para todos los residentes activos sin sector asignado. Requiere `pedido_autorizar`. Acepta una fecha puntual o un rango inclusivo de hasta 31 días; no se pueden combinar ambos formatos. El menú se toma del registro de cada residente y el pedido se registra bajo el sector `Residentes`. Estos almuerzos no consumen cupos y sus solicitudes no tienen condición Regular/Excepción. La operación queda registrada en la auditoría con el usuario y la fecha y hora.
+
+Body para una fecha:
+```json
+{
+  "fecha": "2026-11-14",
+  "excluir_persona_ids": [12, 18]
+}
+```
+
+Body para un rango:
+```json
+{
+  "fecha_inicio": "2026-11-14",
+  "fecha_fin": "2026-11-16",
+  "excluir_persona_ids": [12, 18]
+}
+```
+
+`excluir_persona_ids` es opcional y debe contener IDs únicos de residentes activos; cada exclusión se aplica a todas las fechas del rango. La operación omite a quien ya tenga el almuerzo asignado para esa fecha en cualquier sector. Si ya existe un pedido del sector `Residentes`, agrega allí a los residentes que falten, sin duplicar almuerzos.
+
+**Respuesta 201** si se generó al menos un almuerzo; **200** si no hubo ninguno para generar:
+```json
+{
+  "generados": 2,
+  "pedidos_generados": [
+    {"pedido_id": 45, "fecha": "2026-11-14", "cantidad": 2}
+  ],
+  "total_omitidos": 1,
+  "omitidos": [
+    {
+      "persona": {"id": 12, "dni": "30123456", "nombre": "Ana", "apellido": "Pérez"},
+      "fecha": "2026-11-14",
+      "motivo": "Excluido por solicitud."
+    }
+  ]
+}
+```
+
+`generados` cuenta almuerzos/persona-fecha; `pedidos_generados` agrupa los almuerzos por fecha e incluye los pedidos del sector `Residentes` reutilizados. Los pedidos quedan en estado `Autorizado` y cada detalle generado se autoriza. `omitidos` informa cada persona-fecha que no se generó y su motivo (`Excluido por solicitud` o almuerzo ya asignado en un pedido de esa fecha). La operación es atómica: ante un error de validación o persistencia no queda una generación parcial.
+
+**Errores**: 400 si el body o las fechas son inválidos, el rango incluye días anteriores o no existe un sector activo `Residentes`; 401 si falta el token o no es válido; 403 si falta `pedido_autorizar`; 409 si la operación entra en conflicto con el estado actual.
 
 
 ## 5. Cómo agregar un endpoint protegido

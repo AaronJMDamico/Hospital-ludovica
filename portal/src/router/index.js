@@ -7,6 +7,7 @@ import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
 import QuotasView from '../quotas/views/QuotasView.vue'
+import SummariesView from '../summaries/views/SummariesView.vue'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -78,6 +79,16 @@ const router = createRouter({
             roles: [roles.servicioAlimentacion],
             menu: { label: 'Cupos por sector', orden: 3 },
             titulo: 'Administración de cupos',
+          },
+        },
+        {
+          path: 'resumenes',
+          name: 'alimentacion-resumenes',
+          component: SummariesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Resúmenes y CSV', orden: 4 },
+            titulo: 'Resúmenes y exportaciones',
           },
         },
       ],
