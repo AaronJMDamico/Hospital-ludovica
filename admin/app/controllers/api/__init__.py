@@ -7,6 +7,7 @@ from flask import Blueprint, jsonify, request
 
 from app.services.api.configuration import obtener_configuracion_api
 from app.utils.api.errors import api_error
+from app.controllers.api import resident_lunches  # noqa: E402,F401
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
