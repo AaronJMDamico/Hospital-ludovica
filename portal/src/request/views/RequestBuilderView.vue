@@ -55,18 +55,25 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="mx-auto grid w-full max-w-[90rem] gap-6" aria-labelledby="titulo-carga-pedidos">
+  <section class="mx-auto grid w-full max-w-[90rem] gap-5 sm:gap-6" aria-labelledby="titulo-carga-pedidos">
     <header class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-      <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-blue-800">Jefe de Servicio</p>
-      <h1 id="titulo-carga-pedidos" class="text-2xl font-bold text-slate-950 sm:text-3xl">
-        Carga de pedidos
-      </h1>
-      <p class="mt-2 text-slate-700">
-        Seleccioná las comidas de cada persona del sector. El sector se toma de tu sesión.
-      </p>
-      <p v-if="requestStore.sectorId" class="mt-2 text-sm font-medium text-slate-800">
-        Sector asignado: {{ sectorNombre }}
-      </p>
+      <div class="flex flex-col gap-4 min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between">
+        <div>
+          <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-blue-800">Jefe de Servicio</p>
+          <h1 id="titulo-carga-pedidos" class="text-2xl font-bold text-slate-950 sm:text-3xl">
+            Carga de pedidos
+          </h1>
+          <p class="mt-2 text-sm text-slate-600">
+            Seleccioná las comidas de cada persona del sector. El sector se toma de tu sesión.
+          </p>
+        </div>
+        <span
+          v-if="requestStore.sectorId"
+          class="inline-flex w-fit items-center rounded-full border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-900"
+        >
+          Sector: {{ sectorNombre }}
+        </span>
+      </div>
     </header>
 
     <section class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="titulo-residentes">
@@ -81,18 +88,32 @@ onUnmounted(() => {
         <label for="busqueda-residentes" class="text-sm font-semibold text-slate-900">
           DNI o nombre y apellido
         </label>
-        <input
-          id="busqueda-residentes"
-          v-model="textoBusqueda"
-          type="search"
-          inputmode="search"
-          autocomplete="off"
-          placeholder="Ej.: 30111222 o Ana Pérez"
-          aria-describedby="ayuda-busqueda-residentes error-validacion-residentes"
-          :aria-invalid="Boolean(requestStore.errorValidacionBusqueda)"
-          :disabled="requestStore.cargandoTiposPersonal"
-          class="min-h-12 w-full rounded-lg border border-slate-400 bg-white px-3.5 py-2.5 text-base text-slate-950 placeholder:text-slate-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:bg-slate-100"
-        />
+        <div class="relative">
+          <svg
+            class="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-slate-500"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <circle cx="10.8" cy="10.8" r="6.8" />
+            <path stroke-linecap="round" d="m16 16 4.2 4.2" />
+          </svg>
+          <input
+            id="busqueda-residentes"
+            v-model="textoBusqueda"
+            type="search"
+            inputmode="search"
+            autocomplete="off"
+            placeholder="Ej.: 30111222 o Ana Pérez"
+            aria-describedby="ayuda-busqueda-residentes error-validacion-residentes"
+            :aria-invalid="Boolean(requestStore.errorValidacionBusqueda)"
+            :disabled="requestStore.cargandoTiposPersonal"
+            class="min-h-12 w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-3.5 text-base text-slate-950 placeholder:text-slate-500 transition-colors duration-150 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 motion-reduce:transition-none disabled:bg-slate-100"
+          />
+        </div>
         <p
           v-if="requestStore.errorValidacionBusqueda"
           id="error-validacion-residentes"
@@ -123,16 +144,21 @@ onUnmounted(() => {
         <article
           v-for="persona in requestStore.residentesEncontrados"
           :key="persona.id"
-          class="flex flex-col justify-between gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4 sm:flex-row sm:items-center"
+          class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 transition-colors duration-150 hover:border-slate-300 hover:bg-white motion-reduce:transition-none sm:flex-row sm:items-center"
         >
           <div class="min-w-0">
             <h3 class="font-semibold text-slate-950">{{ nombreCompleto(persona) }}</h3>
             <p class="mt-0.5 text-sm text-slate-700">DNI: {{ persona.dni }}</p>
-            <p class="text-sm text-slate-700">Menú: {{ persona.tipo_menu?.nombre ?? 'Sin tipo de menú' }}</p>
+            <p class="text-sm text-slate-700">
+              Menú:
+              <span class="inline-flex rounded-full bg-slate-200 px-2.5 py-1 font-medium text-slate-800">
+                {{ persona.tipo_menu?.nombre ?? 'Sin tipo de menú' }}
+              </span>
+            </p>
           </div>
           <button
             type="button"
-            class="min-h-11 shrink-0 rounded-lg border px-4 py-2.5 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            class="min-h-11 shrink-0 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
             :class="residentesAgregadosIds.has(persona.id)
               ? 'border-slate-400 bg-white text-slate-800 hover:bg-slate-100'
               : 'border-blue-800 bg-blue-800 text-white hover:bg-blue-900'"
@@ -167,7 +193,7 @@ onUnmounted(() => {
         <div class="flex gap-2">
           <button
             type="button"
-            class="min-h-11 rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50"
+            class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:opacity-50"
             :disabled="requestStore.haySolicitudEnCurso || requestStore.paginaResidentes <= 1"
             @click="cambiarPaginaResidentes(requestStore.paginaResidentes - 1)"
           >
@@ -175,7 +201,7 @@ onUnmounted(() => {
           </button>
           <button
             type="button"
-            class="min-h-11 rounded-lg border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50"
+            class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:opacity-50"
             :disabled="requestStore.haySolicitudEnCurso || requestStore.paginaResidentes >= requestStore.paginasResidentes"
             @click="cambiarPaginaResidentes(requestStore.paginaResidentes + 1)"
           >
@@ -186,16 +212,16 @@ onUnmounted(() => {
     </section>
 
     <section class="grid gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="titulo-borrador">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+      <div class="flex flex-col gap-4 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-wrap items-center gap-3">
           <h2 id="titulo-borrador" class="text-xl font-bold text-slate-950">Personas del pedido en construcción</h2>
-          <p class="mt-1 text-sm text-slate-700">
+          <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700">
             {{ requestStore.solicitudesOrdenadas.length }} comidas seleccionadas
-          </p>
+          </span>
         </div>
         <button
           type="button"
-          class="min-h-11 rounded-lg border border-red-800 bg-white px-4 py-2.5 text-sm font-semibold text-red-900 hover:bg-red-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+          class="min-h-11 w-fit rounded-xl border border-red-800 bg-white px-4 py-2.5 text-sm font-semibold text-red-900 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="requestStore.haySolicitudEnCurso || requestStore.solicitudesOrdenadas.length === 0"
           @click="requestStore.limpiarSeleccion()"
         >
@@ -221,56 +247,65 @@ onUnmounted(() => {
       />
 
       <template v-else>
-        <div class="grid gap-3 min-[768px]:grid-cols-2 min-[1025px]:grid-cols-4" aria-label="Acciones masivas por comida">
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3" aria-label="Acciones masivas por comida">
+          <span class="basis-full text-sm font-semibold text-slate-800 sm:basis-auto">Seleccionar para todos</span>
           <button
             v-for="comida in comidas"
             :key="comida"
             type="button"
-            class="min-h-12 rounded-lg border border-blue-800 bg-blue-50 px-3 py-2 text-left text-sm font-semibold text-blue-950 hover:bg-blue-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
+            :class="requestStore.personasDelBorrador.length > 0 && requestStore.personasDelBorrador.every((persona) => requestStore.tieneSeleccion(persona.id, comida))
+              ? 'border-blue-800 bg-blue-800 text-white hover:bg-blue-900'
+              : 'border-blue-300 bg-blue-50 text-blue-900 hover:border-blue-500 hover:bg-blue-100'"
             :disabled="requestStore.haySolicitudEnCurso || requestStore.personasDelBorrador.length === 0"
-            :aria-label="`${requestStore.personasDelBorrador.length > 0 && requestStore.personasDelBorrador.every((persona) => requestStore.tieneSeleccion(persona.id, comida)) ? 'Quitar' : 'Seleccionar'} ${comida} para todas las personas`"
+            :aria-pressed="requestStore.personasDelBorrador.length > 0 && requestStore.personasDelBorrador.every((persona) => requestStore.tieneSeleccion(persona.id, comida))"
+            :aria-label="`${requestStore.personasDelBorrador.length > 0 && requestStore.personasDelBorrador.every((persona) => requestStore.tieneSeleccion(persona.id, comida)) ? 'Quitar de todos' : 'Seleccionar para todos'}: ${comida}`"
             @click="requestStore.alternarComidaParaTodosDelBorrador(comida)"
           >
-            {{ requestStore.personasDelBorrador.length > 0 && requestStore.personasDelBorrador.every((persona) => requestStore.tieneSeleccion(persona.id, comida)) ? 'Quitar de todos' : 'Seleccionar para todos' }} · {{ comida }}
+            {{ comida }}
           </button>
         </div>
 
-        <div
-          class="w-full overflow-x-auto rounded-xl border border-slate-300 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          role="region"
-          aria-label="Tabla de personas y comidas; desplazate horizontalmente para ver todas las columnas"
-          tabindex="0"
-        >
-          <table class="w-full min-w-[900px] border-collapse text-left text-sm">
-            <thead class="bg-slate-100 text-slate-900">
+        <div class="hidden overflow-hidden rounded-xl border border-slate-200 lg:block">
+          <table class="w-full border-collapse text-left text-sm">
+            <thead class="bg-slate-50 text-sm uppercase tracking-wide text-slate-700">
               <tr>
-                <th scope="col" class="border-b border-slate-300 px-3 py-3 font-bold">Apellido y nombre</th>
-                <th scope="col" class="border-b border-slate-300 px-3 py-3 font-bold">DNI</th>
-                <th scope="col" class="border-b border-slate-300 px-3 py-3 font-bold">Tipo de personal</th>
-                <th scope="col" class="border-b border-slate-300 px-3 py-3 font-bold">Tipo de menú</th>
-                <th v-for="comida in comidas" :key="comida" scope="col" class="border-b border-slate-300 px-3 py-3 text-center font-bold">
+                <th scope="col" class="border-b border-slate-200 px-3 py-3 font-bold">Apellido y nombre</th>
+                <th scope="col" class="border-b border-slate-200 px-3 py-3 font-bold">DNI</th>
+                <th scope="col" class="border-b border-slate-200 px-3 py-3 font-bold">Tipo de personal</th>
+                <th scope="col" class="border-b border-slate-200 px-3 py-3 font-bold">Tipo de menú</th>
+                <th v-for="comida in comidas" :key="comida" scope="col" class="border-b border-slate-200 px-3 py-3 text-center font-bold">
                   {{ comida }}
                 </th>
-                <th scope="col" class="border-b border-slate-300 px-3 py-3 font-bold">Acciones</th>
+                <th scope="col" class="border-b border-slate-200 px-3 py-3 text-center font-bold">Acciones</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
-              <tr v-for="persona in requestStore.personasDelBorrador" :key="persona.id" class="align-middle even:bg-slate-50">
-                <th scope="row" class="whitespace-nowrap px-3 py-3 font-semibold text-slate-950">
+              <tr
+                v-for="persona in requestStore.personasDelBorrador"
+                :key="persona.id"
+                class="align-middle transition-colors duration-150 hover:bg-blue-50/70 motion-reduce:transition-none"
+                :class="comidas.some((comida) => requestStore.tieneSeleccion(persona.id, comida)) ? 'bg-blue-50/40' : 'bg-white even:bg-slate-50'"
+              >
+                <th scope="row" class="whitespace-nowrap px-3 py-4 font-semibold text-slate-950">
                   {{ nombreCompleto(persona) }}
                 </th>
-                <td class="whitespace-nowrap px-3 py-3 text-slate-800">{{ persona.dni }}</td>
-                <td class="whitespace-nowrap px-3 py-3 capitalize text-slate-800">{{ persona.tipo_personal?.nombre }}</td>
-                <td class="whitespace-nowrap px-3 py-3 font-medium capitalize text-slate-800">{{ persona.tipo_menu?.nombre ?? 'Sin tipo de menú' }}</td>
-                <td v-for="comida in comidas" :key="comida" class="px-3 py-2 text-center">
+                <td class="whitespace-nowrap px-3 py-4 text-slate-800">{{ persona.dni }}</td>
+                <td class="whitespace-nowrap px-3 py-4 capitalize text-slate-800">{{ persona.tipo_personal?.nombre }}</td>
+                <td class="whitespace-nowrap px-3 py-4">
+                  <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-800">
+                    {{ persona.tipo_menu?.nombre ?? 'Sin tipo de menú' }}
+                  </span>
+                </td>
+                <td v-for="comida in comidas" :key="comida" class="px-3 py-3 text-center">
                   <label
-                    class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-blue-700"
-                    :for="`comida-${persona.id}-${idComida(comida)}`"
+                    class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
+                    :for="`tabla-comida-${persona.id}-${idComida(comida)}`"
                   >
                     <input
-                      :id="`comida-${persona.id}-${idComida(comida)}`"
+                      :id="`tabla-comida-${persona.id}-${idComida(comida)}`"
                       type="checkbox"
-                      class="size-6 cursor-pointer accent-blue-800"
+                      class="size-5 cursor-pointer accent-blue-800"
                       :checked="requestStore.tieneSeleccion(persona.id, comida)"
                       :disabled="requestStore.haySolicitudEnCurso"
                       :aria-label="`${nombreCompleto(persona)}: ${comida}`"
@@ -279,11 +314,11 @@ onUnmounted(() => {
                     <span class="sr-only">{{ nombreCompleto(persona) }}: {{ comida }}</span>
                   </label>
                 </td>
-                <td class="px-3 py-2">
-                  <div class="flex items-center gap-2">
+                <td class="px-3 py-3 text-center">
+                  <div class="flex flex-col items-center gap-1">
                     <button
                       type="button"
-                      class="min-h-11 whitespace-nowrap rounded-lg border border-blue-800 bg-white px-3 py-2 text-xs font-semibold text-blue-950 hover:bg-blue-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50"
+                      class="min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-blue-800 transition-colors duration-150 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:opacity-50"
                       :disabled="requestStore.haySolicitudEnCurso"
                       :aria-label="`${comidas.every((comida) => requestStore.tieneSeleccion(persona.id, comida)) ? 'Quitar todas las comidas de' : 'Seleccionar todas las comidas para'} ${nombreCompleto(persona)}`"
                       @click="requestStore.alternarTodasLasComidasDePersona(persona.id)"
@@ -293,7 +328,7 @@ onUnmounted(() => {
                     <button
                       v-if="residentesAgregadosIds.has(persona.id)"
                       type="button"
-                      class="min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold text-red-900 hover:bg-red-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50"
+                      class="min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-red-900 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 motion-reduce:transition-none disabled:opacity-50"
                       :disabled="requestStore.haySolicitudEnCurso"
                       :aria-label="`Quitar a ${nombreCompleto(persona)} del borrador y eliminar sus comidas seleccionadas`"
                       @click="requestStore.quitarResidente(persona.id)"
@@ -306,9 +341,69 @@ onUnmounted(() => {
             </tbody>
           </table>
         </div>
-        <p class="text-xs leading-relaxed text-slate-600">
-          En pantallas angostas, desplazate horizontalmente dentro de la tabla para acceder a las cuatro comidas y acciones.
-        </p>
+
+        <div class="grid gap-3 min-[768px]:grid-cols-2 lg:hidden">
+          <article
+            v-for="persona in requestStore.personasDelBorrador"
+            :key="persona.id"
+            class="grid gap-3 rounded-xl border border-slate-200 p-4 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-50 motion-reduce:transition-none"
+            :class="comidas.some((comida) => requestStore.tieneSeleccion(persona.id, comida)) ? 'bg-blue-50/50' : 'bg-white'"
+          >
+            <div>
+              <h3 class="font-semibold text-slate-950">{{ nombreCompleto(persona) }}</h3>
+              <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
+                <p>DNI: {{ persona.dni }}</p>
+                <p>Tipo de personal: {{ persona.tipo_personal?.nombre }}</p>
+              </div>
+              <p class="mt-2 text-sm text-slate-700">
+                Tipo de menú:
+                <span class="inline-flex rounded-full bg-slate-200 px-2.5 py-1 font-medium text-slate-800">
+                  {{ persona.tipo_menu?.nombre ?? 'Sin tipo de menú' }}
+                </span>
+              </p>
+            </div>
+
+            <fieldset class="grid grid-cols-2 gap-2">
+              <legend class="sr-only">Comidas para {{ nombreCompleto(persona) }}</legend>
+              <label
+                v-for="comida in comidas"
+                :key="comida"
+                class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
+                :for="`tarjeta-comida-${persona.id}-${idComida(comida)}`"
+              >
+                <input
+                  :id="`tarjeta-comida-${persona.id}-${idComida(comida)}`"
+                  type="checkbox"
+                  class="size-5 shrink-0 cursor-pointer accent-blue-800"
+                  :checked="requestStore.tieneSeleccion(persona.id, comida)"
+                  :disabled="requestStore.haySolicitudEnCurso"
+                  @change="requestStore.alternarComida(persona.id, comida)"
+                />
+                <span>{{ comida }}</span>
+              </label>
+            </fieldset>
+
+            <button
+              type="button"
+              class="min-h-11 w-full rounded-lg px-3 py-2 text-sm font-semibold text-blue-800 transition-colors duration-150 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:opacity-50"
+              :disabled="requestStore.haySolicitudEnCurso"
+              :aria-label="`${comidas.every((comida) => requestStore.tieneSeleccion(persona.id, comida)) ? 'Quitar todas las comidas de' : 'Seleccionar todas las comidas para'} ${nombreCompleto(persona)}`"
+              @click="requestStore.alternarTodasLasComidasDePersona(persona.id)"
+            >
+              {{ comidas.every((comida) => requestStore.tieneSeleccion(persona.id, comida)) ? 'Quitar todas' : 'Todas las comidas' }}
+            </button>
+            <button
+              v-if="residentesAgregadosIds.has(persona.id)"
+              type="button"
+              class="min-h-11 w-full rounded-lg px-3 py-2 text-sm font-semibold text-red-900 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 motion-reduce:transition-none disabled:opacity-50"
+              :disabled="requestStore.haySolicitudEnCurso"
+              :aria-label="`Quitar a ${nombreCompleto(persona)} del borrador y eliminar sus comidas seleccionadas`"
+              @click="requestStore.quitarResidente(persona.id)"
+            >
+              Quitar Residente
+            </button>
+          </article>
+        </div>
       </template>
     </section>
   </section>
