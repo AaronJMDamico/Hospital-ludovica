@@ -33,7 +33,7 @@ function reintentar() {
 
 <template>
   <BaseAlert v-if="error" :variant="varianteMensaje" :title="titulo" role="alert">
-    <p class="m-0">{{ error.mensaje || 'Ocurrió un error inesperado.' }}</p>
+    <p class="m-0">{{ error.message || error.mensaje || 'Ocurrió un error inesperado.' }}</p>
     <AsyncButton
       v-if="(error.reintentable || siempreReintentar) && accionReintentar"
       class="mt-3"
