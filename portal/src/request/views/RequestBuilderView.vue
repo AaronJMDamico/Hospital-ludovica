@@ -5,20 +5,41 @@ import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import EmptyState from '@/components/alert/EmptyState.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
 import { COMIDAS_PEDIDO } from '@/request/constants'
+import { formatearFecha, obtenerDiaSemanaCorto } from '@/request/dates'
 import { useAuthStore } from '@/stores/auth'
+import { useConfigurationStore } from '@/stores/configuration'
 import { useRequestStore } from '@/stores/request'
 
 const requestStore = useRequestStore()
 const authStore = useAuthStore()
+const configurationStore = useConfigurationStore()
 const comidas = COMIDAS_PEDIDO
 const textoBusqueda = ref('')
 const debounceMs = 350
 let temporizadorBusqueda = null
+let temporizadorReloj = null
 
 const residentesAgregadosIds = computed(
   () => new Set(requestStore.residentesAgregados.map((persona) => persona.id)),
 )
 const sectorNombre = computed(() => authStore.usuario?.sector?.nombre ?? '')
+const mensajeResultado = computed(() => {
+  const respuesta = requestStore.ultimaRespuesta
+  if (!respuesta) return ''
+  const fechas = (respuesta.items ?? []).map((pedido) => formatearFecha(pedido.fecha_pedido))
+  return `Se registraron ${respuesta.total ?? fechas.length} pedidos${fechas.length ? `: ${fechas.join(', ')}` : ''}.`
+})
+const fechaLimiteTexto = computed(() => {
+  const limite = requestStore.limiteFechaInicio
+  if (!limite) return ''
+  const fecha = `${String(limite.getDate()).padStart(2, '0')}/${String(limite.getMonth() + 1).padStart(2, '0')}/${limite.getFullYear()}`
+  const hora = `${String(limite.getHours()).padStart(2, '0')}:${String(limite.getMinutes()).padStart(2, '0')}`
+  return `Podés cargar este pedido hasta el ${fecha} a las ${hora}.`
+})
+const fechasErrorCorte = computed(() => {
+  if (requestStore.errorEnvio?.status !== 400) return []
+  return requestStore.errorEnvio.detalles?.fechas ?? []
+})
 
 /** Devuelve el nombre que se muestra en filas y etiquetas de controles. */
 function nombreCompleto(persona) {
@@ -35,6 +56,12 @@ function cambiarPaginaResidentes(pagina) {
   return requestStore.buscarResidentes(textoBusqueda.value, pagina)
 }
 
+/** Confirma la carga y borra el texto local de búsqueda si tuvo éxito. */
+async function confirmarPedido() {
+  const respuesta = await requestStore.confirmarPedido()
+  if (respuesta) textoBusqueda.value = ''
+}
+
 watch(textoBusqueda, (valor) => {
   if (temporizadorBusqueda) clearTimeout(temporizadorBusqueda)
   requestStore.limpiarBusquedaResidentes()
@@ -45,11 +72,14 @@ watch(textoBusqueda, (valor) => {
 })
 
 onMounted(() => {
+  requestStore.actualizarAhora()
   void requestStore.cargarDatosIniciales()
+  temporizadorReloj = setInterval(() => requestStore.actualizarAhora(), 45000)
 })
 
 onUnmounted(() => {
   if (temporizadorBusqueda) clearTimeout(temporizadorBusqueda)
+  if (temporizadorReloj) clearInterval(temporizadorReloj)
   requestStore.limpiarBusquedaResidentes()
 })
 </script>
@@ -111,7 +141,7 @@ onUnmounted(() => {
             aria-describedby="ayuda-busqueda-residentes error-validacion-residentes"
             :aria-invalid="Boolean(requestStore.errorValidacionBusqueda)"
             :disabled="requestStore.cargandoTiposPersonal"
-            class="min-h-12 w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-3.5 text-base text-slate-950 placeholder:text-slate-500 transition-colors duration-150 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 motion-reduce:transition-none disabled:bg-slate-100"
+            class="min-h-12 w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-11 pr-3.5 text-base text-slate-950 placeholder:text-slate-500 transition-colors duration-150 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-slate-100"
           />
         </div>
         <p
@@ -158,7 +188,7 @@ onUnmounted(() => {
           </div>
           <button
             type="button"
-            class="min-h-11 shrink-0 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
+            class="min-h-11 shrink-0 cursor-pointer rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
             :class="residentesAgregadosIds.has(persona.id)
               ? 'border-slate-400 bg-white text-slate-800 hover:bg-slate-100'
               : 'border-blue-800 bg-blue-800 text-white hover:bg-blue-900'"
@@ -193,7 +223,7 @@ onUnmounted(() => {
         <div class="flex gap-2">
           <button
             type="button"
-            class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:opacity-50"
+            class="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="requestStore.haySolicitudEnCurso || requestStore.paginaResidentes <= 1"
             @click="cambiarPaginaResidentes(requestStore.paginaResidentes - 1)"
           >
@@ -201,7 +231,7 @@ onUnmounted(() => {
           </button>
           <button
             type="button"
-            class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:opacity-50"
+            class="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="requestStore.haySolicitudEnCurso || requestStore.paginaResidentes >= requestStore.paginasResidentes"
             @click="cambiarPaginaResidentes(requestStore.paginaResidentes + 1)"
           >
@@ -221,7 +251,7 @@ onUnmounted(() => {
         </div>
         <button
           type="button"
-          class="min-h-11 w-fit rounded-xl border border-red-800 bg-white px-4 py-2.5 text-sm font-semibold text-red-900 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
+          class="min-h-11 w-fit cursor-pointer rounded-xl border border-red-800 bg-white px-4 py-2.5 text-sm font-semibold text-red-900 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="requestStore.haySolicitudEnCurso || requestStore.solicitudesOrdenadas.length === 0"
           @click="requestStore.limpiarSeleccion()"
         >
@@ -253,7 +283,7 @@ onUnmounted(() => {
             v-for="comida in comidas"
             :key="comida"
             type="button"
-            class="min-h-11 rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
+            class="min-h-11 cursor-pointer rounded-full border px-4 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
             :class="requestStore.personasDelBorrador.length > 0 && requestStore.personasDelBorrador.every((persona) => requestStore.tieneSeleccion(persona.id, comida))
               ? 'border-blue-800 bg-blue-800 text-white hover:bg-blue-900'
               : 'border-blue-300 bg-blue-50 text-blue-900 hover:border-blue-500 hover:bg-blue-100'"
@@ -299,13 +329,14 @@ onUnmounted(() => {
                 </td>
                 <td v-for="comida in comidas" :key="comida" class="px-3 py-3 text-center">
                   <label
-                    class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
+                    class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
+                    :class="requestStore.haySolicitudEnCurso ? 'cursor-not-allowed' : 'cursor-pointer'"
                     :for="`tabla-comida-${persona.id}-${idComida(comida)}`"
                   >
                     <input
                       :id="`tabla-comida-${persona.id}-${idComida(comida)}`"
                       type="checkbox"
-                      class="size-5 cursor-pointer accent-blue-800"
+                      class="size-5 cursor-pointer accent-blue-800 disabled:cursor-not-allowed"
                       :checked="requestStore.tieneSeleccion(persona.id, comida)"
                       :disabled="requestStore.haySolicitudEnCurso"
                       :aria-label="`${nombreCompleto(persona)}: ${comida}`"
@@ -318,7 +349,7 @@ onUnmounted(() => {
                   <div class="flex flex-col items-center gap-1">
                     <button
                       type="button"
-                      class="min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-blue-800 transition-colors duration-150 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:opacity-50"
+                      class="min-h-11 cursor-pointer whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-blue-800 transition-colors duration-150 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
                       :disabled="requestStore.haySolicitudEnCurso"
                       :aria-label="`${comidas.every((comida) => requestStore.tieneSeleccion(persona.id, comida)) ? 'Quitar todas las comidas de' : 'Seleccionar todas las comidas para'} ${nombreCompleto(persona)}`"
                       @click="requestStore.alternarTodasLasComidasDePersona(persona.id)"
@@ -328,7 +359,7 @@ onUnmounted(() => {
                     <button
                       v-if="residentesAgregadosIds.has(persona.id)"
                       type="button"
-                      class="min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-red-900 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 motion-reduce:transition-none disabled:opacity-50"
+                      class="min-h-11 cursor-pointer whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-red-900 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
                       :disabled="requestStore.haySolicitudEnCurso"
                       :aria-label="`Quitar a ${nombreCompleto(persona)} del borrador y eliminar sus comidas seleccionadas`"
                       @click="requestStore.quitarResidente(persona.id)"
@@ -368,13 +399,14 @@ onUnmounted(() => {
               <label
                 v-for="comida in comidas"
                 :key="comida"
-                class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
+                class="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
+                :class="requestStore.haySolicitudEnCurso ? 'cursor-not-allowed' : 'cursor-pointer'"
                 :for="`tarjeta-comida-${persona.id}-${idComida(comida)}`"
               >
                 <input
                   :id="`tarjeta-comida-${persona.id}-${idComida(comida)}`"
                   type="checkbox"
-                  class="size-5 shrink-0 cursor-pointer accent-blue-800"
+                  class="size-5 shrink-0 cursor-pointer accent-blue-800 disabled:cursor-not-allowed"
                   :checked="requestStore.tieneSeleccion(persona.id, comida)"
                   :disabled="requestStore.haySolicitudEnCurso"
                   @change="requestStore.alternarComida(persona.id, comida)"
@@ -385,7 +417,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="min-h-11 w-full rounded-lg px-3 py-2 text-sm font-semibold text-blue-800 transition-colors duration-150 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:opacity-50"
+              class="min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-blue-800 transition-colors duration-150 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
               :disabled="requestStore.haySolicitudEnCurso"
               :aria-label="`${comidas.every((comida) => requestStore.tieneSeleccion(persona.id, comida)) ? 'Quitar todas las comidas de' : 'Seleccionar todas las comidas para'} ${nombreCompleto(persona)}`"
               @click="requestStore.alternarTodasLasComidasDePersona(persona.id)"
@@ -395,7 +427,7 @@ onUnmounted(() => {
             <button
               v-if="residentesAgregadosIds.has(persona.id)"
               type="button"
-              class="min-h-11 w-full rounded-lg px-3 py-2 text-sm font-semibold text-red-900 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 motion-reduce:transition-none disabled:opacity-50"
+              class="min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-red-900 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50"
               :disabled="requestStore.haySolicitudEnCurso"
               :aria-label="`Quitar a ${nombreCompleto(persona)} del borrador y eliminar sus comidas seleccionadas`"
               @click="requestStore.quitarResidente(persona.id)"
@@ -406,5 +438,183 @@ onUnmounted(() => {
         </div>
       </template>
     </section>
+
+    <form class="grid gap-5" novalidate @submit.prevent="confirmarPedido">
+      <section class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="titulo-periodo">
+        <div>
+          <h2 id="titulo-periodo" class="text-xl font-bold text-slate-950">Período del pedido</h2>
+          <p class="mt-1 text-sm text-slate-700">
+            Horario de corte: {{ configurationStore.horarioCorte }} del día anterior. Hoy no está disponible.
+          </p>
+        </div>
+
+        <div class="grid gap-4 min-[768px]:grid-cols-2">
+          <div class="grid content-start gap-1.5">
+            <label for="periodicidad-pedido" class="text-sm font-semibold text-slate-900">Periodicidad</label>
+            <select
+              id="periodicidad-pedido"
+              :value="requestStore.periodicidad"
+              :disabled="!requestStore.configuracionDisponible || requestStore.enviandoPedido"
+              class="min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-950 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-100"
+              @change="requestStore.cambiarPeriodicidad($event.target.value)"
+            >
+              <option value="diaria">Diaria</option>
+              <option value="semanal">Semanal</option>
+              <option value="mensual">Mensual</option>
+            </select>
+          </div>
+
+          <div class="grid content-start gap-1.5">
+            <label for="fecha-inicio-pedido" class="text-sm font-semibold text-slate-900">Fecha de inicio</label>
+            <input
+              id="fecha-inicio-pedido"
+              type="date"
+              required
+              :value="requestStore.fechaInicio"
+              :min="requestStore.primeraFechaDisponible || undefined"
+              :disabled="!requestStore.configuracionDisponible || requestStore.enviandoPedido"
+              :aria-invalid="Boolean(requestStore.errorFechaInicio)"
+              aria-describedby="ayuda-fecha-inicio error-fecha-inicio"
+              class="min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-950 focus-visible:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-100"
+              @change="requestStore.cambiarFechaInicio($event.target.value)"
+            />
+            <p id="ayuda-fecha-inicio" class="text-sm text-slate-600">
+              Elegí una fecha desde el {{ formatearFecha(requestStore.primeraFechaDisponible) || '—' }}.
+            </p>
+            <p
+              v-if="requestStore.errorFechaInicio"
+              id="error-fecha-inicio"
+              class="text-sm font-medium text-red-800"
+              role="alert"
+            >
+              {{ requestStore.errorFechaInicio }}
+            </p>
+            <span v-else id="error-fecha-inicio" class="sr-only">Sin errores de validación.</span>
+            <p v-if="requestStore.fechaInicioDisponible && fechaLimiteTexto" class="text-sm font-medium text-slate-700">
+              {{ fechaLimiteTexto }}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="titulo-vista-previa">
+        <div>
+          <h2 id="titulo-vista-previa" class="text-xl font-bold text-slate-950">Vista previa por día</h2>
+          <p class="mt-1 text-sm text-slate-700">
+            Revisá las solicitudes que se registrarían antes de confirmar.
+          </p>
+        </div>
+
+        <div v-if="requestStore.periodicidad !== 'diaria' && requestStore.fechasPeriodo.length" class="grid gap-3">
+          <p class="text-sm font-medium text-slate-800">Días del período</p>
+          <div class="flex flex-wrap gap-2" aria-label="Fechas que se incluirán o excluirán del pedido">
+            <button
+              v-for="fecha in requestStore.fechasPeriodo"
+              :key="fecha"
+              type="button"
+              class="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed"
+              :class="requestStore.fechasExcluidas.includes(fecha)
+                ? 'border-slate-400 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                : 'border-blue-300 bg-blue-50 text-blue-900 hover:border-blue-500 hover:bg-blue-100'"
+              :aria-pressed="requestStore.fechasExcluidas.includes(fecha)"
+              :aria-label="`${obtenerDiaSemanaCorto(fecha)} ${formatearFecha(fecha)}: ${requestStore.fechasExcluidas.includes(fecha) ? 'excluido' : 'incluido'}`"
+              :disabled="requestStore.enviandoPedido"
+              @click="requestStore.alternarExclusion(fecha)"
+            >
+              <span>{{ obtenerDiaSemanaCorto(fecha) }} {{ formatearFecha(fecha).slice(0, 5) }}</span>
+              <span class="rounded-full bg-white/80 px-2 py-0.5 text-sm">
+                {{ requestStore.fechasExcluidas.includes(fecha) ? 'Excluido' : 'Incluido' }}
+              </span>
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              :disabled="requestStore.enviandoPedido"
+              @click="requestStore.excluirFinesDeSemana()"
+            >
+              Excluir sábados y domingos
+            </button>
+            <button
+              type="button"
+              class="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              :disabled="requestStore.enviandoPedido || !requestStore.fechasExcluidas.length"
+              @click="requestStore.incluirTodosLosDias()"
+            >
+              Incluir todos los días
+            </button>
+          </div>
+        </div>
+
+        <div v-if="requestStore.vistaPreviaPorDia.length" class="grid gap-3 min-[768px]:grid-cols-2 min-[1025px]:grid-cols-3">
+          <article
+            v-for="dia in requestStore.vistaPreviaPorDia"
+            :key="dia.fecha"
+            class="grid content-start gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <h3 class="font-bold text-slate-950">
+                {{ obtenerDiaSemanaCorto(dia.fecha) }} {{ formatearFecha(dia.fecha) }}
+              </h3>
+              <span class="rounded-full bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700">
+                {{ dia.cantidad }} solicitudes
+              </span>
+            </div>
+
+            <ul class="grid grid-cols-2 gap-2 text-sm text-slate-800">
+              <li v-for="fila in dia.porComida" :key="fila.comida" class="rounded-lg bg-slate-50 px-3 py-2">
+                <span class="font-medium">{{ fila.comida }}:</span> {{ fila.cantidad }}
+              </li>
+            </ul>
+
+            <details class="group rounded-lg border border-slate-200">
+              <summary class="min-h-11 cursor-pointer rounded-lg px-3 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+                Ver detalle de personas y comidas
+              </summary>
+              <ul class="grid gap-2 border-t border-slate-200 p-3 text-sm text-slate-800">
+                <li
+                  v-for="(solicitud, indice) in dia.solicitudes"
+                  :key="`${dia.fecha}-${solicitud.persona.id}-${solicitud.comida}-${indice}`"
+                  class="rounded-lg bg-slate-50 px-3 py-2"
+                >
+                  {{ nombreCompleto(solicitud.persona) }} · {{ solicitud.comida }}
+                </li>
+              </ul>
+            </details>
+          </article>
+        </div>
+        <p v-else class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700" role="status">
+          {{ requestStore.fechasPeriodo.length ? 'No hay días incluidos para mostrar.' : 'Elegí una fecha disponible para ver la vista previa.' }}
+        </p>
+      </section>
+
+      <section class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-label="Confirmación del pedido">
+        <ApiErrorNotice
+          v-if="requestStore.errorEnvio"
+          :error="requestStore.errorEnvio"
+          :accion-reintentar="requestStore.confirmarPedido"
+        />
+        <ul v-if="fechasErrorCorte.length" class="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-800" aria-label="Fechas rechazadas por el horario de corte">
+          <li v-for="fila in fechasErrorCorte" :key="`${fila.fecha}-${fila.motivo}`">
+            {{ formatearFecha(fila.fecha) }}: {{ fila.motivo }}
+          </li>
+        </ul>
+        <p v-if="mensajeResultado" class="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm font-medium text-blue-900" role="status" aria-live="polite">
+          {{ mensajeResultado }}
+        </p>
+        <button
+          type="submit"
+          class="min-h-12 w-full cursor-pointer rounded-xl bg-blue-800 px-5 py-3 text-base font-semibold text-white transition-colors duration-150 hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-slate-400 min-[768px]:w-fit"
+          :disabled="!requestStore.puedeConfirmar"
+          :aria-busy="requestStore.enviandoPedido"
+        >
+          {{ requestStore.enviandoPedido ? 'Enviando pedido…' : 'Confirmar pedido' }}
+        </button>
+        <p v-if="requestStore.motivoBloqueoConfirmacion" class="text-sm text-slate-700" role="status">
+          {{ requestStore.motivoBloqueoConfirmacion }}
+        </p>
+      </section>
+    </form>
   </section>
 </template>

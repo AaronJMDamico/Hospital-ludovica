@@ -5,8 +5,17 @@ import {
   listarPersonalDelSector,
   listarTiposPersonal,
 } from '@/services/personnel'
+import { crearPedidos } from '@/services/requests'
 import { useAuthStore } from '@/stores/auth'
+import { useConfigurationStore } from '@/stores/configuration'
 import { COMIDAS_PEDIDO } from '@/request/constants'
+import {
+  esFinDeSemana,
+  fechaDisponible,
+  generarFechasPeriodo,
+  obtenerLimiteCorte,
+  obtenerPrimeraFechaDisponible,
+} from '@/request/dates'
 import {
   agregarSolicitud,
   alternarComidaParaTodos,
@@ -20,6 +29,7 @@ import {
 /** Estado compartido del borrador de pedidos del Jefe de Servicio. */
 export const useRequestStore = defineStore('request', () => {
   const authStore = useAuthStore()
+  const configurationStore = useConfigurationStore()
   const sectorId = computed(() => authStore.usuario?.sector?.id ?? null)
 
   const personalSector = ref([])
@@ -44,6 +54,14 @@ export const useRequestStore = defineStore('request', () => {
   const errorBusquedaResidentes = ref(null)
   const errorValidacionBusqueda = ref('')
 
+  const periodicidad = ref('diaria')
+  const fechaInicio = ref('')
+  const fechasExcluidas = ref([])
+  const ahora = ref(Date.now())
+  const enviandoPedido = ref(false)
+  const errorEnvio = ref(null)
+  const ultimaRespuesta = ref(null)
+
   let promesaTiposPersonal = null
   let secuenciaBusqueda = 0
 
@@ -65,10 +83,223 @@ export const useRequestStore = defineStore('request', () => {
       .filter((solicitud) => solicitud.persona)
   })
 
+  /** Solo habilita fechas cuando la configuración real del servidor ya llegó. */
+  const configuracionDisponible = computed(
+    () => Boolean(
+      configurationStore.configuracion &&
+      !configurationStore.error &&
+      /^\d{2}:\d{2}$/.test(configurationStore.configuracion.horario_corte ?? ''),
+    ),
+  )
+
+  /** Primera fecha cuyo corte todavía no venció, según el reloj local. */
+  const primeraFechaDisponible = computed(() => {
+    if (!configuracionDisponible.value) return ''
+    return obtenerPrimeraFechaDisponible(
+      configurationStore.horarioCorte,
+      new Date(ahora.value),
+    )
+  })
+
+  /** Mensaje único de validación para la fecha de inicio. */
+  const errorFechaInicio = computed(() => {
+    if (!configuracionDisponible.value) return ''
+    if (!fechaInicio.value) return 'Elegí una fecha de inicio.'
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaInicio.value)) {
+      return 'Ingresá una fecha válida.'
+    }
+    if (
+      !primeraFechaDisponible.value ||
+      fechaInicio.value < primeraFechaDisponible.value ||
+      !fechaDisponible(
+        fechaInicio.value,
+        configurationStore.horarioCorte,
+        new Date(ahora.value),
+      )
+    ) {
+      return 'La fecha elegida ya no está disponible. Elegí otra fecha.'
+    }
+    return ''
+  })
+
+  /** Indica si la fecha elegida conserva un corte vigente. */
+  const fechaInicioDisponible = computed(
+    () => configuracionDisponible.value && !errorFechaInicio.value,
+  )
+
+  /** Fechas corridas del período elegido, en orden ascendente. */
+  const fechasPeriodo = computed(() => {
+    if (!fechaInicioDisponible.value) return []
+    return generarFechasPeriodo(fechaInicio.value, periodicidad.value)
+  })
+
+  /** Última fecha inclusiva que se enviará al servidor. */
+  const fechaFin = computed(() => fechasPeriodo.value.at(-1) ?? '')
+
+  /** Fechas del período que no se excluyeron y generarán pedidos. */
+  const fechasParaCrear = computed(() =>
+    fechasPeriodo.value.filter((fecha) => !fechasExcluidas.value.includes(fecha)),
+  )
+
+  /** Fechas excluidas ordenadas según el período para el body del POST. */
+  const fechasExcluidasDelPeriodo = computed(() =>
+    fechasPeriodo.value.filter((fecha) => fechasExcluidas.value.includes(fecha)),
+  )
+
+  /** Desglose informativo por fecha, derivado de las solicitudes seleccionadas. */
+  const vistaPreviaPorDia = computed(() =>
+    fechasParaCrear.value.map((fecha) => ({
+      fecha,
+      cantidad: solicitudesOrdenadas.value.length,
+      porComida: COMIDAS_PEDIDO.map((comida) => ({
+        comida,
+        cantidad: solicitudesOrdenadas.value.filter(
+          (solicitud) => solicitud.comida === comida,
+        ).length,
+      })),
+      solicitudes: solicitudesOrdenadas.value,
+    })),
+  )
+
+  /** Límite inclusivo concreto mostrado para la fecha inicial elegida. */
+  const limiteFechaInicio = computed(() =>
+    fechaInicio.value && configuracionDisponible.value
+      ? obtenerLimiteCorte(fechaInicio.value, configurationStore.horarioCorte)
+      : null,
+  )
+
+  /** Motivo principal para no poder confirmar, sin duplicar el error de fecha. */
+  const motivoBloqueoConfirmacion = computed(() => {
+    if (!configuracionDisponible.value || errorFechaInicio.value) return ''
+    if (!fechasParaCrear.value.length) return 'Incluí al menos un día del período.'
+    if (!solicitudesOrdenadas.value.length) {
+      return 'Seleccioná al menos una comida para confirmar.'
+    }
+    return ''
+  })
+
+  /** Condiciones mínimas para enviar la carga al servidor. */
+  const puedeConfirmar = computed(
+    () => Boolean(
+      configuracionDisponible.value &&
+      fechaInicioDisponible.value &&
+      fechasParaCrear.value.length &&
+      solicitudesOrdenadas.value.length &&
+      !enviandoPedido.value,
+    ),
+  )
+
   /** Indica si hay alguna consulta de esta pantalla en curso. */
   const haySolicitudEnCurso = computed(
-    () => cargandoPersonal.value || cargandoTiposPersonal.value || cargandoBusquedaResidentes.value,
+    () => cargandoPersonal.value || cargandoTiposPersonal.value || cargandoBusquedaResidentes.value || enviandoPedido.value,
   )
+
+  /** Borra errores del envío cuando el usuario modifica el borrador. */
+  function limpiarErrorEnvio() {
+    errorEnvio.value = null
+  }
+
+  /** Define la primera fecha admisible al iniciar o reiniciar el período. */
+  function inicializarFechaInicio() {
+    if (!fechaInicio.value && primeraFechaDisponible.value) {
+      fechaInicio.value = primeraFechaDisponible.value
+    }
+  }
+
+  /** Actualiza la referencia al reloj para recalcular el horario de corte. */
+  function actualizarAhora() {
+    ahora.value = Date.now()
+    inicializarFechaInicio()
+  }
+
+  /** Cambia periodicidad y descarta exclusiones del período anterior.
+   *
+   * @param {'diaria'|'semanal'|'mensual'} valor Periodicidad elegida.
+   */
+  function cambiarPeriodicidad(valor) {
+    if (!['diaria', 'semanal', 'mensual'].includes(valor)) return
+    periodicidad.value = valor
+    fechasExcluidas.value = []
+    limpiarErrorEnvio()
+    inicializarFechaInicio()
+  }
+
+  /** Cambia la fecha inicial y reinicia las exclusiones.
+   *
+   * @param {string} valor Fecha elegida por el usuario en formato AAAA-MM-DD.
+   */
+  function cambiarFechaInicio(valor) {
+    fechaInicio.value = valor
+    fechasExcluidas.value = []
+    limpiarErrorEnvio()
+  }
+
+  /** Alterna la exclusión de un día que pertenece al período actual.
+   *
+   * @param {string} fecha Fecha en formato AAAA-MM-DD.
+   */
+  function alternarExclusion(fecha) {
+    if (periodicidad.value === 'diaria' || !fechasPeriodo.value.includes(fecha)) return
+    fechasExcluidas.value = fechasExcluidas.value.includes(fecha)
+      ? fechasExcluidas.value.filter((actual) => actual !== fecha)
+      : [...fechasExcluidas.value, fecha]
+    limpiarErrorEnvio()
+  }
+
+  /** Excluye sábado y domingo del período semanal o mensual actual. */
+  function excluirFinesDeSemana() {
+    if (periodicidad.value === 'diaria') return
+    fechasExcluidas.value = fechasPeriodo.value.filter(esFinDeSemana)
+    limpiarErrorEnvio()
+  }
+
+  /** Incluye nuevamente todos los días del período actual. */
+  function incluirTodosLosDias() {
+    fechasExcluidas.value = []
+    limpiarErrorEnvio()
+  }
+
+  /** Reinicia selecciones, Residentes y período sin descartar el personal cargado. */
+  function reiniciarBorrador() {
+    residentesAgregados.value = []
+    estadoSeleccion.value = crearEstadoSeleccion()
+    periodicidad.value = 'diaria'
+    fechasExcluidas.value = []
+    fechaInicio.value = primeraFechaDisponible.value
+    errorEnvio.value = null
+    limpiarBusquedaResidentes()
+  }
+
+  /** Crea todos los pedidos del borrador en una única solicitud.
+   *
+   * @returns {Promise<object|null>} Respuesta completa del servidor o null si falló.
+   */
+  async function confirmarPedido() {
+    if (!puedeConfirmar.value) return null
+    enviandoPedido.value = true
+    errorEnvio.value = null
+    const body = {
+      periodicidad: periodicidad.value,
+      fecha_inicio: fechaInicio.value,
+      fecha_fin: fechaFin.value,
+      fechas_excluidas: fechasExcluidasDelPeriodo.value,
+      items: solicitudesOrdenadas.value.map(({ persona, comida }) => ({
+        persona_id: persona.id,
+        tipo_comida: comida,
+      })),
+    }
+    try {
+      const respuesta = await crearPedidos(body)
+      ultimaRespuesta.value = respuesta
+      reiniciarBorrador()
+      return respuesta
+    } catch (error) {
+      errorEnvio.value = error
+      return null
+    } finally {
+      enviandoPedido.value = false
+    }
+  }
 
   /** Carga en memoria todas las páginas del personal activo del sector de sesión. */
   async function cargarPersonalDelSector() {
@@ -223,6 +454,7 @@ export const useRequestStore = defineStore('request', () => {
       return false
     }
     residentesAgregados.value = [...residentesAgregados.value, persona]
+    limpiarErrorEnvio()
     return true
   }
 
@@ -233,6 +465,7 @@ export const useRequestStore = defineStore('request', () => {
       (persona) => persona.id !== personaId,
     )
     estadoSeleccion.value = quitarSolicitudesPersona(estadoSeleccion.value, personaId)
+    limpiarErrorEnvio()
   }
 
   /** Indica si la combinación de una persona y una comida está seleccionada. */
@@ -247,6 +480,7 @@ export const useRequestStore = defineStore('request', () => {
     estadoSeleccion.value = tieneSeleccion(personaId, comida)
       ? quitarSolicitud(estadoSeleccion.value, personaId, comida)
       : agregarSolicitud(estadoSeleccion.value, persona, comida)
+    limpiarErrorEnvio()
   }
 
   /** Alterna una comida para todo el borrador siguiendo el orden visible de personas. */
@@ -257,6 +491,7 @@ export const useRequestStore = defineStore('request', () => {
       personasDelBorrador.value,
       comida,
     )
+    limpiarErrorEnvio()
   }
 
   /** Alterna las cuatro comidas de una persona en el orden del catálogo. */
@@ -264,11 +499,13 @@ export const useRequestStore = defineStore('request', () => {
     const persona = personasDelBorrador.value.find((actual) => actual.id === personaId)
     if (!persona) return
     estadoSeleccion.value = alternarTodasLasComidas(estadoSeleccion.value, persona)
+    limpiarErrorEnvio()
   }
 
   /** Limpia las selecciones y conserva el contador para mantenerlo creciente. */
   function limpiarSeleccion() {
     estadoSeleccion.value = crearEstadoSeleccion(estadoSeleccion.value.siguienteOrden)
+    limpiarErrorEnvio()
   }
 
   return {
@@ -278,6 +515,24 @@ export const useRequestStore = defineStore('request', () => {
     residentesAgregados,
     personasDelBorrador,
     solicitudesOrdenadas,
+    periodicidad,
+    fechaInicio,
+    fechaFin,
+    fechasExcluidas,
+    fechasPeriodo,
+    fechasParaCrear,
+    fechasExcluidasDelPeriodo,
+    vistaPreviaPorDia,
+    configuracionDisponible,
+    primeraFechaDisponible,
+    fechaInicioDisponible,
+    errorFechaInicio,
+    limiteFechaInicio,
+    motivoBloqueoConfirmacion,
+    puedeConfirmar,
+    enviandoPedido,
+    errorEnvio,
+    ultimaRespuesta,
     tipoResidenteId,
     cargandoPersonal,
     errorPersonal,
@@ -293,6 +548,14 @@ export const useRequestStore = defineStore('request', () => {
     errorBusquedaResidentes,
     errorValidacionBusqueda,
     haySolicitudEnCurso,
+    actualizarAhora,
+    cambiarPeriodicidad,
+    cambiarFechaInicio,
+    alternarExclusion,
+    excluirFinesDeSemana,
+    incluirTodosLosDias,
+    confirmarPedido,
+    reiniciarBorrador,
     cargarDatosIniciales,
     cargarPersonalDelSector,
     buscarResidentes,
