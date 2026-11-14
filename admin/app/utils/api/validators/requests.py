@@ -112,8 +112,7 @@ def _validar_detalle_comidas(detalle):
 def validar_creacion_pedidos(cuerpo):
     """Valida periodicidad, fechas e ítems de una creación de pedidos.
 
-    El campo ``sector_id`` se tolera por compatibilidad, pero el controller
-    siempre toma el sector del usuario autenticado y no usa ese valor.
+    El sector no forma parte del body y se obtiene del usuario autenticado.
 
     Args:
         cuerpo: Objeto JSON enviado para crear pedidos.
@@ -124,10 +123,9 @@ def validar_creacion_pedidos(cuerpo):
     if not isinstance(cuerpo, dict):
         return {}, {"cuerpo": "El cuerpo debe ser un objeto JSON."}
     errores = {}
-    permitidos = {
-        "fecha_inicio", "fecha_fin", "items", "periodicidad", "detalle",
-        "sector_id",
-    }
+    permitidos = {"fecha_inicio", "fecha_fin", "items", "periodicidad", "detalle"}
+    if "sector_id" in cuerpo:
+        errores["sector_id"] = "El sector se obtiene del usuario autenticado."
     campos_desconocidos = set(cuerpo) - permitidos
     if campos_desconocidos:
         errores["cuerpo"] = (

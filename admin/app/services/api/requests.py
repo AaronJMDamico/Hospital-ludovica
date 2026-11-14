@@ -62,32 +62,140 @@ def _exigir_sector_activo(sector_id):
 
 
 def _cargar_personal(items, sector_id):
-    """Valida y recupera el personal activo perteneciente al sector indicado."""
+    """Valida el personal y arma errores identificables por persona.
+
+    Los Residentes activos pueden incluirse desde cualquier sector. El
+    Personal Fijo debe pertenecer al sector del Jefe autenticado.
+
+    Args:
+        items: Nominaciones que se quieren cargar.
+        sector_id: Sector obtenido del usuario autenticado.
+
+    Returns:
+        Diccionario de personal indexado por ID.
+
+    Raises:
+        ErrorPedido: Si falta una persona o está inactiva, fuera de sector
+            o no es un tipo permitido.
+    """
     persona_ids = {item["persona_id"] for item in items}
     por_id = {persona.id: persona for persona in Staff.find_by_ids(persona_ids)}
     errores = {}
 
-    for indice, item in enumerate(items):
+    for item in items:
         persona_id = item["persona_id"]
         persona = por_id.get(persona_id)
-        campo = f"items[{indice}].persona_id"
         if persona is None:
-            errores[campo] = "La persona indicada no existe."
+            motivo = "La persona indicada no existe."
         elif not persona.activo:
-            errores[campo] = "No se puede incluir personal inactivo."
+            motivo = "No se puede incluir personal inactivo."
         elif persona.tipo_personal.requiere_sector:
             if persona.sector_id != sector_id:
-                errores[campo] = (
+                motivo = (
                     "El personal fijo debe pertenecer al sector del usuario."
                 )
+            else:
+                motivo = None
         elif persona.tipo_personal.nombre.casefold() != "residente":
-            errores[campo] = (
+            motivo = (
                 "Solo el personal Residente puede incluirse sin sector fijo."
             )
+        else:
+            motivo = None
+        if motivo is not None:
+            entrada = {"persona": {"id": persona_id}, "motivo": motivo}
+            if persona is not None:
+                entrada["persona"].update(
+                    {"nombre": persona.nombre, "apellido": persona.apellido}
+                )
+            errores[persona_id] = entrada
 
     if errores:
-        raise ErrorPedido(400, "Hay personas que no se pueden incluir.", errores)
+        raise ErrorPedido(
+            400,
+            "Una o más personas no pueden incluirse.",
+            {"personas": [errores[persona_id] for persona_id in sorted(errores)]},
+        )
     return por_id
+
+
+def _validar_conflictos_residentes(sector_id, fechas, items, personal, comidas,
+                                   excluir_pedido_id=None):
+    """Detecta asignaciones de comida incompatibles para Residentes.
+
+    Ejecuta una consulta conjunta para todas las personas, fechas y comidas,
+    excluye pedidos Rechazados y, durante un PUT, el pedido que se edita.
+
+    Args:
+        sector_id: Sector del Jefe que realiza la operación.
+        fechas: Fechas que cubre el pedido o período.
+        items: Nominaciones validadas.
+        personal: Personas recuperadas por ``_cargar_personal``.
+        comidas: Tipos de comida recuperados para los ítems.
+        excluir_pedido_id: Pedido editado, si la operación es un PUT.
+
+    Raises:
+        ErrorPedido: Si hay una asignación de otro sector para la misma
+            persona, fecha y comida.
+    """
+    residentes = [
+        item for item in items
+        if personal[item["persona_id"]].tipo_personal.es_residente()
+    ]
+    if not residentes:
+        return
+
+    objetivos = {
+        (
+            item["persona_id"],
+            fecha,
+            comidas[item["tipo_comida"]].id,
+        )
+        for item in residentes
+        for fecha in fechas
+    }
+    filas = Request.conflictos_residentes(
+        persona_ids={objetivo[0] for objetivo in objetivos},
+        fechas={objetivo[1] for objetivo in objetivos},
+        comida_ids={objetivo[2] for objetivo in objetivos},
+        sector_id=sector_id,
+        excluir_pedido_id=excluir_pedido_id,
+    )
+    conflictos = []
+    for (
+        persona_id, nombre, apellido, fecha, comida_id, tipo_comida,
+        otro_sector_id, otro_sector_nombre,
+    ) in filas:
+        if (persona_id, fecha, comida_id) not in objetivos:
+            continue
+        conflictos.append(
+            {
+                "persona": {
+                    "id": persona_id,
+                    "nombre": nombre,
+                    "apellido": apellido,
+                },
+                "fecha": fecha.isoformat(),
+                "tipo_comida": tipo_comida,
+                "sector": {
+                    "id": otro_sector_id,
+                    "nombre": otro_sector_nombre,
+                },
+            }
+        )
+    conflictos.sort(
+        key=lambda fila: (
+            fila["fecha"], fila["persona"]["apellido"].casefold(),
+            fila["persona"]["nombre"].casefold(), fila["persona"]["id"],
+            fila["tipo_comida"], fila["sector"]["id"],
+        )
+    )
+    if conflictos:
+        raise ErrorPedido(
+            409,
+            "Una o más personas residentes ya tienen asignada esa comida en la fecha indicada.",
+            {"residentes": conflictos},
+        )
 
 
 def _cargar_comidas(items):
@@ -265,9 +373,9 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
         ErrorPedido: Si la solicitud es inválida o hay fechas ocupadas.
     """
     validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin)
-    _exigir_sector_activo(sector_id)
     personal = _cargar_personal(items, sector_id)
     comidas = _cargar_comidas(items)
+    _exigir_sector_activo(sector_id)
     dias = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
 
     conflictos = Request.conflictos_por_fecha(sector_id, dias)
@@ -282,6 +390,9 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
                 ]
             },
         )
+    _validar_conflictos_residentes(
+        sector_id, dias, items, personal, comidas
+    )
 
     pedidos = []
     try:
@@ -330,8 +441,28 @@ def exigir_pedido_modificable(sector_id, pedido_id):
     return pedido
 
 
-def actualizar_pedido(actor, sector_id, pedido_id, items):
-    """Reemplaza ítems de un pedido confirmado y recalcula sus condiciones."""
+def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
+    """Reemplaza ítems de un pedido confirmado y recalcula sus condiciones.
+
+    Valida el personal y las asignaciones cruzadas de Residentes antes de
+    vaciar o modificar los detalles del pedido.
+
+    Args:
+        actor: Usuario autenticado que actualiza el pedido.
+        sector_id: Sector obtenido del usuario autenticado.
+        pedido_id: Identificador del pedido que se reemplaza.
+        items: Nominaciones nuevas para la fecha del pedido.
+        fecha: Fecha opcional enviada por el cliente para contrastar.
+
+    Returns:
+        Pedido actualizado con sus relaciones cargadas.
+
+    Raises:
+        ErrorPedido: Si el pedido no es modificable, los datos son inválidos
+            o existe un conflicto de asignación.
+    """
+    personal = _cargar_personal(items, sector_id)
+    comidas = _cargar_comidas(items)
     _exigir_sector_activo(sector_id)
     pedido = Request.find_by_id_locked(pedido_id, sector_id)
     if pedido is None:
@@ -340,9 +471,20 @@ def actualizar_pedido(actor, sector_id, pedido_id, items):
         raise ErrorPedido(
             409, "Solo se pueden modificar pedidos en estado Confirmado."
         )
-
-    personal = _cargar_personal(items, sector_id)
-    comidas = _cargar_comidas(items)
+    if fecha is not None and fecha != pedido.fecha:
+        raise ErrorPedido(
+            400,
+            "La fecha enviada no coincide con la del pedido.",
+            {"fecha": "La fecha enviada no coincide con la del pedido."},
+        )
+    _validar_conflictos_residentes(
+        sector_id,
+        [pedido.fecha],
+        items,
+        personal,
+        comidas,
+        excluir_pedido_id=pedido.id,
+    )
     anteriores = [
         {"persona_id": d.persona_id, "tipo_comida_id": d.tipo_comida_id}
         for d in pedido.detalles
