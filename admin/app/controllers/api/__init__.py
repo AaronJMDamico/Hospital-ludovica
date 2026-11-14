@@ -4,12 +4,15 @@ Expone rutas públicas de verificación. La autenticación de la API
 
 
 from flask import Blueprint, jsonify, request
-
 from app.services.api.configuration import obtener_configuracion_api
 from app.utils.api.errors import api_error
-from app.controllers.api import resident_lunches  # noqa: E402,F401
+
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
+
+
+from app.controllers.api import resident_lunches  # noqa: E402,F401
+
 
 MENSAJE_MANTENIMIENTO_POR_DEFECTO = (
     "El sitio se encuentra en mantenimiento. Intente nuevamente más tarde."
