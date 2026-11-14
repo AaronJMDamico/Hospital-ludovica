@@ -502,13 +502,42 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
     return [_pedido_cargado(sector_id, pedido.id) for pedido in pedidos]
 
 
-def exigir_pedido_modificable(sector_id, pedido_id):
-    """Carga el pedido con bloqueo para PUT/DELETE: 404, 403 ajeno o 409."""
+def _pedido_bloqueado_del_sector(sector_id, pedido_id):
+    """Busca un pedido bloqueado y valida que pertenezca al sector indicado.
+
+    Args:
+        sector_id: Identificador del sector autenticado.
+        pedido_id: Identificador del pedido que se busca.
+
+    Returns:
+        El pedido bloqueado para evitar cambios concurrentes.
+
+    Raises:
+        ErrorPedido: Si el pedido no existe (404) o pertenece a otro sector (403).
+    """
     pedido = Request.find_by_id_locked(pedido_id)
     if pedido is None:
         raise ErrorPedido(404, "El pedido no existe.")
     if pedido.sector_id != sector_id:
         raise ErrorPedido(403, MENSAJE_PERMISO)
+    return pedido
+
+
+def exigir_pedido_modificable(sector_id, pedido_id):
+    """Exige que el pedido exista, sea del sector y esté Confirmado.
+
+    Args:
+        sector_id: Identificador del sector autenticado.
+        pedido_id: Identificador del pedido que se valida.
+
+    Returns:
+        El pedido bloqueado que puede modificarse o eliminarse.
+
+    Raises:
+        ErrorPedido: Si no existe (404), es de otro sector (403) o su estado
+            no permite modificarlo (409).
+    """
+    pedido = _pedido_bloqueado_del_sector(sector_id, pedido_id)
     if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
         raise ErrorPedido(409, "El pedido ya fue autorizado o rechazado.")
     return pedido
@@ -531,15 +560,14 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
         Pedido actualizado con sus relaciones cargadas.
 
     Raises:
-        ErrorPedido: Si el pedido no es modificable, los datos son inválidos
-            o existe un conflicto de asignación.
+        ErrorPedido: Si los datos son inválidos, el pedido no existe (404),
+            pertenece a otro sector (403), no está Confirmado (409), venció
+            el corte (400) o existe un conflicto de asignación (409).
     """
     personal = _cargar_personal(items, sector_id)
     comidas = _cargar_comidas(items)
     _exigir_sector_activo(sector_id)
-    pedido = Request.find_by_id_locked(pedido_id, sector_id)
-    if pedido is None:
-        raise ErrorPedido(404, "El pedido no existe.")
+    pedido = _pedido_bloqueado_del_sector(sector_id, pedido_id)
     if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
         raise ErrorPedido(
             409, "Solo se pueden modificar pedidos en estado Confirmado."

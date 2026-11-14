@@ -598,13 +598,13 @@ La respuesta incluye `fecha_modificacion` en ISO 8601 UTC con `Z` (es `null` si 
 
 Actualiza las nominaciones de un pedido Confirmado. El body admite `items` y el formato alternativo `detalle`, igual que POST, pero no requiere fechas. Si llega `sector_id`, el body se rechaza con 400. El pedido debe pertenecer al sector del Jefe autenticado.
 
-Las filas existentes que siguen en el body conservan su orden de incorporación y el menú que ya tenían guardado; las filas eliminadas se quitan y las nuevas se agregan al final en el orden del body. El menú de una fila nueva se copia de la ficha actual de esa persona. Cada PUT exitoso actualiza `fecha_modificacion`, incluso si solo cambian los ítems.
+Las filas existentes que siguen en el body conservan su orden de incorporación y el menú que ya tenían guardado; las filas eliminadas se quitan y las nuevas se agregan al final en el orden del body. El menú de una fila nueva se copia de la ficha actual de esa persona. Esta regla sigue que los cambios posteriores en la ficha no alteran las solicitudes ya registradas. Cada PUT exitoso actualiza `fecha_modificacion`, incluso si solo cambian los ítems.
 
 En cada PUT se recalculan todas las condiciones `Regular`/`Excepcion` según el cupo vigente en ese momento, para cada comida por separado y en el orden de incorporación. Las primeras N solicitudes de cada comida son `Regular`; el resto, `Excepcion`. Si se quita una solicitud Regular, la primera Excepción de esa comida pasa a Regular. Los Residentes también ocupan una unidad del cupo. Sin cupo definido, todas quedan `Excepcion`. Cambiar el cupo por sí solo no altera pedidos guardados.
 
 **Respuesta 200**: el pedido actualizado con el mismo formato de detalle de `GET /api/requests/{id}`. Los ítems están en orden de incorporación.
 
-**Validaciones y orden**: 401 por token → 403 por permiso/alcance → 400 por body → 400 por persona inexistente/inactiva, Personal Fijo de otro sector o persona sin tipo permitido → validación de comida y sector activo → 404 si el pedido no existe en el sector del Jefe → 409 si el estado no es Confirmado → 400 por fecha pasada/corte vencido → 400 si una fecha opcional del body no coincide con la del pedido → 409 por conflicto de Residente en otro sector. En la consulta de conflictos se excluye el pedido que se está editando.
+**Validaciones y orden**: 401 por token → 403 por permiso o porque el Jefe no tiene sector → 400 por body → 400 por persona inexistente/inactiva, Personal Fijo de otro sector o persona sin tipo permitido → validación de comida y sector activo → 404 si el pedido no existe → 403 si pertenece a otro sector → 409 si el estado no es Confirmado → 400 por fecha pasada/corte vencido → 400 si una fecha opcional del body no coincide con la del pedido → 409 por conflicto de Residente en otro sector. En la consulta de conflictos se excluye el pedido que se está editando.
 
 Los conflictos de personas residentes se devuelven en `detalles.residentes`, con persona, fecha, comida y sector. Los errores por personas se devuelven en `detalles.personas`, con la persona y su motivo. El formato de error es el común de la API.
 
@@ -632,7 +632,7 @@ Ejemplo real de 400 por corte:
 }
 ```
 
-### Criterios de diseño no especificados
+### Criterios de diseño no especificados en el enunciado
 
 - Los pedidos Rechazados de otro sector no bloquean una solicitud de Residente; los demás estados sí.
 - El 409 por estado Autorizado/Rechazado precede al 400 por corte en PUT y DELETE.
