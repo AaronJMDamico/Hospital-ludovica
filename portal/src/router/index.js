@@ -6,6 +6,7 @@ import AppLayout from '../layouts/AppLayout.vue'
 import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
+import RequestBuilderView from '../request/views/RequestBuilderView.vue'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -42,7 +43,7 @@ const router = createRouter({
         {
           path: 'pedidos',
           name: 'jefe-pedidos',
-          component: HomeView,
+          component: RequestBuilderView,
           meta: {
             roles: [roles.jefeServicio],
             menu: { label: 'Pedidos', orden: 2 },

@@ -13,6 +13,26 @@ export function listarPersonalDelSector(sectorId, filtros = {}) {
 }
 
 /**
+ * Busca una página de personal según los filtros permitidos por la API.
+ *
+ * @param {{tipo_personal?: number|string, dni?: string, q?: string, page?: number}} filtros Filtros de tipo, identidad y paginación.
+ * @returns {Promise<{items: object[], total: number, pagina: number, paginas: number, por_pagina: number}>} Página recibida de la API.
+ */
+export function buscarPersonal(filtros = {}) {
+  return http.get('personnel', filtros)
+}
+
+/**
+ * Obtiene los tipos de personal disponibles en el catálogo.
+ *
+ * @returns {Promise<object[]>} Tipos de personal recibidos de la API.
+ */
+export async function listarTiposPersonal() {
+  const respuesta = await http.get('personnel-types')
+  return respuesta.items ?? []
+}
+
+/**
  * Obtiene los catálogos necesarios para el formulario de personal.
  *
  * @returns {Promise<{tiposMenu: object[], tiposPersonal: object[]}>} Opciones disponibles.
