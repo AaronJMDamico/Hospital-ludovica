@@ -148,6 +148,23 @@ class Request(db.Model):
             )
         ).all()
 
+    @classmethod
+    def conflictos_por_fecha(cls, sector_id: int, fechas) -> list[tuple]:
+        """Devuelve las fechas ocupadas y sus IDs para un sector.
+
+        Args:
+            sector_id: Identificador del sector autenticado.
+            fechas: Fechas del período que se quiere verificar.
+
+        Returns:
+            Tuplas ``(fecha, request_id)`` ordenadas ascendentemente.
+        """
+        return db.session.execute(
+            db.select(cls.fecha, cls.id)
+            .where(cls.sector_id == sector_id, cls.fecha.in_(fechas))
+            .order_by(cls.fecha.asc(), cls.id.asc())
+        ).all()
+
     # ------------------------------------------------------------------
     # Listados y resumen del Jefe de Servicio (por sector)
     # ------------------------------------------------------------------

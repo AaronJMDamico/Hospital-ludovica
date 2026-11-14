@@ -245,19 +245,42 @@ def obtener_pedido_detalle(sector_id, pedido_id):
 
 def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
                   periodicidad="diaria"):
-    """Crea un pedido por fecha según la periodicidad, en una sola transacción."""
+    """Crea todos los pedidos del período o ninguno.
+
+    Valida las personas y comidas, consulta en una sola operación todos los
+    conflictos del sector y persiste el período dentro de una transacción.
+
+    Args:
+        actor: Usuario autenticado que registra los pedidos.
+        sector_id: Sector obtenido del usuario autenticado.
+        fecha_inicio: Primer día del período, inclusive.
+        fecha_fin: Último día del período, inclusive.
+        items: Nominaciones comunes a cada fecha del período.
+        periodicidad: Tipo de período solicitado.
+
+    Returns:
+        Pedidos creados con sus relaciones cargadas.
+
+    Raises:
+        ErrorPedido: Si la solicitud es inválida o hay fechas ocupadas.
+    """
     validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin)
     _exigir_sector_activo(sector_id)
     personal = _cargar_personal(items, sector_id)
     comidas = _cargar_comidas(items)
     dias = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
 
-    existentes = Request.fechas_existentes(sector_id, dias)
-    if existentes:
+    conflictos = Request.conflictos_por_fecha(sector_id, dias)
+    if conflictos:
         raise ErrorPedido(
             409,
-            "Ya existe un pedido para una o más fechas del rango.",
-            {"fechas": [fecha.isoformat() for fecha in existentes]},
+            "Ya existe un pedido del sector para una o más fechas del período.",
+            {
+                "fechas": [
+                    {"fecha": fecha.isoformat(), "request_id": pedido_id}
+                    for fecha, pedido_id in conflictos
+                ]
+            },
         )
 
     pedidos = []
@@ -273,9 +296,24 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
                     {"fecha": fecha.isoformat(), "cantidad_detalles": len(items)},
                 )
     except IntegrityError as exc:
+        conflictos = Request.conflictos_por_fecha(sector_id, dias)
+        if conflictos:
+            detalles = {
+                "fechas": [
+                    {"fecha": fecha.isoformat(), "request_id": pedido_id}
+                    for fecha, pedido_id in conflictos
+                ]
+            }
+            mensaje = (
+                "Ya existe un pedido del sector para una o más fechas del período."
+            )
+        else:
+            detalles = None
+            mensaje = "El pedido entra en conflicto con otro pedido o detalle existente."
         raise ErrorPedido(
             409,
-            "El pedido entra en conflicto con otro pedido o detalle existente.",
+            mensaje,
+            detalles,
         ) from exc
     return [_pedido_cargado(sector_id, pedido.id) for pedido in pedidos]
 
