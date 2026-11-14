@@ -11,6 +11,7 @@ import { listarTodosLosCupos } from '@/services/quotas'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigurationStore } from '@/stores/configuration'
 import { COMIDAS_PEDIDO } from '@/request/constants'
+import { interpretarConflictoPedido } from '@/request/conflicts'
 import { calcularEstimacion, prepararResultadoDefinitivo } from '@/request/quota'
 import {
   esFinDeSemana,
@@ -70,6 +71,7 @@ export const useRequestStore = defineStore('request', () => {
   const ahora = ref(Date.now())
   const enviandoPedido = ref(false)
   const errorEnvio = ref(null)
+  const conflictoSolicitud = ref(null)
   const ultimaRespuesta = ref(null)
 
   let promesaTiposPersonal = null
@@ -297,6 +299,7 @@ export const useRequestStore = defineStore('request', () => {
     if (!puedeConfirmar.value) return null
     enviandoPedido.value = true
     errorEnvio.value = null
+    conflictoSolicitud.value = null
     const body = {
       periodicidad: periodicidad.value,
       fecha_inicio: fechaInicio.value,
@@ -313,7 +316,12 @@ export const useRequestStore = defineStore('request', () => {
       reiniciarBorrador()
       return respuesta
     } catch (error) {
-      errorEnvio.value = error
+      if (error?.status === 409) {
+        conflictoSolicitud.value = interpretarConflictoPedido(error)
+        errorEnvio.value = null
+      } else {
+        errorEnvio.value = error
+      }
       return null
     } finally {
       enviandoPedido.value = false
@@ -576,6 +584,14 @@ export const useRequestStore = defineStore('request', () => {
     ultimaRespuesta.value = null
   }
 
+  /** Limpia el panel de conflicto sin modificar el borrador de pedidos.
+   *
+   * @returns {void} No devuelve ningún valor.
+   */
+  function limpiarConflictoSolicitud() {
+    conflictoSolicitud.value = null
+  }
+
   return {
     sectorId,
     COMIDAS_PEDIDO,
@@ -610,6 +626,7 @@ export const useRequestStore = defineStore('request', () => {
     puedeConfirmar,
     enviandoPedido,
     errorEnvio,
+    conflictoSolicitud,
     ultimaRespuesta,
     tipoResidenteId,
     cargandoPersonal,
@@ -636,6 +653,7 @@ export const useRequestStore = defineStore('request', () => {
     cargarCupos,
     cargarTiposMenu,
     cerrarResultado,
+    limpiarConflictoSolicitud,
     reiniciarBorrador,
     cargarDatosIniciales,
     cargarPersonalDelSector,

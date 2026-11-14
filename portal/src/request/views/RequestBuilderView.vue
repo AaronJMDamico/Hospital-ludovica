@@ -1,10 +1,12 @@
 <script setup>
 /** Presenta el borrador de comidas del sector y permite incorporar Residentes. */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import EmptyState from '@/components/alert/EmptyState.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
 import { COMIDAS_PEDIDO } from '@/request/constants'
+import { rutaEdicionPedido } from '@/request/routes'
 import { crearFechaLocal, formatearFecha, obtenerDiaSemanaCorto } from '@/request/dates'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigurationStore } from '@/stores/configuration'
@@ -16,6 +18,7 @@ const configurationStore = useConfigurationStore()
 const comidas = COMIDAS_PEDIDO
 const textoBusqueda = ref('')
 const tituloResultadoRef = ref(null)
+const tituloConflictoRef = ref(null)
 const debounceMs = 350
 let temporizadorBusqueda = null
 let temporizadorReloj = null
@@ -169,6 +172,23 @@ function nombreCompleto(persona) {
   return `${persona.apellido}, ${persona.nombre}`
 }
 
+/** Uniforma visualmente los nombres de tipos de personal recibidos de distintas consultas.
+ *
+ * @param {string|undefined} nombre Nombre registrado en la ficha.
+ * @returns {string} Nombre con iniciales en mayúscula, solo para presentación.
+ */
+function nombreTipoPersonal(nombre) {
+  return String(nombre ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(
+      (palabra) =>
+        palabra.charAt(0).toLocaleUpperCase('es-AR') + palabra.slice(1).toLocaleLowerCase('es-AR'),
+    )
+    .join(' ')
+}
+
 /** Convierte el nombre canónico de una comida en un fragmento de id HTML. */
 function idComida(comida) {
   return comida.toLocaleLowerCase('es-AR')
@@ -216,7 +236,20 @@ async function enfocarResultadoRegistrado(respuesta) {
   tituloResultadoRef.value?.focus()
 }
 
+/** Enfoca y desplaza la pantalla al conflicto de carga recién recibido.
+ *
+ * @param {object|null} conflicto Conflicto normalizado del store.
+ * @returns {Promise<void>} Se resuelve luego de enfocar su título.
+ */
+async function enfocarConflictoPedido(conflicto) {
+  if (!conflicto) return
+  await nextTick()
+  tituloConflictoRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  tituloConflictoRef.value?.focus()
+}
+
 watch(() => requestStore.ultimaRespuesta, enfocarResultadoRegistrado)
+watch(() => requestStore.conflictoSolicitud, enfocarConflictoPedido)
 
 watch(textoBusqueda, (valor) => {
   if (temporizadorBusqueda) clearTimeout(temporizadorBusqueda)
@@ -270,6 +303,76 @@ onUnmounted(() => {
         </span>
       </div>
     </header>
+
+    <section
+      v-if="requestStore.conflictoSolicitud"
+      class="grid gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800 shadow-sm sm:p-5"
+      role="alert"
+      aria-live="polite"
+      aria-labelledby="titulo-conflicto-pedido"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <h2
+          id="titulo-conflicto-pedido"
+          ref="tituloConflictoRef"
+          tabindex="-1"
+          class="text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800"
+        >
+          {{ requestStore.conflictoSolicitud.mensaje }}
+        </h2>
+        <button
+          type="button"
+          class="min-h-11 min-w-20 cursor-pointer rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-900 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800 disabled:cursor-not-allowed"
+          @click="requestStore.limpiarConflictoSolicitud()"
+        >
+          Cerrar
+        </button>
+      </div>
+
+      <template v-if="requestStore.conflictoSolicitud.tipo === 'fechas'">
+        <div
+          class="max-h-80 overflow-x-hidden overflow-y-auto rounded-lg border border-red-200 bg-white"
+          tabindex="0"
+          role="region"
+          aria-label="Fechas con pedidos existentes"
+        >
+          <ul class="grid divide-y divide-slate-200">
+            <li
+              v-for="fila in requestStore.conflictoSolicitud.fechas"
+              :key="fila.fecha"
+              class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4"
+            >
+              <span class="text-sm font-medium text-slate-900">
+                {{ obtenerDiaSemanaCorto(fila.fecha) }} {{ formatearFecha(fila.fecha) }}
+              </span>
+              <RouterLink
+                :to="rutaEdicionPedido(fila.request_id)"
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-900 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800"
+              >
+                Editar pedido
+              </RouterLink>
+            </li>
+          </ul>
+        </div>
+        <p class="text-sm text-red-900">
+          Podés editar el pedido existente de esas fechas o cambiar el período y confirmar de nuevo.
+        </p>
+      </template>
+
+      <template v-else-if="requestStore.conflictoSolicitud.tipo === 'residentes'">
+        <ul class="grid gap-2">
+          <li
+            v-for="(fila, indice) in requestStore.conflictoSolicitud.residentes"
+            :key="`${fila.fecha}-${fila.persona.id}-${fila.tipo_comida}-${fila.sector.id ?? indice}`"
+            class="rounded-lg border border-red-200 bg-white px-3 py-2 text-sm text-slate-900 sm:px-4"
+          >
+            {{ fila.persona.apellido }}, {{ fila.persona.nombre }}: {{ fila.tipo_comida }} el
+            {{ formatearFecha(fila.fecha) }} ya está asignada en {{ fila.sector.nombre }}.
+          </li>
+        </ul>
+        <p class="text-sm text-red-900">Quitá esas comidas de la selección y confirmá de nuevo.</p>
+      </template>
+    </section>
 
     <section
       v-if="requestStore.resultadoDefinitivo"
@@ -732,12 +835,7 @@ onUnmounted(() => {
                   >
                     Ver matriz completa por comida y menú
                   </summary>
-                  <div
-                    class="max-h-48 overflow-x-hidden overflow-y-auto p-3"
-                    tabindex="0"
-                    role="region"
-                    aria-label="Matriz de solicitudes por comida y tipo de menú"
-                  >
+                  <div class="p-3">
                     <dl class="grid gap-2 text-sm text-slate-800">
                       <div
                         v-for="fila in requestStore.estimacionCupos.matriz"
@@ -1096,7 +1194,8 @@ onUnmounted(() => {
                       <th scope="row" class="px-3 py-3 font-semibold text-slate-950">
                         <span class="block break-words">{{ nombreCompleto(persona) }}</span>
                         <span class="mt-1 block break-words text-[13px] font-normal text-slate-600"
-                          >DNI {{ persona.dni }} · {{ persona.tipo_personal?.nombre }}</span
+                          >DNI {{ persona.dni }} ·
+                          {{ nombreTipoPersonal(persona.tipo_personal?.nombre) }}</span
                         >
                       </th>
                       <td class="px-2 py-3">
@@ -1195,7 +1294,9 @@ onUnmounted(() => {
                     <h3 class="font-semibold text-slate-950">{{ nombreCompleto(persona) }}</h3>
                     <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
                       <p>DNI: {{ persona.dni }}</p>
-                      <p>Tipo de personal: {{ persona.tipo_personal?.nombre }}</p>
+                      <p>
+                        Tipo de personal: {{ nombreTipoPersonal(persona.tipo_personal?.nombre) }}
+                      </p>
                     </div>
                     <p class="mt-2 text-sm text-slate-700">
                       Tipo de menú:
