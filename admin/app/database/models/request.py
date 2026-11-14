@@ -53,7 +53,10 @@ class Request(db.Model):
     )
 
     detalles = db.relationship(
-        "RequestDetail", back_populates="pedido", cascade="all, delete-orphan"
+        "RequestDetail",
+        back_populates="pedido",
+        cascade="all, delete-orphan",
+        order_by="RequestDetail.id",
     )
     autorizacion = db.relationship(
         "Authorization", back_populates="pedido", uselist=False
