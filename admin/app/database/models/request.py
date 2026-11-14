@@ -53,7 +53,10 @@ class Request(db.Model):
     )
 
     detalles = db.relationship(
-        "RequestDetail", back_populates="pedido", cascade="all, delete-orphan"
+        "RequestDetail",
+        back_populates="pedido",
+        cascade="all, delete-orphan",
+        order_by="RequestDetail.id",
     )
     autorizacion = db.relationship(
         "Authorization", back_populates="pedido", uselist=False
@@ -145,6 +148,79 @@ class Request(db.Model):
         return db.session.scalars(
             db.select(cls.fecha).where(
                 cls.sector_id == sector_id, cls.fecha.in_(fechas)
+            )
+        ).all()
+
+    @classmethod
+    def conflictos_por_fecha(cls, sector_id: int, fechas) -> list[tuple]:
+        """Devuelve las fechas ocupadas y sus IDs para un sector.
+
+        Args:
+            sector_id: Identificador del sector autenticado.
+            fechas: Fechas del período que se quiere verificar.
+
+        Returns:
+            Tuplas ``(fecha, request_id)`` ordenadas ascendentemente.
+        """
+        return db.session.execute(
+            db.select(cls.fecha, cls.id)
+            .where(cls.sector_id == sector_id, cls.fecha.in_(fechas))
+            .order_by(cls.fecha.asc(), cls.id.asc())
+        ).all()
+
+    @classmethod
+    def conflictos_residentes(cls, persona_ids, fechas, comida_ids,
+                              sector_id: int,
+                              excluir_pedido_id: int | None = None) -> list[tuple]:
+        """Busca asignaciones cruzadas de Residentes en una consulta.
+
+        Devuelve solicitudes de las personas, fechas y comidas indicadas que
+        pertenecen a otro sector y a pedidos cuyo estado no sea Rechazado.
+
+        Args:
+            persona_ids: IDs de Residentes incluidos en la carga.
+            fechas: Fechas del período que se está validando.
+            comida_ids: IDs de comidas solicitadas.
+            sector_id: Sector del Jefe autenticado, que se excluye.
+            excluir_pedido_id: Pedido actual que se excluye durante un PUT.
+
+        Returns:
+            Tuplas con ID y nombre de la persona, fecha, IDs y nombre de la
+            comida y sector asignado.
+        """
+        from app.database.models.staff import Staff
+
+        consulta = (
+            db.select(
+                Staff.id,
+                Staff.nombre,
+                Staff.apellido,
+                cls.fecha,
+                FoodType.id,
+                FoodType.nombre,
+                Sector.id,
+                Sector.nombre,
+            )
+            .select_from(RequestDetail)
+            .join(cls, RequestDetail.pedido_id == cls.id)
+            .join(Staff, RequestDetail.persona_id == Staff.id)
+            .join(FoodType, RequestDetail.tipo_comida_id == FoodType.id)
+            .join(Sector, cls.sector_id == Sector.id)
+            .join(RequestState, cls.estado_pedido_id == RequestState.id)
+            .where(
+                Staff.id.in_(persona_ids),
+                cls.fecha.in_(fechas),
+                RequestDetail.tipo_comida_id.in_(comida_ids),
+                cls.sector_id != sector_id,
+                RequestState.nombre != "Rechazado",
+            )
+        )
+        if excluir_pedido_id is not None:
+            consulta = consulta.where(cls.id != excluir_pedido_id)
+        return db.session.execute(
+            consulta.order_by(
+                cls.fecha.asc(), Staff.apellido.asc(), Staff.nombre.asc(),
+                Staff.id.asc(), FoodType.id.asc(), Sector.id.asc(),
             )
         ).all()
 

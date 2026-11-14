@@ -110,7 +110,16 @@ def _validar_detalle_comidas(detalle):
 
 
 def validar_creacion_pedidos(cuerpo):
-    """Valida periodicidad, fechas e ítems; el sector y el menú nunca vienen del cliente."""
+    """Valida periodicidad, fechas e ítems de una creación de pedidos.
+
+    El sector no forma parte del body y se obtiene del usuario autenticado.
+
+    Args:
+        cuerpo: Objeto JSON enviado para crear pedidos.
+
+    Returns:
+        Tupla con los datos normalizados y los errores encontrados.
+    """
     if not isinstance(cuerpo, dict):
         return {}, {"cuerpo": "El cuerpo debe ser un objeto JSON."}
     errores = {}

@@ -425,12 +425,13 @@ El resumen refleja todos los resultados que coinciden con los filtros, no solo l
 
 ### POST /api/requests
 
-Crea un pedido diario por cada fecha del rango inclusivo. Se aplica la misma lista de personas y comidas a cada día. El rango puede abarcar hasta 31 días. El servidor obtiene el sector de la cuenta autenticada y completa el menú desde la ficha de cada persona; no se debe enviar `sector_id`, `tipo_menu_id` ni `condicion`.
+Crea un pedido por cada día del período inclusivo para el sector del Jefe autenticado. Un sector solo puede tener un pedido por fecha; el período se crea completo o no se crea ningún día. La fecha y el sector no se toman de un campo de sector enviado por el cliente.
 
 **Body**
 
 ```json
 {
+  "periodicidad": "diaria",
   "fecha_inicio": "2026-10-12",
   "fecha_fin": "2026-10-12",
   "items": [
@@ -439,39 +440,205 @@ Crea un pedido diario por cada fecha del rango inclusivo. Se aplica la misma lis
 }
 ```
 
-El Jefe puede incluir personal fijo activo de su sector y residentes activos sin sector. El servidor calcula `Regular` hasta cubrir el cupo del sector para esa fecha y comida; los pedidos que exceden el cupo quedan como `Excepcion`. Si no hay cupo configurado, las nominaciones quedan como `Excepcion`. Cada pedido se crea en estado `Confirmado`.
+`periodicidad` es obligatoria: `diaria` admite una fecha, `semanal` hasta 7 días y `mensual` hasta 31 días. Se aplica la misma lista de nominaciones a cada fecha. Cada objeto de `items` admite solo `persona_id` y `tipo_comida`; no se envían `tipo_menu` ni `condicion`. También se admite el formato alternativo `detalle`, con una lista de ids de personas por nombre de comida. No se admite `sector_id`: si se envía, la respuesta es 400. El sector siempre se obtiene del Jefe autenticado.
 
-**Respuesta 201**: `{ "items": [<pedido con items nominados>], "total": 1 }`. Para cada ítem se devuelven la persona, comida, menú asignado, condición y `autorizada` / `cantidad_autorizada` (ambas `null` mientras el pedido esté Confirmado).
+El servidor valida las fechas con su hora en la zona de negocio `America/Argentina/Buenos_Aires`. Para cada fecha, no se puede crear un pedido si ya pasó la fecha (`motivo`: `La fecha ya pasó.`) o si pasó el horario de corte del día anterior (`motivo`: `El horario de corte ya pasó.`). El horario de corte vigente se obtiene de la configuración (ver `GET /api/configuration`); hasta el límite inclusive se permite la operación. En un período se rechaza todo si una sola fecha está bloqueada.
 
-**Errores**: 400 si faltan campos, el rango o los ítems son inválidos, el sector está inactivo, o una persona no existe, está inactiva o no pertenece al sector permitido; 401 o 403 por autenticación o permisos; 409 si ya existe un pedido para una fecha del rango o una combinación nominada entra en conflicto.
+El Jefe puede incluir residentes activos de cualquier sector y Personal Fijo activo de su propio sector. Cada pedido se crea en estado `Confirmado`. Para cada fecha y comida, las solicitudes son `Regular` en el orden de incorporación hasta completar el cupo vigente del sector; las siguientes son `Excepcion`. Cada persona ocupa una unidad, independientemente del menú. Sin cupo definido, todas quedan `Excepcion`. El menú se copia de la ficha de la persona al crear la solicitud. Los ítems se devuelven en orden de incorporación.
+
+**Respuesta 201**: `{ "items": [<un pedido serializado por fecha>], "total": <cantidad de fechas> }`. Cada pedido incluye `id`, `sector`, `fecha_pedido`, `estado`, `fecha_creacion`, `fecha_modificacion`, `totales`, `items` y `motivo_rechazo`. Cada ítem incluye persona, comida, menú, condición y autorización; en pedidos Confirmados, `autorizada` y `cantidad_autorizada` son `null`.
+
+**Validaciones y orden**: 401 por token → 403 por permiso/alcance del Jefe → 400 por body → 400 por periodicidad/rango → 400 por fechas pasadas o corte vencido → 400 por personas inválidas → validación del sector activo → 409 por fechas ya ocupadas → 409 por conflictos de residentes. Los conflictos de fecha se consultan en conjunto y se devuelven todos, ordenados ascendentemente. Cualquier pedido existente del sector ocupa la fecha, sin importar su estado. El conflicto de residentes se refiere a la misma persona, fecha y comida asignadas a otro sector; se excluyen pedidos Rechazados.
+
+Ejemplo real de 409 por fechas ocupadas:
+
+```json
+{
+  "error": {
+    "codigo": 409,
+    "mensaje": "Ya existe un pedido del sector para una o más fechas del período.",
+    "detalles": {
+      "fechas": [
+        {"fecha": "2026-11-20", "request_id": 11},
+        {"fecha": "2026-11-21", "request_id": 12},
+        {"fecha": "2026-11-22", "request_id": 13}
+      ]
+    }
+  }
+}
+```
+
+Ejemplo real de 400 por corte:
+
+```json
+{
+  "error": {
+    "codigo": 400,
+    "mensaje": "Una o más fechas del pedido ya no están habilitadas.",
+    "detalles": {
+      "fechas": [
+        {"fecha": "2026-11-19", "motivo": "El horario de corte ya pasó."}
+      ]
+    }
+  }
+}
+```
+
+Ejemplo real de 400 por persona inactiva:
+
+```json
+{
+  "error": {
+    "codigo": 400,
+    "mensaje": "Una o más personas no pueden incluirse.",
+    "detalles": {
+      "personas": [
+        {
+          "persona": {"id": 13, "nombre": "Luz", "apellido": "Díaz"},
+          "motivo": "No se puede incluir personal inactivo."
+        }
+      ]
+    }
+  }
+}
+```
+
+Ejemplo real de 409 por Residente asignado en otro sector:
+
+```json
+{
+  "error": {
+    "codigo": 409,
+    "mensaje": "Una o más personas residentes ya tienen asignada esa comida en la fecha indicada.",
+    "detalles": {
+      "residentes": [
+        {
+          "persona": {"id": 14, "nombre": "Eva", "apellido": "Ruiz"},
+          "fecha": "2026-11-25",
+          "tipo_comida": "Almuerzo",
+          "sector": {"id": 36, "nombre": "Residentes"}
+        }
+      ]
+    }
+  }
+}
+```
+
+Si se envía `sector_id`, el body se rechaza con 400. Ejemplo real:
+
+```json
+{
+  "error": {
+    "codigo": 400,
+    "mensaje": "Solicitud inválida",
+    "detalles": {
+      "cuerpo": "El cuerpo contiene campos no permitidos: sector_id.",
+      "sector_id": "El sector se obtiene del usuario autenticado."
+    }
+  }
+}
+```
 
 ### GET /api/requests/{id}
 
-Devuelve el pedido y su detalle nominado solo si pertenece al sector del Jefe autenticado. Cada ítem incluye persona, tipo de comida, menú, condición y autorización. Si el pedido sigue Confirmado, los campos de autorización son `null`; si fue procesado, `autorizada` indica si se autorizó esa nominación y `cantidad_autorizada` vale `1` o `0`.
+Devuelve el pedido y su detalle nominado solo si pertenece al sector del Jefe autenticado. Cada ítem incluye persona, tipo de comida, menú guardado, condición y autorización. Los ítems se devuelven en orden de incorporación (`RequestDetail.id`). En un pedido Confirmado, `autorizada` y `cantidad_autorizada` son `null`; en los demás estados se serializan según el detalle de autorización.
 
-Si el pedido está `Rechazado`, incluye `motivo_rechazo` con el texto ingresado al rechazarlo. Para los pedidos rechazados antes de que el motivo fuera obligatorio, el valor es `null`.
+La respuesta incluye `fecha_modificacion` en ISO 8601 UTC con `Z` (es `null` si nunca se modificó) y `motivo_rechazo`, que es `null` salvo para un pedido Rechazado con autorización asociada.
 
-**Errores**: 401 o 403 por autenticación o permisos; 404 si el pedido no existe o pertenece a otro sector.
+**Respuesta 200 — ejemplo real de un pedido Rechazado**
+
+```json
+{
+  "id": 15,
+  "sector": {"id": 3, "nombre": "Quirofano"},
+  "fecha_pedido": "2026-11-26",
+  "estado": "Rechazado",
+  "fecha_creacion": "2026-11-14T01:59:23.332120Z",
+  "fecha_modificacion": "2026-11-14T01:59:23.380542Z",
+  "totales": {
+    "solicitadas": 2,
+    "regulares": 1,
+    "excepciones": 1,
+    "autorizadas": 0,
+    "por_tipo_comida": [
+      {"tipo_comida": "Almuerzo", "solicitadas": 2, "regulares": 1, "excepciones": 1, "autorizadas": 0, "no_autorizadas": 2}
+    ],
+    "por_tipo_menu": [
+      {"tipo_menu": "general", "solicitadas": 1, "regulares": 1, "excepciones": 0, "autorizadas": 0, "no_autorizadas": 1},
+      {"tipo_menu": "vegetariano", "solicitadas": 1, "regulares": 0, "excepciones": 1, "autorizadas": 0, "no_autorizadas": 1}
+    ]
+  },
+  "items": [
+    {
+      "id": 45,
+      "persona": {"id": 11, "dni": "99110001", "nombre": "Ana", "apellido": "Pérez", "activo": true},
+      "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
+      "tipo_menu": {"id": 1, "nombre": "general"},
+      "condicion": "Regular",
+      "autorizada": false,
+      "cantidad_autorizada": 0
+    },
+    {
+      "id": 46,
+      "persona": {"id": 12, "dni": "99110002", "nombre": "Beto", "apellido": "Alonso", "activo": true},
+      "tipo_comida": {"id": 2, "nombre": "Almuerzo"},
+      "tipo_menu": {"id": 2, "nombre": "vegetariano"},
+      "condicion": "Excepcion",
+      "autorizada": false,
+      "cantidad_autorizada": 0
+    }
+  ],
+  "motivo_rechazo": "Cupo insuficiente"
+}
+```
+
+**Validaciones y orden**: 401 por token → 403 por permiso/alcance → 403 si el pedido existe en otro sector → 404 si el pedido no existe. No valida la fecha de corte para una lectura.
 
 ### PUT /api/requests/{id}
 
-Reemplaza la lista completa de ítems de un pedido. El body tiene la misma forma `{"items": [...]}` que el POST, pero no incluye fechas. Menú y condición se vuelven a calcular con la ficha de personal y los cupos vigentes.
+Actualiza las nominaciones de un pedido Confirmado. El body admite `items` y el formato alternativo `detalle`, igual que POST, pero no requiere fechas. Si llega `sector_id`, el body se rechaza con 400. El pedido debe pertenecer al sector del Jefe autenticado.
 
-**Respuesta 200**: el pedido actualizado con sus ítems.
+Las filas existentes que siguen en el body conservan su orden de incorporación y el menú que ya tenían guardado; las filas eliminadas se quitan y las nuevas se agregan al final en el orden del body. El menú de una fila nueva se copia de la ficha actual de esa persona. Esta regla sigue que los cambios posteriores en la ficha no alteran las solicitudes ya registradas. Cada PUT exitoso actualiza `fecha_modificacion`, incluso si solo cambian los ítems.
 
-**Errores**: 400 si el body o el personal no es válido; 401 o 403 por autenticación o permisos; 404 si no existe en el sector; 409 si el pedido ya está Autorizado o Rechazado, o hay un conflicto con otra nominación.
+En cada PUT se recalculan todas las condiciones `Regular`/`Excepcion` según el cupo vigente en ese momento, para cada comida por separado y en el orden de incorporación. Las primeras N solicitudes de cada comida son `Regular`; el resto, `Excepcion`. Si se quita una solicitud Regular, la primera Excepción de esa comida pasa a Regular. Los Residentes también ocupan una unidad del cupo. Sin cupo definido, todas quedan `Excepcion`. Cambiar el cupo por sí solo no altera pedidos guardados.
+
+**Respuesta 200**: el pedido actualizado con el mismo formato de detalle de `GET /api/requests/{id}`. Los ítems están en orden de incorporación.
+
+**Validaciones y orden**: 401 por token → 403 por permiso o porque el Jefe no tiene sector → 400 por body → 400 por persona inexistente/inactiva, Personal Fijo de otro sector o persona sin tipo permitido → validación de comida y sector activo → 404 si el pedido no existe → 403 si pertenece a otro sector → 409 si el estado no es Confirmado → 400 por fecha pasada/corte vencido → 400 si una fecha opcional del body no coincide con la del pedido → 409 por conflicto de Residente en otro sector. En la consulta de conflictos se excluye el pedido que se está editando.
+
+Los conflictos de personas residentes se devuelven en `detalles.residentes`, con persona, fecha, comida y sector. Los errores por personas se devuelven en `detalles.personas`, con la persona y su motivo. El formato de error es el común de la API.
 
 ### DELETE /api/requests/{id}
 
-Elimina el pedido y sus detalles únicamente mientras su estado sea Confirmado.
+Elimina el pedido y sus detalles únicamente mientras pertenezca al sector del Jefe autenticado, esté Confirmado y no haya vencido el horario de corte de su fecha. El corte es el día anterior a la fecha del pedido, se lee de la configuración vigente y se compara con la hora del servidor en `America/Argentina/Buenos_Aires`.
 
-**Respuesta 200**
+**Respuesta 204**: cuerpo vacío.
+
+**Validaciones y orden**: 401 por token → 403 por permiso → 404 si no existe → 403 si pertenece a otro sector → 409 si está Autorizado/Rechazado → 400 si la fecha pasó o venció el corte. En consecuencia, el 409 por estado tiene prioridad sobre el 400 por corte.
+
+Ejemplo real de 400 por corte:
 
 ```json
-{"id": 12, "eliminado": true}
+{
+  "error": {
+    "codigo": 400,
+    "mensaje": "Una o más fechas del pedido ya no están habilitadas.",
+    "detalles": {
+      "fechas": [
+        {"fecha": "2026-11-26", "motivo": "El horario de corte ya pasó."}
+      ]
+    }
+  }
+}
 ```
 
-**Errores**: 401 o 403 por autenticación o permisos; 404 si no existe en el sector; 409 si ya está Autorizado o Rechazado.
+### Criterios de diseño no especificados en el enunciado
+
+- Los pedidos Rechazados de otro sector no bloquean una solicitud de Residente; los demás estados sí.
+- El 409 por estado Autorizado/Rechazado precede al 400 por corte en PUT y DELETE.
+- Los Residentes incorporados por un Jefe consumen una unidad del cupo del sector. El enunciado solo exime del cupo a los almuerzos generados por el Servicio de Alimentación; la interpretación para los demás es del equipo.
+- Los errores de dominio indican "cuáles" mediante `detalles.fechas`, `detalles.personas` y `detalles.residentes`. El enunciado no define la estructura; las descriptas arriba son del equipo.
+- El enunciado solo fija el orden 401 → 403 → reglas propias del endpoint. El orden entre las demás validaciones es del equipo y es el indicado en la sección de cada endpoint (por ejemplo, en POST el corte se valida antes que las personas y los conflictos de fecha antes que los de Residentes).
 
 ### GET /api/health
 
