@@ -1,5 +1,5 @@
 """Reglas de negocio para los pedidos nominados de los sectores."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.exc import IntegrityError
 
@@ -15,6 +15,8 @@ from app.database.models import (
 )
 from app.database.transaction import transaccion
 from app.services.audit import registrar_operacion
+from app.services.api.authorizations import ZONA_NEGOCIO
+from app.services.settings.configuration import obtener_ajustes
 from app.utils.api.decorators import MENSAJE_PERMISO
 from app.utils.api.validators.requests import MAX_DIAS_POR_PERIODICIDAD
 
@@ -22,6 +24,48 @@ ESTADO_CONFIRMADO = "Confirmado"
 CONDICION_REGULAR = "Regular"
 CONDICION_EXCEPCION = "Excepcion"
 ORDEN_COMIDAS = ("Desayuno", "Almuerzo", "Merienda", "Cena")
+
+
+def _ahora_negocio():
+    """Obtiene el momento actual en la zona de negocio ya usada por la API.
+
+    Returns:
+        Momento actual en ``ZONA_NEGOCIO``, reemplazable en las pruebas.
+    """
+    return datetime.now(ZONA_NEGOCIO)
+
+
+def _validar_fechas_habilitadas(fechas):
+    """Rechaza fechas pasadas o cuyo corte del día anterior ya venció.
+
+    Args:
+        fechas: Fechas de pedido que deben estar habilitadas.
+
+    Raises:
+        ErrorPedido: Si una o más fechas ya pasaron o superaron el corte.
+    """
+    configuracion = obtener_ajustes()
+    ahora = _ahora_negocio()
+    bloqueadas = []
+    for fecha in sorted(set(fechas)):
+        if fecha < ahora.date():
+            motivo = "La fecha ya pasó."
+        else:
+            limite = datetime.combine(
+                fecha - timedelta(days=1),
+                configuracion.horario_corte,
+                tzinfo=ahora.tzinfo,
+            )
+            if ahora <= limite:
+                continue
+            motivo = "El horario de corte ya pasó."
+        bloqueadas.append({"fecha": fecha.isoformat(), "motivo": motivo})
+    if bloqueadas:
+        raise ErrorPedido(
+            400,
+            "Una o más fechas del pedido ya no están habilitadas.",
+            {"fechas": bloqueadas},
+        )
 
 
 class ErrorPedido(Exception):
@@ -373,10 +417,11 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
         ErrorPedido: Si la solicitud es inválida o hay fechas ocupadas.
     """
     validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin)
+    dias = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
+    _validar_fechas_habilitadas(dias)
     personal = _cargar_personal(items, sector_id)
     comidas = _cargar_comidas(items)
     _exigir_sector_activo(sector_id)
-    dias = _expandir_fechas(periodicidad, fecha_inicio, fecha_fin)
 
     conflictos = Request.conflictos_por_fecha(sector_id, dias)
     if conflictos:
@@ -471,6 +516,7 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
         raise ErrorPedido(
             409, "Solo se pueden modificar pedidos en estado Confirmado."
         )
+    _validar_fechas_habilitadas([pedido.fecha])
     if fecha is not None and fecha != pedido.fecha:
         raise ErrorPedido(
             400,
@@ -500,6 +546,11 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
                 excluye_pedido_id=pedido.id, menus_guardados=menus_guardados,
             )
             pedido.modificado_por_id = actor.id
+            pedido.fecha_modificacion = (
+                _ahora_negocio()
+                .astimezone(timezone.utc)
+                .replace(tzinfo=None)
+            )
             registrar_operacion(
                 actor.id, "pedido", pedido.id, "actualizar",
                 {
@@ -524,6 +575,7 @@ def eliminar_pedido(actor, sector_id, pedido_id):
         raise ErrorPedido(
             409, "Solo se pueden eliminar pedidos en estado Confirmado."
         )
+    _validar_fechas_habilitadas([pedido.fecha])
     fecha = pedido.fecha.isoformat()
     with transaccion():
         registrar_operacion(
