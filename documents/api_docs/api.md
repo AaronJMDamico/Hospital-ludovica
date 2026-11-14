@@ -232,6 +232,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/authorizations/{request_id}` | Servicio de Alimentación | Devuelve el detalle de un pedido para su autorización. |
 | PUT | `/api/authorizations/{request_id}` | Servicio de Alimentación | Autoriza un pedido o corrige su autorización, con control de versión por `fecha_modificacion`. |
 | POST | `/api/authorizations/{request_id}/reject` | Servicio de Alimentación | Rechaza un pedido con motivo obligatorio. |
+| POST | `/api/resident-lunches` | Servicio de Alimentación | Genera los almuerzos de los residentes ya autorizados para una fecha o un rango. |
 | DELETE | `/api/requests/{id}` | Jefe de Servicio | Elimina un pedido confirmado. |
 | GET | `/api/authorized-meals` | Servicio de Alimentación y Sector Comedor | Lista las comidas autorizadas y si ya fueron entregadas. |
 | GET | `/api/authorized-meals/{person_id}` | Servicio de Alimentación y Sector Comedor | Devuelve las comidas autorizadas de una persona en una fecha. |
@@ -1130,6 +1131,59 @@ El motivo es obligatorio. Desde `Confirmado`, el pedido pasa a `Rechazado`. Desd
 La salida es el pedido en estado `Rechazado`.
 
 **Errores**: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba `Rechazado`, es de un día anterior o tiene comidas ya entregadas.
+
+### POST /api/resident-lunches
+
+Genera los almuerzos de los residentes para una fecha o un rango de fechas. Rol: Servicio de Alimentación (permiso `pedido_autorizar`). Jefe de Servicio y Sector Comedor reciben 403.
+
+Por cada residente activo y cada fecha del rango, registra un almuerzo ya autorizado en el pedido del sector Residentes de esa fecha. Si ese pedido ya existe, agrega solo los residentes que faltan. No consume cupos de ningún sector: sus solicitudes quedan como `Excepcion`. Los almuerzos aparecen en `GET /api/authorized-meals` como los de cualquier otro sector.
+
+El sector Residentes lo crea el Administrador, igual que cualquier otro sector. No tiene Jefes de Servicio ni cupos asociados.
+
+**Body**
+
+```json
+{
+  "fecha_inicio": "2026-10-12",
+  "fecha_fin": "2026-10-14",
+  "excluir_person_ids": [7]
+}
+```
+
+- `fecha_inicio`: obligatoria, formato `AAAA-MM-DD`.
+- `fecha_fin`: opcional. Si no se envía, es igual a `fecha_inicio`. El rango admite hasta 31 días.
+- `excluir_person_ids`: opcional. Lista de ids de personal que no reciben almuerzo en ninguna fecha del rango.
+
+**Reglas**
+
+- Se omite a quien ya tenga el almuerzo de esa fecha en un pedido de cualquier sector que no esté Rechazado, incluido el propio sector Residentes. Por eso una corrida repetida no genera duplicados.
+- Cada operación queda registrada en la auditoría con el usuario, la fecha y la hora.
+
+**Respuesta 201** (o 200 si todas las personas fueron omitidas)
+
+```json
+{
+  "generados": 2,
+  "fechas": ["2026-10-12", "2026-10-13"],
+  "omitidos": [
+    {"person_id": 7, "fecha": "2026-10-12", "motivo": "Excluida por la solicitud."},
+    {"person_id": 9, "fecha": "2026-10-13", "motivo": "Ya tiene el almuerzo asignado en el pedido del sector Quirofano."}
+  ]
+}
+```
+
+- `generados`: cantidad de almuerzos creados.
+- `fechas`: fechas en las que se creó o amplió un pedido del sector Residentes.
+- `omitidos`: una entrada por cada persona y fecha que no recibió almuerzo, con su motivo.
+
+**Errores**
+
+| Código | Motivo |
+|---|---|
+| 400 | Falta `fecha_inicio`, alguna fecha tiene formato inválido, `fecha_fin` es anterior a `fecha_inicio`, el rango supera 31 días, `excluir_person_ids` no es una lista de ids válida, la fecha es anterior a hoy, o no existe el sector Residentes o está inactivo. |
+| 401 | Falta el token o no es válido. |
+| 403 | El rol no es Servicio de Alimentación. |
+| 409 | El pedido del sector Residentes de alguna fecha ya existe pero no está autorizado. |
 
 
 ## 5. Cómo agregar un endpoint protegido

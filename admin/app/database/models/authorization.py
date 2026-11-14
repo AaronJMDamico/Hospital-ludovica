@@ -214,6 +214,44 @@ class Authorization(db.Model):
             db.session.rollback()
             raise
 
+    @classmethod
+    def agregar_autorizadas(cls, pedido, actor_id: int, detalle_ids: list,
+                            ahora) -> None:
+        """Agrega solicitudes ya autorizadas a un pedido, sin confirmar la transacción.
+
+        Si el pedido todavía no tiene autorización, la crea con quien opera y la
+        fecha y hora actuales. Si ya la tiene, solo agrega las solicitudes indicadas.
+        Deja un registro de auditoría con las solicitudes agregadas.
+        """
+        from app.database.models.history import OperationHistory
+
+        autorizacion = cls.por_pedido_id(pedido.id)
+        if autorizacion is None:
+            autorizacion = cls(
+                pedido_id=pedido.id,
+                usuario_id=actor_id,
+                fecha_hora=ahora,
+            )
+            db.session.add(autorizacion)
+            db.session.flush()
+
+        for detalle_id in detalle_ids:
+            db.session.add(AuthorizationDetail(
+                autorizacion_id=autorizacion.id,
+                pedido_detalle_id=detalle_id,
+                autorizada=True,
+            ))
+        db.session.flush()
+
+        OperationHistory.registrar(
+            usuario_id=actor_id,
+            entidad="pedido",
+            entidad_id=pedido.id,
+            accion="generar_almuerzos_residentes",
+            detalle={"fecha": pedido.fecha.isoformat(),
+                     "solicitudes": detalle_ids},
+        )
+
 class AuthorizationDetail(db.Model):
     """Autorización o no autorización de una solicitud nominada puntual.
 
