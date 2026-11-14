@@ -1,6 +1,6 @@
 <script setup>
 /** Presenta el borrador de comidas del sector y permite incorporar Residentes. */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import EmptyState from '@/components/alert/EmptyState.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
@@ -15,6 +15,7 @@ const authStore = useAuthStore()
 const configurationStore = useConfigurationStore()
 const comidas = COMIDAS_PEDIDO
 const textoBusqueda = ref('')
+const tituloResultadoRef = ref(null)
 const debounceMs = 350
 let temporizadorBusqueda = null
 let temporizadorReloj = null
@@ -23,12 +24,6 @@ const residentesAgregadosIds = computed(
   () => new Set(requestStore.residentesAgregados.map((persona) => persona.id)),
 )
 const sectorNombre = computed(() => authStore.usuario?.sector?.nombre ?? '')
-const mensajeResultado = computed(() => {
-  const respuesta = requestStore.ultimaRespuesta
-  if (!respuesta) return ''
-  const fechas = (respuesta.items ?? []).map((pedido) => formatearFecha(pedido.fecha_pedido))
-  return `Se registraron ${respuesta.total ?? fechas.length} pedidos${fechas.length ? `: ${fechas.join(', ')}` : ''}.`
-})
 const fechaLimiteTexto = computed(() => {
   const limite = requestStore.limiteFechaInicio
   if (!limite) return ''
@@ -186,6 +181,18 @@ function nombreMenu(tipoMenu) {
   return nombre.charAt(0).toLocaleUpperCase('es-AR') + nombre.slice(1)
 }
 
+/** Presenta la condición real del servidor con tilde en «Excepción». */
+function presentarCondicion(condicion) {
+  return condicion === 'Excepcion' ? 'Excepción' : condicion
+}
+
+/** Devuelve las clases accesibles asociadas a la condición estimada o definitiva. */
+function clasesCondicion(condicion) {
+  return presentarCondicion(condicion) === 'Regular'
+    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+    : 'border-amber-200 bg-amber-50 text-amber-900'
+}
+
 /** Ejecuta una búsqueda paginada usando el texto que está en el único campo. */
 function cambiarPaginaResidentes(pagina) {
   return requestStore.buscarResidentes(textoBusqueda.value, pagina)
@@ -196,6 +203,20 @@ async function confirmarPedido() {
   const respuesta = await requestStore.confirmarPedido()
   if (respuesta) textoBusqueda.value = ''
 }
+
+/** Lleva el foco al resultado recién registrado para anunciarlo a quien confirmó.
+ *
+ * @param {object|null} respuesta Respuesta guardada del POST o null al cerrar el panel.
+ * @returns {Promise<void>} Se resuelve después de enfocar el encabezado.
+ */
+async function enfocarResultadoRegistrado(respuesta) {
+  if (!respuesta) return
+  await nextTick()
+  tituloResultadoRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  tituloResultadoRef.value?.focus()
+}
+
+watch(() => requestStore.ultimaRespuesta, enfocarResultadoRegistrado)
 
 watch(textoBusqueda, (valor) => {
   if (temporizadorBusqueda) clearTimeout(temporizadorBusqueda)
@@ -209,6 +230,8 @@ watch(textoBusqueda, (valor) => {
 onMounted(() => {
   requestStore.actualizarAhora()
   void requestStore.cargarDatosIniciales()
+  void requestStore.cargarCupos()
+  void requestStore.cargarTiposMenu()
   temporizadorReloj = setInterval(() => requestStore.actualizarAhora(), 45000)
 })
 
@@ -247,6 +270,104 @@ onUnmounted(() => {
         </span>
       </div>
     </header>
+
+    <section
+      v-if="requestStore.resultadoDefinitivo"
+      class="grid gap-4 rounded-2xl border border-blue-200 bg-white p-5 shadow-sm sm:p-6"
+      role="status"
+      aria-live="polite"
+      aria-labelledby="titulo-pedido-registrado"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2
+            id="titulo-pedido-registrado"
+            ref="tituloResultadoRef"
+            tabindex="-1"
+            class="text-xl font-bold text-slate-950 focus-visible:outline-2 focus-visible:outline-blue-700"
+          >
+            Pedido registrado
+          </h2>
+          <p class="mt-1 text-sm text-slate-700">
+            Se registraron {{ requestStore.resultadoDefinitivo.total }} pedidos.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed"
+          aria-label="Cerrar el resultado del pedido registrado"
+          @click="requestStore.cerrarResultado()"
+        >
+          Cerrar resultado
+        </button>
+      </div>
+      <div
+        class="max-h-96 overflow-y-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        tabindex="0"
+        role="region"
+        aria-label="Pedidos registrados y condiciones definitivas"
+      >
+        <details
+          v-for="pedido in requestStore.resultadoDefinitivo.pedidos"
+          :key="pedido.id"
+          class="border-b border-slate-200 last:border-b-0"
+        >
+          <summary
+            class="grid min-h-14 cursor-pointer gap-2 px-3 py-3 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-blue-700 sm:grid-cols-[minmax(7rem,0.7fr)_minmax(0,2fr)] sm:items-center sm:px-4"
+          >
+            <span class="font-semibold text-slate-950">{{
+              formatearFecha(pedido.fecha_pedido)
+            }}</span>
+            <span class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-700">
+              <span v-for="fila in pedido.porComida" :key="fila.comida">
+                {{ fila.comida }}: {{ fila.solicitadas }} (R {{ fila.regulares }} · E
+                {{ fila.excepciones }})
+              </span>
+            </span>
+          </summary>
+          <ul class="grid gap-2 border-t border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2">
+            <li
+              v-for="(solicitud, indice) in pedido.items"
+              :key="`${pedido.id}-${solicitud.id ?? indice}`"
+              class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2"
+            >
+              <span class="text-slate-800">
+                {{ nombreCompleto(solicitud.persona) }} · {{ solicitud.tipo_comida?.nombre }} ·
+                {{ nombreMenu(solicitud.tipo_menu) }}
+              </span>
+              <span
+                class="inline-flex min-h-7 items-center gap-1 rounded-full border px-2 py-1 text-sm font-semibold"
+                :class="clasesCondicion(solicitud.condicion)"
+              >
+                <svg
+                  v-if="presentarCondicion(solicitud.condicion) === 'Regular'"
+                  class="size-4"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4 10 4 4 8-8" />
+                </svg>
+                <svg
+                  v-else
+                  class="size-4"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path stroke-linecap="round" d="M10 6v5m0 3h.01M3 17h14L10 3 3 17Z" />
+                </svg>
+                {{ presentarCondicion(solicitud.condicion) }}
+              </span>
+            </li>
+          </ul>
+        </details>
+      </div>
+    </section>
 
     <div class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(19rem,0.9fr)] xl:items-start">
       <aside
@@ -385,7 +506,7 @@ onUnmounted(() => {
 
           <section
             v-if="requestStore.periodicidad !== 'diaria' && requestStore.fechasPeriodo.length"
-            class="grid min-h-0 content-start gap-4 border-t border-slate-200 pt-4 xl:order-3 xl:overflow-y-auto"
+            class="grid min-h-0 content-start gap-4 border-t border-slate-200 pt-4 xl:order-4 xl:overflow-y-auto"
             aria-labelledby="titulo-dias-periodo"
           >
             <h2 id="titulo-dias-periodo" class="text-base font-bold text-slate-950">
@@ -497,8 +618,130 @@ onUnmounted(() => {
           </section>
         </div>
 
+        <section
+          class="order-2 grid content-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm xl:order-2 xl:min-h-0 xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none"
+          aria-labelledby="titulo-cupos-totales"
+        >
+          <div>
+            <h2 id="titulo-cupos-totales" class="text-base font-bold text-slate-950">
+              Cupo y totales por día
+            </h2>
+            <p class="mt-1 text-sm text-slate-700">
+              La misma estimación se aplica a cada día. La condición definitiva la calcula el
+              sistema al registrar el pedido.
+            </p>
+          </div>
+          <div v-if="requestStore.cargandoCupos" class="py-2">
+            <LoadingSpinner etiqueta="Cargando cupos del sector…" />
+          </div>
+          <ApiErrorNotice
+            v-else-if="requestStore.errorCupos"
+            :error="requestStore.errorCupos"
+            :accion-reintentar="requestStore.cargarCupos"
+            siempre-reintentar
+          />
+          <template v-else-if="requestStore.estimacionCupos">
+            <p
+              v-if="requestStore.comidasConExcepciones.length"
+              class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900"
+              role="status"
+            >
+              Hay excepciones:
+              <span
+                v-for="(comida, indice) in requestStore.comidasConExcepciones"
+                :key="comida.comida"
+              >
+                <span v-if="indice" aria-hidden="true"> · </span>{{ comida.comida }}:
+                {{ comida.excepciones }}
+              </span>
+            </p>
+            <div class="grid gap-2 min-[768px]:grid-cols-2 xl:grid-cols-1">
+              <article
+                v-for="comida in requestStore.estimacionCupos.porComida"
+                :key="comida.comida"
+                class="grid gap-2 rounded-xl border border-slate-200 bg-white p-3"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-semibold text-slate-950">{{ comida.comida }}</h3>
+                  <span
+                    class="rounded-full bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-800"
+                  >
+                    Cupo {{ comida.cupo }}
+                  </span>
+                </div>
+                <dl class="grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-slate-700">
+                  <div class="flex justify-between gap-2">
+                    <dt>Solicitadas</dt>
+                    <dd class="font-semibold">{{ comida.solicitadas }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt>Regulares</dt>
+                    <dd class="font-semibold text-emerald-800">{{ comida.regulares }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt>Excepciones</dt>
+                    <dd class="font-semibold text-amber-900">{{ comida.excepciones }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-2">
+                    <dt>Cupo restante</dt>
+                    <dd class="font-semibold">{{ comida.cupoRestante }}</dd>
+                  </div>
+                </dl>
+                <div
+                  class="h-2 overflow-hidden rounded-full bg-slate-200"
+                  role="progressbar"
+                  :aria-label="`Uso del cupo de ${comida.comida}`"
+                  :aria-valuemin="0"
+                  :aria-valuemax="comida.cupo || 1"
+                  :aria-valuenow="comida.regulares"
+                >
+                  <div
+                    class="h-full rounded-full bg-blue-700 transition-[width] duration-150 motion-reduce:transition-none"
+                    :style="{ width: `${comida.porcentajeUso}%` }"
+                  />
+                </div>
+                <p class="flex flex-wrap gap-x-2 text-sm text-slate-700">
+                  <template v-for="(menu, indice) in comida.porTipoMenu" :key="menu.nombre">
+                    <span v-if="indice" aria-hidden="true">·</span>
+                    <span>{{ nombreMenu({ nombre: menu.nombre }) }} {{ menu.cantidad }}</span>
+                  </template>
+                  <span v-if="!comida.porTipoMenu.length">Sin tipos de menú cargados</span>
+                </p>
+              </article>
+            </div>
+            <details class="rounded-xl border border-slate-200">
+              <summary
+                class="min-h-11 cursor-pointer px-3 py-2 text-sm font-semibold text-blue-900 hover:bg-slate-50"
+              >
+                Ver matriz completa por comida y menú
+              </summary>
+              <div
+                class="max-h-48 overflow-y-auto p-3"
+                tabindex="0"
+                role="region"
+                aria-label="Matriz de solicitudes por comida y tipo de menú"
+              >
+                <dl class="grid gap-2 text-sm text-slate-800">
+                  <div
+                    v-for="fila in requestStore.estimacionCupos.matriz"
+                    :key="fila.comida"
+                    class="grid gap-1 border-b border-slate-200 pb-2 last:border-0"
+                  >
+                    <dt class="font-semibold">{{ fila.comida }}</dt>
+                    <dd class="flex flex-wrap gap-x-3 gap-y-1">
+                      <span v-for="menu in fila.porTipoMenu" :key="menu.nombre"
+                        >{{ nombreMenu({ nombre: menu.nombre }) }}: {{ menu.cantidad }}</span
+                      >
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            </details>
+          </template>
+        </section>
+
         <form
-          class="order-4 grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:order-2 xl:rounded-none xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none"
+          class="order-4 grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:order-3 xl:rounded-none xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none"
           novalidate
           aria-label="Confirmación del pedido"
           @submit.prevent="confirmarPedido"
@@ -554,14 +797,6 @@ onUnmounted(() => {
               {{ mensaje }}
             </li>
           </ul>
-          <p
-            v-if="mensajeResultado"
-            class="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm font-medium text-blue-900"
-            role="status"
-            aria-live="polite"
-          >
-            {{ mensajeResultado }}
-          </p>
         </form>
       </aside>
 
@@ -853,7 +1088,7 @@ onUnmounted(() => {
                       </td>
                       <td v-for="comida in comidas" :key="comida" class="px-1 py-3 text-center">
                         <label
-                          class="mx-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
+                          class="relative mx-auto inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-700"
                           :class="
                             requestStore.haySolicitudEnCurso
                               ? 'cursor-not-allowed'
@@ -867,9 +1102,27 @@ onUnmounted(() => {
                             class="size-5 cursor-pointer accent-blue-800 disabled:cursor-not-allowed"
                             :checked="requestStore.tieneSeleccion(persona.id, comida)"
                             :disabled="requestStore.haySolicitudEnCurso"
-                            :aria-label="`${nombreCompleto(persona)}: ${comida}`"
+                            :aria-label="`${nombreCompleto(persona)}: ${comida}${requestStore.estimacionesPorClave[`${persona.id}:${comida}`] ? `, ${requestStore.estimacionesPorClave[`${persona.id}:${comida}`].condicion}` : ''}`"
                             @change="requestStore.alternarComida(persona.id, comida)"
                           />
+                          <span
+                            v-if="requestStore.estimacionesPorClave[`${persona.id}:${comida}`]"
+                            class="absolute right-0 top-0 flex size-4 items-center justify-center rounded-full border text-xs font-bold"
+                            :class="
+                              clasesCondicion(
+                                requestStore.estimacionesPorClave[`${persona.id}:${comida}`]
+                                  .condicion,
+                              )
+                            "
+                            aria-hidden="true"
+                          >
+                            {{
+                              requestStore.estimacionesPorClave[`${persona.id}:${comida}`]
+                                .condicion === 'Regular'
+                                ? '✓'
+                                : '!'
+                            }}
+                          </span>
                           <span class="sr-only">{{ nombreCompleto(persona) }}: {{ comida }}</span>
                         </label>
                       </td>
@@ -950,6 +1203,23 @@ onUnmounted(() => {
                         @change="requestStore.alternarComida(persona.id, comida)"
                       />
                       <span>{{ comida }}</span>
+                      <span
+                        v-if="requestStore.estimacionesPorClave[`${persona.id}:${comida}`]"
+                        class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-sm font-semibold"
+                        :class="
+                          clasesCondicion(
+                            requestStore.estimacionesPorClave[`${persona.id}:${comida}`].condicion,
+                          )
+                        "
+                      >
+                        <span aria-hidden="true">{{
+                          requestStore.estimacionesPorClave[`${persona.id}:${comida}`].condicion ===
+                          'Regular'
+                            ? '✓'
+                            : '!'
+                        }}</span>
+                        {{ requestStore.estimacionesPorClave[`${persona.id}:${comida}`].condicion }}
+                      </span>
                     </label>
                   </fieldset>
                   <button
@@ -1041,9 +1311,40 @@ onUnmounted(() => {
                 <li
                   v-for="(solicitud, indice) in dia.solicitudes"
                   :key="`${dia.fecha}-${solicitud.persona.id}-${solicitud.comida}-${indice}`"
-                  class="rounded-lg bg-white px-3 py-2"
+                  class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2"
                 >
-                  {{ nombreCompleto(solicitud.persona) }} · {{ solicitud.comida }}
+                  <span class="text-slate-800">
+                    {{ nombreCompleto(solicitud.persona) }} · {{ solicitud.comida }} ·
+                    {{ nombreMenu(solicitud.persona.tipo_menu) }}
+                  </span>
+                  <span
+                    v-if="
+                      requestStore.estimacionesPorClave[
+                        `${solicitud.persona.id}:${solicitud.comida}`
+                      ]
+                    "
+                    class="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-sm font-semibold"
+                    :class="
+                      clasesCondicion(
+                        requestStore.estimacionesPorClave[
+                          `${solicitud.persona.id}:${solicitud.comida}`
+                        ].condicion,
+                      )
+                    "
+                  >
+                    <span aria-hidden="true">{{
+                      requestStore.estimacionesPorClave[
+                        `${solicitud.persona.id}:${solicitud.comida}`
+                      ].condicion === 'Regular'
+                        ? '✓'
+                        : '!'
+                    }}</span>
+                    {{
+                      requestStore.estimacionesPorClave[
+                        `${solicitud.persona.id}:${solicitud.comida}`
+                      ].condicion
+                    }}
+                  </span>
                 </li>
               </ul>
             </details>

@@ -3,12 +3,15 @@ import { defineStore } from 'pinia'
 import {
   buscarPersonal,
   listarPersonalDelSector,
+  listarTiposMenu,
   listarTiposPersonal,
 } from '@/services/personnel'
 import { crearPedidos } from '@/services/requests'
+import { listarTodosLosCupos } from '@/services/quotas'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigurationStore } from '@/stores/configuration'
 import { COMIDAS_PEDIDO } from '@/request/constants'
+import { calcularEstimacion, prepararResultadoDefinitivo } from '@/request/quota'
 import {
   esFinDeSemana,
   fechaDisponible,
@@ -36,6 +39,13 @@ export const useRequestStore = defineStore('request', () => {
   const residentesAgregados = ref([])
   const estadoSeleccion = ref(crearEstadoSeleccion())
   const tipoResidenteId = ref(null)
+  const cuposPorComida = ref(Object.fromEntries(COMIDAS_PEDIDO.map((comida) => [comida, 0])))
+  const cargandoCupos = ref(false)
+  const errorCupos = ref(null)
+  const cuposCargados = ref(false)
+  const tiposMenu = ref([])
+  const cargandoTiposMenu = ref(false)
+  const tiposMenuCargados = ref(false)
 
   const cargandoPersonal = ref(false)
   const errorPersonal = ref(null)
@@ -83,9 +93,22 @@ export const useRequestStore = defineStore('request', () => {
       .filter((solicitud) => solicitud.persona)
   })
 
+  /** Estima condiciones y totales mientras la consulta de cupos está disponible. */
+  const estimacionCupos = computed(() => {
+    if (!cuposCargados.value || errorCupos.value) return null
+    return calcularEstimacion(solicitudesOrdenadas.value, cuposPorComida.value, tiposMenu.value)
+  })
+  const comidasConExcepciones = computed(
+    () => estimacionCupos.value?.porComida.filter((comida) => comida.excepciones > 0) ?? [],
+  )
+  const estimacionesPorClave = computed(() => estimacionCupos.value?.porClave ?? {})
+
+  /** Prepara el resultado definitivo exclusivamente con la respuesta del servidor. */
+  const resultadoDefinitivo = computed(() => prepararResultadoDefinitivo(ultimaRespuesta.value))
+
   /** Solo habilita fechas cuando la configuración real del servidor ya llegó. */
-  const configuracionDisponible = computed(
-    () => Boolean(
+  const configuracionDisponible = computed(() =>
+    Boolean(
       configurationStore.configuracion &&
       !configurationStore.error &&
       /^\d{2}:\d{2}$/.test(configurationStore.configuracion.horario_corte ?? ''),
@@ -95,10 +118,7 @@ export const useRequestStore = defineStore('request', () => {
   /** Primera fecha cuyo corte todavía no venció, según el reloj local. */
   const primeraFechaDisponible = computed(() => {
     if (!configuracionDisponible.value) return ''
-    return obtenerPrimeraFechaDisponible(
-      configurationStore.horarioCorte,
-      new Date(ahora.value),
-    )
+    return obtenerPrimeraFechaDisponible(configurationStore.horarioCorte, new Date(ahora.value))
   })
 
   /** Mensaje único de validación para la fecha de inicio. */
@@ -111,11 +131,7 @@ export const useRequestStore = defineStore('request', () => {
     if (
       !primeraFechaDisponible.value ||
       fechaInicio.value < primeraFechaDisponible.value ||
-      !fechaDisponible(
-        fechaInicio.value,
-        configurationStore.horarioCorte,
-        new Date(ahora.value),
-      )
+      !fechaDisponible(fechaInicio.value, configurationStore.horarioCorte, new Date(ahora.value))
     ) {
       return 'La fecha elegida ya no está disponible. Elegí otra fecha.'
     }
@@ -153,9 +169,8 @@ export const useRequestStore = defineStore('request', () => {
       cantidad: solicitudesOrdenadas.value.length,
       porComida: COMIDAS_PEDIDO.map((comida) => ({
         comida,
-        cantidad: solicitudesOrdenadas.value.filter(
-          (solicitud) => solicitud.comida === comida,
-        ).length,
+        cantidad: solicitudesOrdenadas.value.filter((solicitud) => solicitud.comida === comida)
+          .length,
       })),
       solicitudes: solicitudesOrdenadas.value,
     })),
@@ -179,8 +194,8 @@ export const useRequestStore = defineStore('request', () => {
   })
 
   /** Condiciones mínimas para enviar la carga al servidor. */
-  const puedeConfirmar = computed(
-    () => Boolean(
+  const puedeConfirmar = computed(() =>
+    Boolean(
       configuracionDisponible.value &&
       fechaInicioDisponible.value &&
       fechasParaCrear.value.length &&
@@ -191,7 +206,11 @@ export const useRequestStore = defineStore('request', () => {
 
   /** Indica si hay alguna consulta de esta pantalla en curso. */
   const haySolicitudEnCurso = computed(
-    () => cargandoPersonal.value || cargandoTiposPersonal.value || cargandoBusquedaResidentes.value || enviandoPedido.value,
+    () =>
+      cargandoPersonal.value ||
+      cargandoTiposPersonal.value ||
+      cargandoBusquedaResidentes.value ||
+      enviandoPedido.value,
   )
 
   /** Borra errores del envío cuando el usuario modifica el borrador. */
@@ -301,6 +320,50 @@ export const useRequestStore = defineStore('request', () => {
     }
   }
 
+  /** Carga todas las páginas de cupos del sector que determina la API.
+   *
+   * @returns {Promise<void>} Se resuelve al guardar el mapa de cupos.
+   */
+  async function cargarCupos() {
+    if (cargandoCupos.value) return
+    cargandoCupos.value = true
+    errorCupos.value = null
+    try {
+      const cupos = await listarTodosLosCupos()
+      const mapa = Object.fromEntries(COMIDAS_PEDIDO.map((comida) => [comida, 0]))
+      cupos.forEach((cupo) => {
+        const comida = typeof cupo.comida === 'string' ? cupo.comida : cupo.comida?.nombre
+        if (COMIDAS_PEDIDO.includes(comida)) mapa[comida] = Number(cupo.cantidad) || 0
+      })
+      cuposPorComida.value = mapa
+      cuposCargados.value = true
+    } catch (error) {
+      errorCupos.value = error
+      cuposCargados.value = false
+    } finally {
+      cargandoCupos.value = false
+    }
+  }
+
+  /** Consulta y cachea el catálogo de menús; el cálculo deriva los usados si falla.
+   *
+   * @returns {Promise<object[]>} Tipos de menú disponibles o una lista vacía.
+   */
+  async function cargarTiposMenu() {
+    if (tiposMenuCargados.value) return tiposMenu.value
+    if (cargandoTiposMenu.value) return tiposMenu.value
+    cargandoTiposMenu.value = true
+    try {
+      tiposMenu.value = await listarTiposMenu()
+      tiposMenuCargados.value = true
+    } catch {
+      tiposMenu.value = []
+    } finally {
+      cargandoTiposMenu.value = false
+    }
+    return tiposMenu.value
+  }
+
   /** Carga en memoria todas las páginas del personal activo del sector de sesión. */
   async function cargarPersonalDelSector() {
     const idSector = sectorId.value
@@ -325,7 +388,8 @@ export const useRequestStore = defineStore('request', () => {
       } while (pagina <= paginas)
 
       personalSector.value = personas.filter(
-        (persona) => persona.activo && persona.tipo_personal?.nombre?.toLowerCase() === 'personal fijo',
+        (persona) =>
+          persona.activo && persona.tipo_personal?.nombre?.toLowerCase() === 'personal fijo',
       )
       personalCargado.value = true
       sectorCargadoId.value = idSector
@@ -344,9 +408,7 @@ export const useRequestStore = defineStore('request', () => {
       errorTiposPersonal.value = null
       promesaTiposPersonal = listarTiposPersonal()
         .then((tipos) => {
-          const residente = tipos.find(
-            (tipo) => tipo.nombre?.trim().toLowerCase() === 'residente',
-          )
+          const residente = tipos.find((tipo) => tipo.nombre?.trim().toLowerCase() === 'residente')
           if (!residente) throw new Error('No se encontró el tipo de personal Residente.')
           tipoResidenteId.value = residente.id
           return residente.id
@@ -406,7 +468,8 @@ export const useRequestStore = defineStore('request', () => {
       busquedaResidentesRealizada.value = true
       cargandoBusquedaResidentes.value = false
       errorBusquedaResidentes.value = null
-      errorValidacionBusqueda.value = 'El DNI debe contener solo números y no superar los 10 dígitos.'
+      errorValidacionBusqueda.value =
+        'El DNI debe contener solo números y no superar los 10 dígitos.'
       return
     }
 
@@ -508,6 +571,11 @@ export const useRequestStore = defineStore('request', () => {
     limpiarErrorEnvio()
   }
 
+  /** Cierra el panel del último resultado registrado sin alterar el borrador. */
+  function cerrarResultado() {
+    ultimaRespuesta.value = null
+  }
+
   return {
     sectorId,
     COMIDAS_PEDIDO,
@@ -515,6 +583,16 @@ export const useRequestStore = defineStore('request', () => {
     residentesAgregados,
     personasDelBorrador,
     solicitudesOrdenadas,
+    cuposPorComida,
+    cargandoCupos,
+    errorCupos,
+    cuposCargados,
+    tiposMenu,
+    cargandoTiposMenu,
+    estimacionCupos,
+    comidasConExcepciones,
+    estimacionesPorClave,
+    resultadoDefinitivo,
     periodicidad,
     fechaInicio,
     fechaFin,
@@ -555,6 +633,9 @@ export const useRequestStore = defineStore('request', () => {
     excluirFinesDeSemana,
     incluirTodosLosDias,
     confirmarPedido,
+    cargarCupos,
+    cargarTiposMenu,
+    cerrarResultado,
     reiniciarBorrador,
     cargarDatosIniciales,
     cargarPersonalDelSector,

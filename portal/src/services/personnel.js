@@ -32,16 +32,22 @@ export async function listarTiposPersonal() {
   return respuesta.items ?? []
 }
 
+/** Obtiene los tipos de menú disponibles en el catálogo.
+ *
+ * @returns {Promise<object[]>} Tipos de menú recibidos de la API.
+ */
+export async function listarTiposMenu() {
+  const respuesta = await http.get('menu-types')
+  return respuesta.items ?? []
+}
+
 /**
  * Obtiene los catálogos necesarios para el formulario de personal.
  *
  * @returns {Promise<{tiposMenu: object[], tiposPersonal: object[]}>} Opciones disponibles.
  */
 export async function obtenerCatalogosPersonal() {
-  const [menus, tipos] = await Promise.all([
-    http.get('menu-types'),
-    http.get('personnel-types'),
-  ])
+  const [menus, tipos] = await Promise.all([http.get('menu-types'), http.get('personnel-types')])
   return { tiposMenu: menus.items ?? [], tiposPersonal: tipos.items ?? [] }
 }
 
