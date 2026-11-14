@@ -324,6 +324,34 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None,
             usados_por_comida[comida.id] += 1
 
 
+def _recalcular_condiciones(pedido, detalles_ordenados, comidas):
+    """Recalcula todas las condiciones con el cupo actual y el orden estable.
+
+    Args:
+        pedido: Pedido cuyos detalles se van a recalcular.
+        detalles_ordenados: Filas ordenadas por incorporación.
+        comidas: Tipos de comida incluidos en el pedido.
+
+    Returns:
+        None.
+    """
+    condiciones = {
+        CONDICION_REGULAR: _condicion(CONDICION_REGULAR),
+        CONDICION_EXCEPCION: _condicion(CONDICION_EXCEPCION),
+    }
+    capacidades = _capacidades_bloqueadas(pedido.sector_id, comidas)
+    usados_por_comida = {}
+    for detalle in detalles_ordenados:
+        comida_id = detalle.tipo_comida_id
+        cantidad_regular = usados_por_comida.get(comida_id, 0)
+        es_regular = cantidad_regular < capacidades[comida_id]
+        detalle.condicion_id = condiciones[
+            CONDICION_REGULAR if es_regular else CONDICION_EXCEPCION
+        ].id
+        if es_regular:
+            usados_por_comida[comida_id] = cantidad_regular + 1
+
+
 def _pedido_cargado(sector_id, pedido_id, ajeno_403=False):
     """Carga el pedido con sus relaciones; 404 si no existe.
 
@@ -531,19 +559,47 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
         comidas,
         excluir_pedido_id=pedido.id,
     )
+    detalles_existentes = sorted(pedido.detalles, key=lambda detalle: detalle.id)
     anteriores = [
-        {"persona_id": d.persona_id, "tipo_comida_id": d.tipo_comida_id}
-        for d in pedido.detalles
+        {"persona_id": detalle.persona_id,
+         "tipo_comida_id": detalle.tipo_comida_id}
+        for detalle in detalles_existentes
     ]
-    menus_guardados = {
-        (d.persona_id, d.tipo_comida_id): d.tipo_menu_id for d in pedido.detalles
+    por_clave = {
+        (detalle.persona_id, detalle.tipo_comida_id): detalle
+        for detalle in detalles_existentes
     }
+    claves_deseadas = {
+        (item["persona_id"], comidas[item["tipo_comida"]].id)
+        for item in items
+    }
+    conservados = [
+        detalle for detalle in detalles_existentes
+        if (detalle.persona_id, detalle.tipo_comida_id) in claves_deseadas
+    ]
+    nuevos = []
     try:
         with transaccion():
-            pedido.vaciar_detalles()
-            _crear_detalles(
-                pedido, items, personal, comidas,
-                excluye_pedido_id=pedido.id, menus_guardados=menus_guardados,
+            for detalle in detalles_existentes:
+                clave = (detalle.persona_id, detalle.tipo_comida_id)
+                if clave not in claves_deseadas:
+                    pedido.detalles.remove(detalle)
+            for item in items:
+                persona_id = item["persona_id"]
+                comida_id = comidas[item["tipo_comida"]].id
+                if (persona_id, comida_id) in por_clave:
+                    continue
+                detalle = RequestDetail(
+                    persona_id=persona_id,
+                    tipo_comida_id=comida_id,
+                    tipo_menu_id=personal[persona_id].tipo_menu_id,
+                )
+                pedido.detalles.append(detalle)
+                nuevos.append(detalle)
+            _recalcular_condiciones(
+                pedido,
+                [*conservados, *nuevos],
+                comidas,
             )
             pedido.modificado_por_id = actor.id
             pedido.fecha_modificacion = (
