@@ -2,6 +2,7 @@
 /** Lista y permite buscar personal fijo activo del sector del Jefe autenticado. */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useRequestStore } from '@/stores/request'
 import { eliminarPersonal, listarPersonalDelSector } from '@/services/personnel'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
@@ -10,6 +11,7 @@ import ConfirmModal from '@/components/modal/ConfirmModal.vue'
 import PersonnelFormModal from '@/personnel/components/PersonnelFormModal.vue'
 
 const authStore = useAuthStore()
+const requestStore = useRequestStore()
 const sector = computed(() => authStore.usuario?.sector)
 const filtros = reactive({ dni: '', q: '' })
 const paginaActual = ref(1)
@@ -82,6 +84,7 @@ function editarPersonal(persona) {
 /** Cierra el formulario y actualiza el listado luego de guardar. */
 async function finalizarGuardado() {
   formularioAbierto.value = false
+  requestStore.invalidarPersonalDelSector()
   mensajeGuardado.value = personaSeleccionada.value ? 'Los cambios se guardaron correctamente.' : 'La ficha se creó correctamente.'
   if (!personaSeleccionada.value) paginaActual.value = 1
   await cargarPersonal()
@@ -103,6 +106,7 @@ async function confirmarEliminacion() {
   errorAccion.value = null
   try {
     const respuesta = await eliminarPersonal(persona.id)
+    requestStore.invalidarPersonalDelSector()
     mensajeGuardado.value = respuesta.eliminado
       ? `La ficha de ${persona.nombre} ${persona.apellido} se eliminó definitivamente.`
       : `${persona.nombre} ${persona.apellido} tenía historial asociado; se desactivó y ya no aparecerá en el listado.`
