@@ -39,7 +39,7 @@ def validar_filtros_comidas_autorizadas(args, exigir_filtro=True):
         else:
             datos["nombre"] = nombre
 
-    for campo in ("sector_id", "tipo_comida_id"):
+    for campo in ("sector_id", "tipo_comida_id", "tipo_menu_id"):
         valor = (args.get(campo) or "").strip()
         if valor:
             if not valor.isdigit():

@@ -6,6 +6,9 @@ import AppLayout from '../layouts/AppLayout.vue'
 import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
+import QuotasView from '../quotas/views/QuotasView.vue'
+import SummariesView from '../summaries/views/SummariesView.vue'
+import ResidentLunchesView from '../resident-lunches/views/ResidentLunchesView.vue'
 import RequestBuilderView from '../request/views/RequestBuilderView.vue'
 import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
 import { RUTA_EDICION_PEDIDO } from '../request/routes'
@@ -79,6 +82,36 @@ const router = createRouter({
             roles: [roles.servicioAlimentacion],
             menu: { label: 'Pendientes de autorización', orden: 2 },
             titulo: 'Pedidos pendientes de autorización del día',
+          },
+        },
+        {
+          path: 'cupos',
+          name: 'alimentacion-cupos',
+          component: QuotasView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Cupos por sector', orden: 3 },
+            titulo: 'Administración de cupos',
+          },
+        },
+        {
+          path: 'resumenes',
+          name: 'alimentacion-resumenes',
+          component: SummariesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Resúmenes y CSV', orden: 4 },
+            titulo: 'Resúmenes y exportaciones',
+          },
+        },
+        {
+          path: 'almuerzos-residentes',
+          name: 'alimentacion-almuerzos-residentes',
+          component: ResidentLunchesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Almuerzos de residentes', orden: 5 },
+            titulo: 'Almuerzos de residentes',
           },
         },
       ],
