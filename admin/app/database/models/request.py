@@ -13,6 +13,10 @@ TEMPORALES = {"dia": "day", "semana": "week", "mes": "month"}
 ENTIDADES = {"sector", "comida", "tipo_menu", "condicion"}
 AGRUPAMIENTOS = set(TEMPORALES) | ENTIDADES
 
+# Valor interno (no es válido como filtro de la API) para las solicitudes sin
+# condición: los almuerzos de residentes generados por Alimentación.
+SIN_CONDICION = "sin_condicion"
+
 
 class Request(db.Model):
     """Pedido de comidas de un sector para una fecha determinada."""
@@ -405,8 +409,9 @@ class RequestDetail(db.Model):
         "personal.id"), nullable=False)
     tipo_menu_id = db.Column(db.Integer, db.ForeignKey(
         "tipo_menu.id"), nullable=False)
+    # None en los almuerzos de residentes: no son ni Regular ni Excepción.
     condicion_id = db.Column(
-        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=False
+        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=True
     )
 
     # ------------------------------------------------------------------
@@ -576,11 +581,11 @@ class RequestDetail(db.Model):
         )
         for _, _, _, joins, _ in dimensiones:
             for join in joins:
-                tabla, condicion = join[:2]
+                tabla, union = join[:2]  # no reutilizar el nombre "condicion"
                 externo = len(join) > 2 and join[2]
                 stmt = (
-                    stmt.outerjoin(tabla, condicion)
-                    if externo else stmt.join(tabla, condicion)
+                    stmt.outerjoin(tabla, union)
+                    if externo else stmt.join(tabla, union)
                 )
 
         if desde:
@@ -599,6 +604,8 @@ class RequestDetail(db.Model):
                     "Regular" if condicion == "regular" else "Excepcion"
                 ))
             )
+        elif condicion == SIN_CONDICION:
+            stmt = stmt.where(cls.condicion_id.is_(None))
         if persona_ids is not None:
             stmt = stmt.where(cls.persona_id.in_(persona_ids))
         if excluir_persona_ids:
