@@ -7,7 +7,7 @@ Autenticación, permisos, validación y consultas viven en
 
 from flask import Response, g, jsonify, request
 from app.controllers.api import api_bp
-from app.services.summaries import (
+from app.services.api.summaries import (
     PERMISO_RESUMEN,
     ResumenError,
     ResumenPermisoError,
