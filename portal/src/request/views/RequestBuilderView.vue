@@ -316,7 +316,7 @@ onUnmounted(() => {
           id="titulo-conflicto-pedido"
           ref="tituloConflictoRef"
           tabindex="-1"
-          class="text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800"
+          class="text-base font-bold focus:outline-none"
         >
           {{ requestStore.conflictoSolicitud.mensaje }}
         </h2>
@@ -387,7 +387,7 @@ onUnmounted(() => {
             id="titulo-pedido-registrado"
             ref="tituloResultadoRef"
             tabindex="-1"
-            class="text-xl font-bold text-slate-950 focus-visible:outline-2 focus-visible:outline-blue-700"
+            class="text-xl font-bold text-slate-950 focus:outline-none"
           >
             Pedido registrado
           </h2>

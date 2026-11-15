@@ -99,7 +99,7 @@ onUnmounted(() => {
         <h1
           ref="tituloRef"
           tabindex="-1"
-          class="m-0 text-2xl font-bold text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:text-3xl"
+          class="m-0 text-2xl font-bold text-slate-950 focus:outline-none sm:text-3xl"
         >
           {{ titulo }}
         </h1>

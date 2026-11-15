@@ -7,8 +7,12 @@ import EmptyState from '@/components/alert/EmptyState.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
 import { COMIDAS_PEDIDO } from '@/request/constants'
 import {
+  AVISO_HASTA_QUITADA,
+  ERROR_RANGO_FECHAS,
+  ajustarRangoFechas,
   obtenerVentanaPaginas,
   presentarErroresFiltros,
+  rangoFechasDescendente,
   textoRangoHistorial,
 } from '@/request/history'
 import { rutaDetallePedido } from '@/request/routes'
@@ -23,18 +27,26 @@ const requestStore = useRequestStore()
 const tituloListadoRef = ref(null)
 const listaRef = ref(null)
 const esperandoFechas = ref(false)
+const avisoHastaQuitada = ref(false)
 let temporizadorFechas = null
 
 const sectorNombre = computed(() => authStore.usuario?.sector?.nombre ?? '')
-const rangoInvalido = computed(
-  () => Boolean(historyStore.filtros.fecha_inicio && historyStore.filtros.fecha_fin) &&
-    historyStore.filtros.fecha_inicio > historyStore.filtros.fecha_fin,
+const rangoInvalido = computed(() =>
+  rangoFechasDescendente(
+    historyStore.filtros.fecha_inicio,
+    historyStore.filtros.fecha_fin,
+  ),
 )
 const erroresApi = computed(() =>
   historyStore.error?.status === 400
     ? presentarErroresFiltros(historyStore.error.detalles)
     : presentarErroresFiltros(null),
 )
+const mensajeFechaFin = computed(() => {
+  if (avisoHastaQuitada.value) return AVISO_HASTA_QUITADA
+  if (rangoInvalido.value) return ERROR_RANGO_FECHAS
+  return erroresApi.value.campos.fecha_fin
+})
 const errorApiNotice = computed(() => {
   if (!historyStore.error) return null
   if (historyStore.error.status === 400 && historyStore.error.detalles) return null
@@ -102,9 +114,24 @@ function clasesEstado(estado) {
   return clases[estado] ?? 'border-slate-200 bg-slate-50 text-slate-700'
 }
 
-/** Actualiza un filtro y carga sin repetir una consulta idéntica. */
+/** Actualiza un filtro, ajusta el rango de fechas y carga sin repetir consultas.
+ *
+ * Al cambiar «Desde» a una fecha posterior a «Hasta», descarta «Hasta» y
+ * habilita el aviso neutro. Cualquier cambio en las fechas oculta el aviso.
+ *
+ * @param {string} campo Nombre del filtro con el formato de la API.
+ * @param {string} valor Nuevo valor elegido por el usuario.
+ */
 function aplicarFiltro(campo, valor) {
-  if (!historyStore.cambiarFiltros({ [campo]: valor })) return
+  const esFecha = campo === 'fecha_inicio' || campo === 'fecha_fin'
+  const ajuste =
+    campo === 'fecha_inicio' ? ajustarRangoFechas(valor, historyStore.filtros.fecha_fin) : null
+  const nuevos = ajuste
+    ? { fecha_inicio: valor, fecha_fin: ajuste.fechaFin }
+    : { [campo]: valor }
+
+  if (!historyStore.cambiarFiltros(nuevos)) return
+  if (esFecha) avisoHastaQuitada.value = Boolean(ajuste?.aviso)
   if (temporizadorFechas) clearTimeout(temporizadorFechas)
 
   if (campo === 'fecha_inicio' || campo === 'fecha_fin') {
@@ -126,6 +153,7 @@ function aplicarFiltro(campo, valor) {
 async function limpiarFiltros() {
   if (temporizadorFechas) clearTimeout(temporizadorFechas)
   esperandoFechas.value = false
+  avisoHastaQuitada.value = false
   await historyStore.limpiarFiltros()
 }
 
@@ -196,7 +224,7 @@ onUnmounted(() => {
           <input
             :value="historyStore.filtros.fecha_inicio"
             type="date"
-            class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
+            class="min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
             :aria-invalid="Boolean(erroresApi.campos.fecha_inicio)"
             aria-describedby="error-fecha-inicio"
             @change="aplicarFiltro('fecha_inicio', $event.target.value)"
@@ -210,13 +238,19 @@ onUnmounted(() => {
           <input
             :value="historyStore.filtros.fecha_fin"
             type="date"
-            class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
+            :min="historyStore.filtros.fecha_inicio || undefined"
+            class="min-h-11 w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
             :aria-invalid="Boolean(rangoInvalido || erroresApi.campos.fecha_fin)"
-            aria-describedby="error-fecha-fin"
+            aria-describedby="mensaje-fecha-fin"
             @change="aplicarFiltro('fecha_fin', $event.target.value)"
           />
-          <span id="error-fecha-fin" class="text-sm font-normal text-red-800" aria-live="polite">
-            {{ rangoInvalido ? 'La fecha hasta no puede ser anterior a la fecha desde' : erroresApi.campos.fecha_fin }}
+          <span
+            id="mensaje-fecha-fin"
+            class="text-sm font-normal"
+            :class="avisoHastaQuitada ? 'text-blue-800' : 'text-red-800'"
+            aria-live="polite"
+          >
+            {{ mensajeFechaFin }}
           </span>
         </label>
         <label class="grid content-start gap-1.5 text-sm font-medium text-slate-800">
@@ -322,6 +356,10 @@ onUnmounted(() => {
           Pedidos del sector
         </h2>
       </div>
+
+      <p v-if="rangoInvalido" class="m-0 text-sm text-slate-700">
+        Los resultados se actualizarán cuando el rango de fechas sea válido.
+      </p>
 
       <LoadingSpinner v-if="historyStore.cargando || esperandoFechas" etiqueta="Cargando pedidos…" />
 

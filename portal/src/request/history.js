@@ -2,6 +2,44 @@
 
 const CAMPOS_FILTRO = ['fecha_inicio', 'fecha_fin', 'tipo_comida', 'tipo_menu', 'estado']
 
+/** Aviso neutro que se muestra al descartar una fecha «Hasta» anterior a «Desde». */
+export const AVISO_HASTA_QUITADA =
+  'Se quitó la fecha «Hasta» porque era anterior a «Desde».'
+
+/** Error de validación del rango cargado manualmente. */
+export const ERROR_RANGO_FECHAS = 'La fecha hasta no puede ser anterior a la fecha desde'
+
+/** Indica si «Desde» es posterior a «Hasta» con ambas fechas cargadas.
+ *
+ * Las fechas de los filtros usan el formato ISO corto ``YYYY-MM-DD``, por lo
+ * que se pueden comparar directamente como texto.
+ *
+ * @param {string} fechaInicio Fecha «Desde».
+ * @param {string} fechaFin Fecha «Hasta».
+ * @returns {boolean} ``true`` cuando ambas están cargadas y «Desde» es posterior.
+ */
+export function rangoFechasDescendente(fechaInicio, fechaFin) {
+  const desde = String(fechaInicio ?? '').trim()
+  const hasta = String(fechaFin ?? '').trim()
+  return Boolean(desde && hasta && desde > hasta)
+}
+
+/** Ajusta el rango cuando cambia «Desde».
+ *
+ * Si «Desde» pasa a ser posterior a «Hasta» con «Hasta» cargado, descarta
+ * «Hasta» y habilita el aviso neutro. Sin «Hasta», o con un rango válido, no
+ * modifica el rango.
+ *
+ * @param {string} fechaInicio Nueva fecha «Desde».
+ * @param {string} fechaFin Fecha «Hasta» vigente.
+ * @returns {{fechaFin: string, aviso: boolean}} Rango ajustado y aviso a mostrar.
+ */
+export function ajustarRangoFechas(fechaInicio, fechaFin) {
+  const hasta = String(fechaFin ?? '').trim()
+  if (!rangoFechasDescendente(fechaInicio, hasta)) return { fechaFin: hasta, aviso: false }
+  return { fechaFin: '', aviso: true }
+}
+
 /** Prepara los parámetros no vacíos aceptados por GET /api/requests.
  *
  * @param {object} filtros Filtros de la interfaz.
