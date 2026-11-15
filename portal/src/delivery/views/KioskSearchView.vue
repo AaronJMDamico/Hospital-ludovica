@@ -54,10 +54,7 @@ const errorDni = computed(() => {
   if (!/^\d+$/.test(dniBusqueda.value)) {
     return 'El DNI debe contener solo números.'
   }
-  if (dniIntentado.value) {
-    return validarDni(dniBusqueda.value)
-  }
-  return ''
+  return validarDni(dniBusqueda.value)
 })
 
 // Estado local del formulario de búsqueda por nombre o apellido
@@ -234,7 +231,7 @@ function quitarPersonaEnConflicto(personaId) {
 function abrirModalResumenTurno() {
   avisoInactividad.value = false
   modalResumenTurnoAbierto.value = true
-  void deliveryStore.cargarDatosTurno()
+  void deliveryStore.cargarDatosTurno(deliveryStore.comidaSeleccionadaId)
 }
 
 /** Ejecuta el cierre de sesión del operador de comedor tras confirmar en el modal. */
@@ -340,7 +337,7 @@ onBeforeUnmount(() => {
         </span>
         <button
           type="button"
-          class="cursor-pointer rounded bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-800 hover:bg-blue-200"
+          class="min-h-12 cursor-pointer rounded-lg bg-blue-100 px-3.5 py-2 text-xs font-bold text-blue-800 hover:bg-blue-200"
           @click="avisoInactividad = false"
         >
           Entendido
@@ -500,35 +497,15 @@ onBeforeUnmount(() => {
           />
 
           <template v-else>
-            <div>
-              <label for="kiosco-sector" class="mb-2 block text-sm font-medium text-gray-900">
-                Seleccioná el sector del hospital
-              </label>
-              <select
-                id="kiosco-sector"
-                class="block min-h-12 w-full rounded-lg border border-gray-300 bg-gray-50 p-3 text-base text-gray-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                :value="deliveryStore.sectorSeleccionadoId ?? ''"
-                :disabled="!conectado || deliveryStore.cargandoBusqueda"
-                @change="deliveryStore.buscarPorSector(Number($event.target.value))"
-              >
-                <option value="" disabled>Elegí un sector…</option>
-                <option
-                  v-for="sector in deliveryStore.sectores"
-                  :key="sector.id"
-                  :value="sector.id"
-                >
-                  {{ sector.nombre }}
-                </option>
-              </select>
-            </div>
-
             <label
-              class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-sm font-semibold text-slate-700"
+              for="kiosco-solo-pendientes"
+              class="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800"
             >
               <input
+                id="kiosco-solo-pendientes"
                 v-model="deliveryStore.soloPendientesSector"
                 type="checkbox"
-                class="size-5 accent-blue-600"
+                class="size-5 shrink-0 accent-blue-600"
               />
               <span>
                 Mostrar solo con
@@ -536,17 +513,32 @@ onBeforeUnmount(() => {
               </span>
             </label>
 
-            <BaseButton
-              type="button"
-              variant="primary"
-              full-width
-              :disabled="!conectado || !deliveryStore.sectorSeleccionadoId"
-              :loading="deliveryStore.cargandoBusqueda"
-              loading-text="Consultando sector…"
-              @click="deliveryStore.buscarPorSector()"
-            >
-              Actualizar listado del sector
-            </BaseButton>
+            <div>
+              <p class="mb-2 text-sm font-bold text-slate-900">Tocá un sector del hospital</p>
+              <div
+                class="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto pr-1"
+                role="listbox"
+                aria-label="Sectores activos"
+              >
+                <button
+                  v-for="sector in deliveryStore.sectores"
+                  :key="sector.id"
+                  type="button"
+                  role="option"
+                  :aria-selected="sector.id === deliveryStore.sectorSeleccionadoId"
+                  class="min-h-12 cursor-pointer rounded-xl border-2 px-3 py-2 text-left text-sm font-bold transition-colors focus:ring-4 focus:ring-blue-200 focus:outline-none disabled:opacity-50"
+                  :class="
+                    sector.id === deliveryStore.sectorSeleccionadoId
+                      ? 'border-blue-700 bg-blue-700 text-white'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                  "
+                  :disabled="!conectado || deliveryStore.cargandoBusqueda"
+                  @click="deliveryStore.buscarPorSector(sector.id)"
+                >
+                  {{ sector.nombre }}
+                </button>
+              </div>
+            </div>
           </template>
         </div>
       </section>
@@ -627,22 +619,18 @@ onBeforeUnmount(() => {
           }}
           para {{ deliveryStore.comidaSeleccionada.nombre }}
         </span>
-        <div class="flex flex-wrap gap-1.5">
-          <span
+        <div class="flex flex-wrap gap-2">
+          <button
             v-for="ficha in deliveryStore.personasSeleccionadas"
             :key="ficha.persona.id"
-            class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800"
+            type="button"
+            class="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-800 focus:ring-4 focus:ring-blue-200 focus:outline-none"
+            :aria-label="`Quitar a ${ficha.persona.nombreCompleto}`"
+            @click="deliveryStore.alternarSeleccionPersona(ficha)"
           >
-            {{ ficha.persona.nombreCompleto }}
-            <button
-              type="button"
-              class="cursor-pointer border-0 bg-transparent px-1 font-extrabold text-slate-400 hover:text-red-600"
-              :aria-label="`Quitar a ${ficha.persona.nombreCompleto}`"
-              @click="deliveryStore.alternarSeleccionPersona(ficha)"
-            >
-              ✕
-            </button>
-          </span>
+            <span>{{ ficha.persona.nombreCompleto }}</span>
+            <span class="font-extrabold text-slate-500" aria-hidden="true">✕</span>
+          </button>
         </div>
       </div>
 
@@ -680,13 +668,16 @@ onBeforeUnmount(() => {
     <KioskShiftSummaryModal
       :abierto="modalResumenTurnoAbierto"
       :fecha-visual="deliveryStore.fechaHoyVisual"
+      :comidas="deliveryStore.comidasConHorarios"
+      :turno-filtro-id="deliveryStore.turnoFiltroEntregasId"
       :cargando="deliveryStore.cargandoDatosTurno"
       :error="deliveryStore.errorDatosTurno"
       :resumen-dia="deliveryStore.resumenDia"
       :entregas-turno="deliveryStore.entregasTurno"
       :total-entregas-turno="deliveryStore.totalEntregasTurno"
       @cerrar="modalResumenTurnoAbierto = false"
-      @actualizar="deliveryStore.cargarDatosTurno"
+      @cambiar-turno="deliveryStore.cargarDatosTurno"
+      @actualizar="() => deliveryStore.cargarDatosTurno(deliveryStore.turnoFiltroEntregasId)"
     />
 
     <!-- Modal de confirmación para cerrar sesión desde el kiosco -->

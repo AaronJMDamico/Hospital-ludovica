@@ -77,11 +77,37 @@ const claveComida = computed(() => props.comida?.clave ?? 'almuerzo')
 /** Obtiene el nombre del menú autorizado de una persona para la comida seleccionada. */
 function menuAutorizadoDe(ficha) {
   return (
-    ficha?.comidas?.[claveComida.value]?.tipoMenu?.nombre ??
-    ficha?.tipoMenu?.nombre ??
-    'General'
+    ficha?.comidas?.[claveComida.value]?.tipoMenu?.nombre ?? ficha?.tipoMenu?.nombre ?? 'General'
   )
 }
+
+/** Calcula el conteo de viandas por tipo de menú para mostrar en el resumen previo. */
+const resumenPorMenu = computed(() => {
+  const conteo = new Map()
+  for (const ficha of props.personas) {
+    const menu = menuAutorizadoDe(ficha)
+    conteo.set(menu, (conteo.get(menu) ?? 0) + 1)
+  }
+  return Array.from(conteo.entries()).map(([nombre, cantidad]) => ({ nombre, cantidad }))
+})
+
+/** Descripción legible del responsable que quedará registrado al confirmar. */
+const resumenResponsableTexto = computed(() => {
+  if (tipoResponsable.value === 'incluida') {
+    const idElegido =
+      responsablePersonaId.value ??
+      (props.personas.length === 1 ? props.personas[0]?.persona?.id : null)
+    const encontrada = props.personas.find((f) => f.persona.id === Number(idElegido))
+    return encontrada
+      ? `${encontrada.persona.nombreCompleto} (DNI ${encontrada.persona.dni})`
+      : 'Pendiente de seleccionar'
+  }
+  const dni = terceroDni.value.trim()
+  const nombre = terceroNombre.value.trim()
+  const apellido = terceroApellido.value.trim()
+  if (!dni && !nombre && !apellido) return 'Tercero (completar DNI, nombre y apellido)'
+  return `${apellido || '—'}, ${nombre || '—'} (DNI ${dni || '—'}) · Tercero`
+})
 
 /** Reinicia los campos del formulario de responsable al abrir el modal. */
 function inicializarFormulario() {
@@ -92,6 +118,12 @@ function inicializarFormulario() {
   terceroNombre.value = ''
   terceroApellido.value = ''
   erroresTercero.value = { dni: '', nombre: '', apellido: '' }
+  errorResponsableGeneral.value = ''
+}
+
+/** Asigna la persona responsable del grupo y limpia el error de validación. */
+function seleccionarResponsableIncluido(personaId) {
+  responsablePersonaId.value = personaId
   errorResponsableGeneral.value = ''
 }
 
@@ -210,14 +242,15 @@ onBeforeUnmount(() => {
       >
         ✓
       </div>
-      <h2 class="text-2xl font-extrabold text-slate-900">
-        ¡Entrega registrada con éxito!
-      </h2>
+      <h2 class="text-2xl font-extrabold text-slate-900">¡Entrega registrada con éxito!</h2>
       <p class="mt-1 text-sm text-slate-600">
         Se registró el retiro de
-        <strong>{{ entregaExitosa.personasEntregadas?.length ?? entregaExitosa.total ?? 1 }}</strong>
+        <strong>{{
+          entregaExitosa.personasEntregadas?.length ?? entregaExitosa.total ?? 1
+        }}</strong>
         {{ (entregaExitosa.personasEntregadas?.length ?? 1) === 1 ? 'comida' : 'comidas' }}
-        del turno <strong>{{ entregaExitosa.comidaNombre }}</strong>.
+        del turno <strong>{{ entregaExitosa.comidaNombre }}</strong
+        >.
       </p>
 
       <ul
@@ -233,7 +266,9 @@ onBeforeUnmount(() => {
             <p class="font-bold text-slate-900">{{ item.nombreCompleto }}</p>
             <p class="text-xs text-slate-500">DNI {{ item.dni }} · {{ item.sectorNombre }}</p>
           </div>
-          <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800 capitalize">
+          <span
+            class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800 capitalize"
+          >
             Menú {{ item.menuNombre }}
           </span>
         </li>
@@ -291,11 +326,7 @@ onBeforeUnmount(() => {
         </ul>
       </BaseAlert>
 
-      <ApiErrorNotice
-        v-else-if="errorEntrega"
-        class="mt-4"
-        :error="errorEntrega"
-      />
+      <ApiErrorNotice v-else-if="errorEntrega" class="mt-4" :error="errorEntrega" />
 
       <!-- Resumen de personas y menú autorizado -->
       <div class="mt-4">
@@ -316,7 +347,9 @@ onBeforeUnmount(() => {
                 DNI {{ ficha.persona.dni }} · {{ ficha.sector?.nombre ?? 'Sin sector' }}
               </p>
             </div>
-            <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 capitalize">
+            <span
+              class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 capitalize"
+            >
               ✓ {{ comida?.nombre }} · Menú {{ menuAutorizadoDe(ficha) }}
             </span>
           </li>
@@ -368,30 +401,52 @@ onBeforeUnmount(() => {
 
         <div v-if="tipoResponsable === 'incluida'" class="mt-3">
           <template v-if="esRetiroMultiple">
-            <label for="select-responsable-incluido" class="mb-1.5 block text-xs font-bold text-slate-700">
-              Elegí quién retira las comidas del grupo
-            </label>
-            <select
-              id="select-responsable-incluido"
-              v-model="responsablePersonaId"
-              class="block min-h-12 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-600 focus:outline-none"
+            <p class="mb-2 text-xs font-bold text-slate-700">
+              Tocá quién retira las comidas del grupo:
+            </p>
+            <div
+              class="grid max-h-44 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2"
+              role="radiogroup"
+              aria-label="Seleccionar persona responsable del grupo"
             >
-              <option :value="null" disabled>Seleccioná una persona del grupo…</option>
-              <option
+              <button
                 v-for="ficha in personas"
                 :key="ficha.persona.id"
-                :value="ficha.persona.id"
+                type="button"
+                role="radio"
+                :aria-checked="responsablePersonaId === ficha.persona.id"
+                class="flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left text-xs font-bold transition-colors focus:ring-4 focus:ring-blue-200 focus:outline-none"
+                :class="
+                  responsablePersonaId === ficha.persona.id
+                    ? 'border-blue-700 bg-blue-700 text-white'
+                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+                "
+                @click="seleccionarResponsableIncluido(ficha.persona.id)"
               >
-                {{ ficha.persona.nombreCompleto }} — DNI {{ ficha.persona.dni }}
-              </option>
-            </select>
+                <span>{{ ficha.persona.nombreCompleto }}</span>
+                <span
+                  class="rounded px-1.5 py-0.5 font-mono text-[11px]"
+                  :class="
+                    responsablePersonaId === ficha.persona.id
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 text-slate-700'
+                  "
+                >
+                  DNI {{ ficha.persona.dni }}
+                </span>
+              </button>
+            </div>
           </template>
           <p v-else class="text-xs font-medium text-slate-600">
-            Responsable asignado: <strong>{{ personas[0]?.persona?.nombreCompleto }}</strong>
-            (DNI {{ personas[0]?.persona?.dni }}).
+            Responsable asignado: <strong>{{ personas[0]?.persona?.nombreCompleto }}</strong> (DNI
+            {{ personas[0]?.persona?.dni }}).
           </p>
 
-          <p v-if="errorResponsableGeneral" class="mt-1.5 text-xs font-semibold text-red-600" role="alert">
+          <p
+            v-if="errorResponsableGeneral"
+            class="mt-1.5 text-xs font-semibold text-red-600"
+            role="alert"
+          >
             {{ errorResponsableGeneral }}
           </p>
         </div>
@@ -407,7 +462,12 @@ onBeforeUnmount(() => {
             :maxlength="8"
             :error="erroresTercero.dni"
             required
-            @update:model-value="(v) => (terceroDni = String(v ?? '').replace(/\D+/g, '').slice(0, 8))"
+            @update:model-value="
+              (v) =>
+                (terceroDni = String(v ?? '')
+                  .replace(/\D+/g, '')
+                  .slice(0, 8))
+            "
           />
           <BaseInput
             id="tercero-nombre"
@@ -430,6 +490,34 @@ onBeforeUnmount(() => {
             required
           />
         </div>
+      </div>
+      <!-- Resumen previo a confirmar: personas, comida, tipos de menú y responsable -->
+      <div
+        class="mt-4 rounded-xl border-2 border-blue-200 bg-blue-50/70 p-3.5 text-xs text-slate-800"
+        aria-label="Resumen de la entrega a confirmar"
+      >
+        <p class="font-extrabold uppercase tracking-wider text-blue-900">
+          Resumen de la entrega a registrar
+        </p>
+        <dl class="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <div>
+            <dt class="font-semibold text-slate-600">Comida y cantidad:</dt>
+            <dd class="font-extrabold text-slate-900">
+              {{ comida?.nombre }} · {{ personas.length }}
+              {{ personas.length === 1 ? 'persona' : 'personas' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-slate-600">Tipos de menú:</dt>
+            <dd class="font-extrabold capitalize text-slate-900">
+              {{ resumenPorMenu.map((m) => `${m.nombre}: ${m.cantidad}`).join(' · ') }}
+            </dd>
+          </div>
+          <div class="sm:col-span-2">
+            <dt class="font-semibold text-slate-600">Responsable del retiro:</dt>
+            <dd class="font-extrabold text-slate-900">{{ resumenResponsableTexto }}</dd>
+          </div>
+        </dl>
       </div>
     </template>
 

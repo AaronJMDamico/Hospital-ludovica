@@ -86,6 +86,7 @@ export const useDeliveryStore = defineStore('delivery', () => {
   const ultimaEntregaExitosa = ref(null)
 
   // Estado de consulta del turno (entregas del día y totales autorizados vs entregados)
+  const turnoFiltroEntregasId = ref(null)
   const entregasTurno = ref([])
   const totalEntregasTurno = ref(0)
   const resumenDia = ref({
@@ -383,12 +384,16 @@ export const useDeliveryStore = defineStore('delivery', () => {
    * y el resumen de totales autorizados vs. entregados por comida y menú
    * (``GET /api/deliveries/summary``).
    */
-  async function cargarDatosTurno() {
+  async function cargarDatosTurno(tipoComidaId = turnoFiltroEntregasId.value) {
+    turnoFiltroEntregasId.value = tipoComidaId ?? null
     cargandoDatosTurno.value = true
     errorDatosTurno.value = null
     try {
       const [respuestaEntregas, respuestaResumen] = await Promise.all([
-        listarEntregasDia({ fecha: fechaHoyIso.value }),
+        listarEntregasDia({
+          fecha: fechaHoyIso.value,
+          tipo_comida_id: turnoFiltroEntregasId.value || undefined,
+        }),
         consultarResumenEntregasDia({ fecha: fechaHoyIso.value }),
       ])
       entregasTurno.value = respuestaEntregas.items
@@ -448,6 +453,7 @@ export const useDeliveryStore = defineStore('delivery', () => {
     errorEntrega,
     personasConflictoEntrega,
     ultimaEntregaExitosa,
+    turnoFiltroEntregasId,
     entregasTurno,
     totalEntregasTurno,
     resumenDia,

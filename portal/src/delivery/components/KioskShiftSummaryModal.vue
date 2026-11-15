@@ -23,6 +23,14 @@ defineProps({
     type: String,
     default: '',
   },
+  comidas: {
+    type: Array,
+    default: () => [],
+  },
+  turnoFiltroId: {
+    type: Number,
+    default: null,
+  },
   cargando: {
     type: Boolean,
     default: false,
@@ -48,7 +56,7 @@ defineProps({
   },
 })
 
-const emit = defineEmits(['cerrar', 'actualizar'])
+const emit = defineEmits(['cerrar', 'actualizar', 'cambiar-turno'])
 
 // Pestañas: 'totales' | 'entregas'
 const pestanaActiva = ref('totales')
@@ -200,8 +208,41 @@ function formatearResponsable(responsable) {
         </div>
       </div>
 
-      <!-- Pestaña 2: Historial de entregas del día -->
+      <!-- Pestaña 2: Historial de entregas del turno / día -->
       <div v-else class="space-y-3">
+        <div
+          v-if="comidas.length"
+          class="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Filtrar entregas por turno de comida"
+        >
+          <button
+            type="button"
+            class="min-h-12 cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-colors"
+            :class="
+              turnoFiltroId === null
+                ? 'border-blue-700 bg-blue-700 text-white'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            "
+            @click="emit('cambiar-turno', null)"
+          >
+            Todos los turnos
+          </button>
+          <button
+            v-for="turno in comidas"
+            :key="turno.id"
+            type="button"
+            class="min-h-12 cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-colors"
+            :class="
+              turnoFiltroId === turno.id
+                ? 'border-blue-700 bg-blue-700 text-white'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            "
+            @click="emit('cambiar-turno', turno.id)"
+          >
+            {{ turno.nombre }}
+          </button>
+        </div>
         <EmptyState
           v-if="entregasTurno.length === 0"
           titulo="Aún no se registraron entregas hoy"
