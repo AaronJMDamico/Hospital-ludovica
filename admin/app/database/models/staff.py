@@ -405,7 +405,9 @@ class Staff(db.Model):
                     cls.apellido.icontains(termino, autoescape=True),
                 )
             )
-        if filtros["sector"] is not None:
+        # Para el Jefe el alcance ya lo fija ``sector_jefe``: se ignora ?sector=
+        # (si no, ocultaría a los Residentes, que tienen sector_id NULL).
+        if filtros["sector"] is not None and sector_jefe is None:
             stmt = stmt.where(cls.sector_id == filtros["sector"])
         if filtros["tipo_personal"] is not None:
             valor = filtros["tipo_personal"]
