@@ -230,7 +230,21 @@ class Request(db.Model):
 
     @classmethod
     def condiciones_filtro(cls, sector_id: int, filtros: dict) -> list:
-        """Condiciones WHERE comunes al listado y al resumen de pedidos."""
+        """Construye condiciones comunes al listado y al resumen de pedidos.
+
+        Los filtros de comida y menú se aplican a un único detalle para que
+        un pedido solo coincida cuando una misma solicitud satisface ambos.
+
+        Args:
+            sector_id: Sector autenticado que delimita los pedidos.
+            filtros: Filtros normalizados de fecha, comida, menú y estado.
+
+        Returns:
+            Lista de expresiones SQLAlchemy para la cláusula WHERE.
+
+        Raises:
+            No lanza excepciones.
+        """
         condiciones = [cls.sector_id == sector_id]
         if filtros.get("fecha_inicio") is not None:
             condiciones.append(cls.fecha >= filtros["fecha_inicio"])
@@ -238,12 +252,17 @@ class Request(db.Model):
             condiciones.append(cls.fecha <= filtros["fecha_fin"])
         if filtros.get("estado") is not None:
             condiciones.append(cls.estado_pedido.has(nombre=filtros["estado"]))
+        filtros_detalle = []
         if filtros.get("tipo_comida") is not None:
-            condiciones.append(cls.detalles.any(
-                RequestDetail.tipo_comida.has(nombre=filtros["tipo_comida"])))
+            filtros_detalle.append(
+                RequestDetail.tipo_comida.has(nombre=filtros["tipo_comida"])
+            )
         if filtros.get("tipo_menu") is not None:
-            condiciones.append(cls.detalles.any(
-                RequestDetail.tipo_menu.has(nombre=filtros["tipo_menu"])))
+            filtros_detalle.append(
+                RequestDetail.tipo_menu.has(nombre=filtros["tipo_menu"])
+            )
+        if filtros_detalle:
+            condiciones.append(cls.detalles.any(and_(*filtros_detalle)))
         return condiciones
 
     @classmethod
@@ -448,7 +467,18 @@ class RequestDetail(db.Model):
 
     @classmethod
     def conteo_por_comida(cls, sector_id: int, filtros: dict) -> list:
-        """Filas (comida, cantidad de solicitudes) dentro del filtro."""
+        """Cuenta nominaciones por comida que cumplen los filtros de detalle.
+
+        Args:
+            sector_id: Sector autenticado que delimita los pedidos.
+            filtros: Filtros normalizados aplicados al listado.
+
+        Returns:
+            Filas con el nombre de comida y la cantidad de solicitudes.
+
+        Raises:
+            No lanza excepciones.
+        """
         stmt = (
             db.select(FoodType.nombre, db.func.count(cls.id))
             .join(cls, cls.tipo_comida_id == FoodType.id)
@@ -458,6 +488,10 @@ class RequestDetail(db.Model):
         )
         if filtros.get("tipo_comida") is not None:
             stmt = stmt.where(FoodType.nombre == filtros["tipo_comida"])
+        if filtros.get("tipo_menu") is not None:
+            stmt = stmt.where(
+                cls.tipo_menu.has(nombre=filtros["tipo_menu"])
+            )
         return db.session.execute(stmt).all()
 
     # ------------------------------------------------------------------

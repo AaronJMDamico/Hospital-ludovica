@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.database.models import (
     FoodType,
+    MenuType,
     Quota,
     Request,
     RequestCondition,
@@ -368,6 +369,33 @@ def _pedido_cargado(sector_id, pedido_id, ajeno_403=False):
 def consulta_pedidos(sector_id, filtros):
     """Arma el select del listado, siempre limitado al sector autenticado."""
     return Request.consulta_sector(sector_id, filtros)
+
+
+def resolver_tipo_menu_filtro(valor):
+    """Resuelve un filtro de menú por ID o nombre contra el catálogo vigente.
+
+    Args:
+        valor: Identificador entero o nombre normalizado del tipo de menú.
+
+    Returns:
+        El nombre canónico del menú existente, o ``None`` si no existe.
+
+    Raises:
+        No lanza excepciones.
+    """
+    if isinstance(valor, int):
+        tipo_menu = MenuType.find_by_id(valor)
+        return None if tipo_menu is None else tipo_menu.nombre
+
+    nombre = valor.strip().casefold()
+    tipo_menu = next(
+        (
+            tipo for tipo in MenuType.listar()
+            if tipo.nombre.strip().casefold() == nombre
+        ),
+        None,
+    )
+    return None if tipo_menu is None else tipo_menu.nombre
 
 
 def pedidos_paginados(sector_id, filtros, page=1, per_page=25):

@@ -377,10 +377,13 @@ Lista únicamente los pedidos del sector asociado al usuario autenticado. El sec
 | `fecha_inicio` | `AAAA-MM-DD` | Incluye pedidos desde esta fecha. |
 | `fecha_fin` | `AAAA-MM-DD` | Incluye pedidos hasta esta fecha. |
 | `tipo_comida` | `Desayuno`, `Almuerzo`, `Merienda`, `Cena` | Incluye pedidos que tengan esa comida. |
+| `tipo_menu` | ID entero o `general`, `vegetariano`, `celiaco` | Incluye pedidos con al menos una solicitud de ese menú. Acepta nombres sin distinguir mayúsculas y espacios exteriores. |
 | `estado` | `Confirmado`, `Autorizado`, `Rechazado` | Filtra por estado. |
 | `page` | Entero | Página solicitada. |
 
-El resumen refleja todos los resultados que coinciden con los filtros, no solo los de la página actual. `por_estado` cuenta pedidos y `por_tipo_comida` cuenta nominaciones.
+Los nombres de `tipo_menu` se comparan sin distinguir mayúsculas y luego de quitar espacios exteriores. Un ID que no existe, un nombre no reconocido o un valor que no sea un ID entero ni un nombre válido devuelve 400.
+
+El resumen refleja todos los resultados que coinciden con los filtros, no solo los de la página actual. `pedidos` y `por_estado` cuentan pedidos que tienen al menos una solicitud que satisface los filtros; `por_tipo_comida` cuenta solo las nominaciones que los satisfacen. Los totales de cada pedido también consideran únicamente las nominaciones coincidentes. Si se envían `tipo_comida` y `tipo_menu` juntos, ambos deben cumplirse en la misma solicitud. Esta combinación en una misma solicitud es un criterio del equipo, no definido por el enunciado.
 
 **Respuesta 200**
 
@@ -422,7 +425,7 @@ El resumen refleja todos los resultados que coinciden con los filtros, no solo l
 }
 ```
 
-**Errores**: 400 si una fecha, comida o estado no es válida; 401 o 403 por autenticación o permisos.
+**Errores**: 400 si una fecha, comida, tipo de menú o estado no es válido (`detalles` indica el campo); 401 o 403 por autenticación o permisos.
 
 ### POST /api/requests
 
