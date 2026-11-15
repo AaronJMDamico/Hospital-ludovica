@@ -212,6 +212,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/sectors` | Servicio de Alimentación y Sector Comedor | Lista los sectores. |
 | GET | `/api/sectors/{id}` | Servicio de Alimentación y Sector Comedor | Devuelve un sector. |
 | GET | `/api/menu-types` | Los tres roles | Lista los tipos de menú. |
+| GET | `/api/food-types` | Roles con permiso de consulta de comidas autorizadas | Lista los tipos de comida disponibles para filtros. |
 | GET | `/api/personnel-types` | Los tres roles | Lista los tipos de personal. |
 | GET | `/api/configuration` | Público | Devuelve los ajustes generales necesarios para las interfaces. |
 | GET | `/api/quotas` | Roles autenticados con permiso de consulta | Lista los cupos (el Jefe de Servicio solo ve los de su sector). |
@@ -753,10 +754,12 @@ Lista las comidas autorizadas: solo las solicitudes autorizadas de pedidos en es
 | Parámetro | Valores | Descripción |
 |---|---|---|
 | `fecha` | `AAAA-MM-DD` | Fecha del pedido. |
+| `fecha_inicio`, `fecha_fin` | `AAAA-MM-DD` | Rango inclusivo de fechas; ambos parámetros son obligatorios para CSV. |
 | `dni` | Solo números, hasta 10 | DNI exacto de la persona. |
 | `nombre` | Texto, hasta 80 | Búsqueda parcial en nombre o apellido. |
 | `sector_id` | Entero | Sector del pedido. |
 | `tipo_comida_id` | Entero | Tipo de comida. |
+| `tipo_menu_id` | Entero | Tipo de menú de la solicitud. |
 | `page` | Entero | Número de página. |
 
 **Respuesta 200**
@@ -1141,7 +1144,7 @@ La salida es el pedido en estado `Rechazado`.
 
 Genera los almuerzos de los residentes para una fecha o un rango de fechas. Rol: Servicio de Alimentación (permiso `pedido_autorizar`). Jefe de Servicio y Sector Comedor reciben 403.
 
-Por cada residente activo y cada fecha del rango, registra un almuerzo ya autorizado en el pedido del sector Residentes de esa fecha. Si ese pedido ya existe, agrega solo los residentes que faltan. No consume cupos de ningún sector: sus solicitudes quedan como `Excepcion`. Los almuerzos aparecen en `GET /api/authorized-meals` como los de cualquier otro sector.
+Por cada residente activo y cada fecha del rango, registra un almuerzo ya autorizado en el pedido del sector Residentes de esa fecha. Si ese pedido ya existe, agrega solo los residentes que faltan. No consume cupos de ningún sector y sus solicitudes no tienen condición Regular/Excepción. Los almuerzos aparecen en `GET /api/authorized-meals` como los de cualquier otro sector.
 
 El sector Residentes lo crea el Administrador, igual que cualquier otro sector. No tiene Jefes de Servicio ni cupos asociados.
 

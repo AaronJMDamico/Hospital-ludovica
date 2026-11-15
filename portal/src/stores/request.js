@@ -408,6 +408,11 @@ export const useRequestStore = defineStore('request', () => {
     }
   }
 
+  /** Invalida la copia del personal para volver a consultarla al cargar pedidos. */
+  function invalidarPersonalDelSector() {
+    personalCargado.value = false
+  }
+
   /** Consulta una vez el catálogo y guarda el id del tipo Residente. */
   async function cargarTipoResidente() {
     if (tipoResidenteId.value !== null) return tipoResidenteId.value
@@ -657,6 +662,7 @@ export const useRequestStore = defineStore('request', () => {
     reiniciarBorrador,
     cargarDatosIniciales,
     cargarPersonalDelSector,
+    invalidarPersonalDelSector,
     buscarResidentes,
     limpiarBusquedaResidentes,
     agregarResidente,

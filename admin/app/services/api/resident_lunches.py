@@ -1,19 +1,16 @@
 """Generación de almuerzos de residentes (Servicio de Alimentación).
 
 Por cada residente activo y cada fecha del rango se registra un almuerzo ya
-autorizado en el pedido del sector Residentes de esa fecha. No consume cupos:
-sus solicitudes quedan como Excepción, igual que cualquier comida sin cupo.
+autorizado en el pedido del sector Residentes de esa fecha. No consume cupos ni
+recibe condición Regular/Excepción.
 """
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-
-from sqlalchemy.exc import IntegrityError
 
 from app.database.models import (
     Authorization,
     FoodType,
     Request,
-    RequestCondition,
     RequestDetail,
     RequestState,
     Sector,
@@ -25,7 +22,6 @@ from app.extensions import db
 
 SECTOR_RESIDENTES = "Residentes"
 COMIDA_ALMUERZO = "Almuerzo"
-CONDICION_EXCEPCION = "Excepcion"
 ESTADO_AUTORIZADO = "Autorizado"
 ESTADO_RECHAZADO = "Rechazado"
 ZONA_NEGOCIO = ZoneInfo("America/Argentina/Buenos_Aires")
@@ -54,13 +50,12 @@ def _ahora():
 
 
 def _catalogos():
-    """Devuelve los catálogos necesarios; si falta alguno, el seed está incompleto."""
+    """Devuelve comida y estado requeridos; falla si falta algún catálogo."""
     almuerzo = FoodType.por_nombre(COMIDA_ALMUERZO)
-    condicion = RequestCondition.find_by_name(CONDICION_EXCEPCION)
     estado = RequestState.find_by_name(ESTADO_AUTORIZADO)
-    if almuerzo is None or condicion is None or estado is None:
+    if almuerzo is None or estado is None:
         raise RuntimeError("Faltan catálogos de almuerzo en el seed.")
-    return almuerzo, condicion, estado
+    return almuerzo, estado
 
 
 def _sector_residentes_bloqueado():
@@ -136,7 +131,7 @@ def generar(actor, fecha_inicio, fecha_fin, excluir_ids):
         fecha_inicio + timedelta(days=offset)
         for offset in range((fecha_fin - fecha_inicio).days + 1)
     ]
-    almuerzo, condicion, estado_autorizado = _catalogos()
+    almuerzo, estado_autorizado = _catalogos()
     residentes = _residentes_activos()
     ahora = _ahora()
     omitidos = []
@@ -184,7 +179,8 @@ def generar(actor, fecha_inicio, fecha_fin, excluir_ids):
 
             pedido = pedidos.get(fecha)
             if pedido is None:
-                pedido = Request.crear(fecha, sector.id, estado_autorizado.id, actor.id)
+                pedido = Request.crear(
+                    fecha, sector.id, estado_autorizado.id, actor.id)
             elif pedido.estado_pedido.nombre != ESTADO_AUTORIZADO:
                 raise ErrorAlmuerzo(
                     409,
@@ -199,7 +195,7 @@ def generar(actor, fecha_inicio, fecha_fin, excluir_ids):
                     persona_id=persona.id,
                     tipo_comida_id=almuerzo.id,
                     tipo_menu_id=persona.tipo_menu_id,
-                    condicion_id=condicion.id,
+                    condicion_id=None,
                 )
                 pedido.detalles.append(detalle)
                 nuevos.append(detalle)

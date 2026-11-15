@@ -427,6 +427,7 @@ def exportar_resumen_csv(datos: dict) -> str:
         grupos = [
             (condicion, fila)
             for condicion, bloque in bloques.items()
+            if condicion != "general"
             for fila in bloque["resultados"]
         ]
     else:
