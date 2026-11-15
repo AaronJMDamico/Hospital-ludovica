@@ -16,6 +16,8 @@ from app.database.models import (
 )
 
 
+
+
 class ErrorCupo(Exception):
     """Error de negocio de cupos con el código HTTP y detalles de respuesta."""
 
@@ -109,6 +111,16 @@ def _exigir_sector_activo(sector_id):
         )
     return sector
 
+def _exigir_sector_admite_cupos(sector_id):
+    """Devuelve el sector si está activo y admite cupos (no es Residentes)."""
+    sector = _exigir_sector_activo(sector_id)
+    if sector.es_residentes:
+        raise ErrorCupo(
+            400,
+            "El sector Residentes no admite cupos.",
+            {"sector": "El sector Residentes no admite cupos."},
+        )
+    return sector
 
 def _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=None):
     """Rechaza la combinación si otro cupo ya la usa."""
@@ -116,22 +128,10 @@ def _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=None):
         raise ErrorCupo(409, "Ya existe un cupo para ese sector y esa comida.")
 
 
-def entregadas_hoy(sector_id, tipo_comida_id):
-    """Cuenta las comidas Regulares entregadas hoy para un sector y comida.
-
-    Se cuentan los detalles de entrega cuya solicitud es de ese tipo de
-    comida con condición Regular y cuyo pedido es de ese sector con
-    fecha de hoy. La entrega no guarda sector ni una fecha con
-    significado de día local (su fecha y hora está en UTC sin zona),
-    así que el período se toma de la fecha del pedido, que es el día
-    al que pertenece la comida.
-    """
-    return Quota.entregadas_hoy(sector_id, tipo_comida_id)
-
-
 def crear_cupo(actor, sector_id, tipo_comida_id, cantidad):
     """Crea un cupo con auditoría en la misma transacción."""
     _exigir_cantidad_positiva(cantidad)   # NUEVO
+    _exigir_sector_admite_cupos(sector_id)
     _exigir_sector_activo(sector_id)
     _exigir_combinacion_libre(sector_id, tipo_comida_id)
     try:
