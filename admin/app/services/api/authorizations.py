@@ -185,7 +185,7 @@ def _exigir_version(pedido, version_enviada):
 
 
 def resolver_pedido(actor, pedido_id, solicitudes, version):
-    """Autoriza un pedido decidiendo cada solicitud nominada.
+    """Autoriza un pedido o corrige su autorización decidiendo cada solicitud nominada.
 
     ``solicitudes`` es la lista ``[{"detalle_id", "autorizada"}]`` y debe
     cubrir todas las solicitudes del pedido. Todo o nada: ante cualquier
@@ -196,6 +196,8 @@ def resolver_pedido(actor, pedido_id, solicitudes, version):
     decisiones, errores = validar_decisiones(solicitudes)
     if errores:
         raise AutorizacionDatosError("Solicitud inválida", errores)
+    _exigir_resoluble(pedido)
+    _exigir_version(pedido, version)
     ids_pedido = {detalle.id for detalle in pedido.detalles}
     ajenas = sorted(set(decisiones) - ids_pedido)
     if ajenas:
