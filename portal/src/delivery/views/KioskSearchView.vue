@@ -36,12 +36,8 @@ const router = useRouter()
 const authStore = useAuthStore()
 const deliveryStore = useDeliveryStore()
 
-const {
-  conectado,
-  verificandoConexion,
-  mensajeDesconexion,
-  comprobarConexionAhora,
-} = useKioskConnection(15000)
+const { conectado, verificandoConexion, mensajeDesconexion, comprobarConexionAhora } =
+  useKioskConnection(15000)
 
 let temporizadorReloj = null
 
@@ -58,7 +54,7 @@ const errorDni = computed(() => {
   if (!/^\d+$/.test(dniBusqueda.value)) {
     return 'El DNI debe contener solo números.'
   }
-  if (dniIntentado.value || dniBusqueda.value.length >= 7) {
+  if (dniIntentado.value) {
     return validarDni(dniBusqueda.value)
   }
   return ''
@@ -142,7 +138,9 @@ function cambiarModoBusqueda(nuevoModo) {
  */
 function actualizarDni(valor) {
   avisoInactividad.value = false
-  dniBusqueda.value = String(valor ?? '').replace(/\D+/g, '').slice(0, 8)
+  dniBusqueda.value = String(valor ?? '')
+    .replace(/\D+/g, '')
+    .slice(0, 8)
   if (!dniBusqueda.value) {
     dniIntentado.value = false
   }
@@ -285,7 +283,9 @@ onBeforeUnmount(() => {
           <h1 class="text-base font-extrabold text-slate-900">Sector Comedor · Modo Kiosco</h1>
           <p class="text-xs text-slate-600">
             Hospital &ldquo;Sor María Ludovica&rdquo;
-            <span v-if="authStore.nombreCompleto"> · Operador/a: {{ authStore.nombreCompleto }}</span>
+            <span v-if="authStore.nombreCompleto">
+              · Operador/a: {{ authStore.nombreCompleto }}</span
+            >
           </p>
         </div>
       </div>
@@ -332,14 +332,11 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- Aviso informativo cuando la pantalla se reinició por 60 s de inactividad -->
-    <BaseAlert
-      v-if="avisoInactividad"
-      variant="info"
-      title="Pantalla reiniciada por inactividad"
-    >
+    <BaseAlert v-if="avisoInactividad" variant="info" title="Pantalla reiniciada por inactividad">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span>
-          Transcurrieron 60 segundos sin uso y se descartó la operación en curso para dejar el kiosco listo.
+          Transcurrieron 60 segundos sin uso y se descartó la operación en curso para dejar el
+          kiosco listo.
         </span>
         <button
           type="button"
@@ -352,11 +349,7 @@ onBeforeUnmount(() => {
     </BaseAlert>
 
     <!-- Alerta persistente si se pierde conexión con la API (mantiene la sesión activa) -->
-    <BaseAlert
-      v-if="!conectado"
-      variant="warning"
-      title="Sin conexión con el servidor"
-    >
+    <BaseAlert v-if="!conectado" variant="warning" title="Sin conexión con el servidor">
       <div class="mt-2 flex flex-wrap items-center justify-between gap-4">
         <p class="m-0">
           {{ mensajeDesconexion }} No se podrán buscar ni registrar entregas hasta recuperar la red.
@@ -383,7 +376,9 @@ onBeforeUnmount(() => {
     />
 
     <!-- Cuerpo en grilla adaptable a tablet vertical (1 columna) y horizontal (2 columnas) -->
-    <div class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(19.5rem,23.5rem)_minmax(0,1fr)]">
+    <div
+      class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(19.5rem,23.5rem)_minmax(0,1fr)]"
+    >
       <!-- Panel izquierdo: Modos de búsqueda y controles de entrada -->
       <section
         class="rounded-xl border border-slate-300 bg-white p-4 shadow-2xs"
@@ -436,26 +431,13 @@ onBeforeUnmount(() => {
 
         <!-- Modo 1: Búsqueda por DNI con teclado numérico propio en pantalla -->
         <div v-if="modoBusqueda === 'dni'" class="flex flex-col gap-3">
-          <BaseInput
-            id="kiosco-dni"
-            :model-value="dniBusqueda"
-            label="Número de DNI (7 u 8 dígitos)"
-            type="text"
-            inputmode="none"
-            autocomplete="off"
-            placeholder="Tocá los números en pantalla"
-            readonly
-            :disabled="!conectado || deliveryStore.cargandoBusqueda"
-            :error="errorDni"
-          />
-
           <KioskNumericKeypad
             :model-value="dniBusqueda"
-            :max-length="8"
-            :disabled="!conectado || deliveryStore.cargandoBusqueda"
-            :loading="deliveryStore.cargandoBusqueda"
+            :error="errorDni"
+            :cargando="!conectado || deliveryStore.cargandoBusqueda"
             @update:model-value="actualizarDni"
-            @submit="enviarBusquedaDni"
+            @buscar="enviarBusquedaDni"
+            @limpiar="deliveryStore.limpiarResultadosBusqueda"
           />
         </div>
 
@@ -549,7 +531,8 @@ onBeforeUnmount(() => {
                 class="size-5 accent-blue-600"
               />
               <span>
-                Mostrar solo con <strong>{{ deliveryStore.comidaSeleccionada.nombre }}</strong> pendiente
+                Mostrar solo con
+                <strong>{{ deliveryStore.comidaSeleccionada.nombre }}</strong> pendiente
               </span>
             </label>
 
@@ -573,10 +556,7 @@ onBeforeUnmount(() => {
         class="min-h-96 rounded-xl border border-slate-300 bg-white p-4 shadow-2xs"
         aria-label="Resultados de búsqueda"
       >
-        <div
-          v-if="deliveryStore.cargandoBusqueda"
-          class="grid min-h-72 place-items-center"
-        >
+        <div v-if="deliveryStore.cargandoBusqueda" class="grid min-h-72 place-items-center">
           <LoadingSpinner etiqueta="Consultando autorizaciones vigentes del día…" />
         </div>
 
@@ -603,7 +583,11 @@ onBeforeUnmount(() => {
         >
           <div class="mt-4 flex justify-center">
             <BaseButton
-              v-if="modoBusqueda === 'sector' && deliveryStore.soloPendientesSector && deliveryStore.personasAgrupadas.length > 0"
+              v-if="
+                modoBusqueda === 'sector' &&
+                deliveryStore.soloPendientesSector &&
+                deliveryStore.personasAgrupadas.length > 0
+              "
               type="button"
               variant="secondary"
               @click="deliveryStore.soloPendientesSector = false"
@@ -616,11 +600,13 @@ onBeforeUnmount(() => {
         <KioskSearchResults
           v-else
           :personas="personasEncontradas"
-          :comida-activa="deliveryStore.comidaSeleccionada"
-          :seleccionados-ids="deliveryStore.personasSeleccionadasIds"
-          :criterio-busqueda="deliveryStore.ultimaDescripcionBusqueda"
-          @alternar-seleccion="deliveryStore.alternarSeleccionPersona"
-          @seleccionar-pendientes="deliveryStore.seleccionarTodasPendientes(personasEncontradas)"
+          :comida-seleccionada-id="deliveryStore.comidaSeleccionadaId"
+          :nombre-comida-seleccionada="deliveryStore.comidaSeleccionada?.nombre ?? ''"
+          :personas-seleccionadas-ids="deliveryStore.personasSeleccionadasIds"
+          @alternar-persona="deliveryStore.alternarSeleccionPersona"
+          @seleccionar-todas-pendientes="
+            deliveryStore.seleccionarTodasPendientes(personasEncontradas)
+          "
         />
       </section>
     </div>
@@ -634,7 +620,11 @@ onBeforeUnmount(() => {
       <div class="flex flex-wrap items-center gap-3">
         <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">
           ✓ {{ deliveryStore.personasSeleccionadas.length }}
-          {{ deliveryStore.personasSeleccionadas.length === 1 ? 'persona seleccionada' : 'personas seleccionadas' }}
+          {{
+            deliveryStore.personasSeleccionadas.length === 1
+              ? 'persona seleccionada'
+              : 'personas seleccionadas'
+          }}
           para {{ deliveryStore.comidaSeleccionada.nombre }}
         </span>
         <div class="flex flex-wrap gap-1.5">
@@ -657,11 +647,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <BaseButton
-          type="button"
-          variant="secondary"
-          @click="deliveryStore.limpiarSeleccionRetiro"
-        >
+        <BaseButton type="button" variant="secondary" @click="deliveryStore.limpiarSeleccionRetiro">
           Limpiar selección
         </BaseButton>
         <BaseButton

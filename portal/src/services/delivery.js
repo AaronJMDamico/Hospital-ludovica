@@ -182,7 +182,7 @@ export async function consultarComidasAutorizadas({
   const itemsAcumulados = [...(primeraPagina?.items ?? [])]
   const totalPaginas = Number(primeraPagina?.paginas ?? 1)
 
-  for (let pagina = 2; pagina <= totalPaginas && pagina <= 10; pagina += 1) {
+  for (let pagina = 2; pagina <= totalPaginas; pagina += 1) {
     const siguiente = await http.get('authorized-meals', { ...paramsBase, page: pagina })
     if (siguiente?.items?.length) {
       itemsAcumulados.push(...siguiente.items)
@@ -235,6 +235,7 @@ export function agruparComidasPorPersona(detalles = []) {
           autorizacionDetalleId: null,
           entregaId: null,
           tipoMenu: null,
+          sector: null,
         }
       }
 
@@ -266,6 +267,7 @@ export function agruparComidasPorPersona(detalles = []) {
         autorizacionDetalleId: item.autorizacion_detalle_id,
         entregaId: item.entrega_id ?? null,
         tipoMenu: item.tipo_menu ?? registro.tipoMenu,
+        sector: item.sector ?? registro.sector,
       }
       if (item.tipo_menu) {
         registro.tipoMenu = item.tipo_menu
@@ -307,37 +309,21 @@ export function formatearHoraIso(fechaHoraIso) {
  *   ID de una persona incluida en el retiro o datos de un tercero ``{ dni, nombre, apellido }``.
  * @returns {Promise<object>} Objeto de la entrega creada devuelto por la API (201).
  */
-export async function registrarEntregaComedor({
-  personaIds,
-  tipoComida,
-  tipoComidaId,
-  tipoMenuId,
-  responsable = null,
-}) {
+export async function registrarEntregaComedor({ personaIds, tipoComida, responsable = null }) {
   const idsLimpios = Array.from(new Set((personaIds ?? []).map(Number).filter(Boolean)))
-  const claveComida = String(tipoComida ?? '').trim().toLowerCase()
+  const claveComida = String(tipoComida ?? '')
+    .trim()
+    .toLowerCase()
 
   const cuerpo = {
     person_ids: idsLimpios,
-    persona_ids: idsLimpios,
     tipo_comida: claveComida,
-  }
-
-  if (tipoComidaId) {
-    cuerpo.tipo_comida_id = Number(tipoComidaId)
-  }
-  if (tipoMenuId) {
-    cuerpo.tipo_menu_id = Number(tipoMenuId)
   }
 
   if (responsable !== null && responsable !== undefined) {
     cuerpo.responsable = responsable
-    if (typeof responsable === 'number') {
-      cuerpo.responsable_id = responsable
-    }
   } else if (idsLimpios.length === 1) {
     cuerpo.responsable = idsLimpios[0]
-    cuerpo.responsable_id = idsLimpios[0]
   }
 
   return http.post('deliveries', cuerpo)
@@ -360,8 +346,7 @@ export async function listarEntregasDia({
   page = 1,
 } = {}) {
   const respuesta = await http.get('deliveries', {
-    fecha_desde: fecha,
-    fecha_hasta: fecha,
+    fecha,
     tipo_comida_id: tipo_comida_id || undefined,
     sector_id: sector_id || undefined,
     page,
