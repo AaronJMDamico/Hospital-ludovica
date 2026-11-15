@@ -130,35 +130,35 @@ onMounted(cargarPersonal)
 </script>
 
 <template>
-  <section class="personal" aria-labelledby="personal-titulo">
-    <header class="personal__cabecera">
+  <section class="mx-auto max-w-304 text-slate-900" aria-labelledby="personal-titulo">
+    <header class="mb-6 flex items-end justify-between gap-4 max-[640px]:items-start max-[640px]:flex-col">
       <div>
-        <p class="personal__sobrelinea">Carga de pedidos</p>
-        <h1 id="personal-titulo">Personal del sector</h1>
-        <p v-if="sector?.nombre" class="personal__sector">{{ sector.nombre }}</p>
+        <p class="mb-1 text-[.78rem] font-bold uppercase tracking-[.06em] text-blue-700">Carga de pedidos</p>
+        <h1 id="personal-titulo" class="m-0 text-[clamp(1.6rem,4vw,2.1rem)] tracking-[-.03em]">Personal del sector</h1>
+        <p v-if="sector?.nombre" class="mt-1 mb-0 text-slate-500">{{ sector.nombre }}</p>
       </div>
-      <div class="personal__acciones-cabecera">
-        <button class="personal__boton" type="button" @click="agregarPersonal">Agregar personal</button>
-        <RouterLink class="personal__volver" :to="{ name: 'jefe-pedidos' }">
+      <div class="flex items-center gap-3 max-[640px]:flex-wrap">
+        <button class="min-h-11 rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-55" type="button" @click="agregarPersonal">Agregar personal</button>
+        <RouterLink class="text-sm font-semibold text-blue-700 hover:underline" :to="{ name: 'jefe-pedidos' }">
           Volver a carga de pedidos
         </RouterLink>
       </div>
     </header>
 
-    <form class="personal__busqueda" role="search" @submit.prevent="buscar">
-      <label>
+    <form class="mb-5 flex flex-wrap items-end gap-3.5 rounded-xl border border-slate-200 bg-white p-4 max-[640px]:items-stretch" role="search" @submit.prevent="buscar">
+      <label class="grid flex-[1_1_13rem] gap-1 text-[.84rem] font-semibold text-slate-700 max-[640px]:basis-full">
         <span>Nombre o apellido</span>
-        <input v-model="filtros.q" type="search" autocomplete="off" placeholder="Ej.: María Pérez" />
+        <input v-model="filtros.q" class="min-h-11 w-full rounded-md border border-slate-300 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-3 focus:outline-blue-200" type="search" autocomplete="off" placeholder="Ej.: María Pérez" />
       </label>
-      <label>
+      <label class="grid flex-[1_1_13rem] gap-1 text-[.84rem] font-semibold text-slate-700 max-[640px]:basis-full">
         <span>DNI</span>
-        <input v-model="filtros.dni" type="search" inputmode="numeric" autocomplete="off" placeholder="Ej.: 30123456" />
+        <input v-model="filtros.dni" class="min-h-11 w-full rounded-md border border-slate-300 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-3 focus:outline-blue-200" type="search" inputmode="numeric" autocomplete="off" placeholder="Ej.: 30123456" />
       </label>
-      <div class="personal__acciones-busqueda">
-        <button class="personal__boton" type="submit" :disabled="cargando">Buscar</button>
+      <div class="flex gap-2.5 max-[640px]:w-full">
+        <button class="min-h-11 rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-55 max-[640px]:flex-1" type="submit" :disabled="cargando">Buscar</button>
         <button
           v-if="filtros.q || filtros.dni"
-          class="personal__limpiar"
+          class="rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-55 max-[640px]:flex-1"
           type="button"
           :disabled="cargando"
           @click="filtros.q = ''; filtros.dni = ''; buscar()"
@@ -168,15 +168,15 @@ onMounted(cargarPersonal)
       </div>
     </form>
 
-    <p v-if="mensajeGuardado" class="personal__exito" role="status">{{ mensajeGuardado }}</p>
+    <p v-if="mensajeGuardado" class="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-emerald-700" role="status">{{ mensajeGuardado }}</p>
     <ApiErrorNotice :error="errorCarga" :accion-reintentar="cargarPersonal" siempre-reintentar />
 
-    <div v-if="cargando" class="personal__cargando">
+    <div v-if="cargando" class="flex items-center gap-3 py-4 text-slate-600">
       <LoadingSpinner etiqueta="Cargando personal…" />
     </div>
 
     <template v-else-if="!errorCarga">
-      <p class="personal__cantidad" aria-live="polite">
+      <p class="text-sm text-slate-500" aria-live="polite">
         {{ resultado.total }} {{ resultado.total === 1 ? 'persona encontrada' : 'personas encontradas' }}
       </p>
 
@@ -187,51 +187,51 @@ onMounted(cargarPersonal)
       />
 
       <template v-else>
-        <div class="personal__tabla-contenedor">
-          <table class="personal__tabla">
+        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white max-[640px]:hidden">
+          <table class="w-full border-collapse text-left">
             <caption class="sr-only">Personal activo asignado al sector</caption>
             <thead>
               <tr>
-                <th scope="col">DNI</th>
-                <th scope="col">Apellido y nombre</th>
-                <th scope="col">Tipo de menú</th>
+                <th class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs uppercase tracking-wider text-slate-600" scope="col">DNI</th>
+                <th class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs uppercase tracking-wider text-slate-600" scope="col">Apellido y nombre</th>
+                <th class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs uppercase tracking-wider text-slate-600" scope="col">Tipo de menú</th>
                 <th scope="col"><span class="sr-only">Acciones</span></th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="persona in resultado.items" :key="persona.id">
-                <td>{{ persona.dni }}</td>
-                <td>{{ persona.apellido }}, {{ persona.nombre }}</td>
-                <td>{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</td>
-                <td class="personal__acciones">
-                  <button type="button" class="personal__editar" :disabled="eliminando" @click="editarPersonal(persona)">Editar</button>
-                  <button type="button" class="personal__eliminar" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar</button>
+                <td class="border-b border-slate-200 px-4 py-3">{{ persona.dni }}</td>
+                <td class="border-b border-slate-200 px-4 py-3">{{ persona.apellido }}, {{ persona.nombre }}</td>
+                <td class="border-b border-slate-200 px-4 py-3">{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</td>
+                <td class="border-b border-slate-200 px-4 py-3 text-right whitespace-nowrap">
+                  <button type="button" class="mr-2 min-h-10 rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="editarPersonal(persona)">Editar</button>
+                  <button type="button" class="min-h-10 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar</button>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <ul class="personal__tarjetas" aria-label="Personal del sector">
-          <li v-for="persona in resultado.items" :key="persona.id" class="personal__tarjeta">
-            <h2>{{ persona.apellido }}, {{ persona.nombre }}</h2>
-            <dl>
-              <div><dt>DNI</dt><dd>{{ persona.dni }}</dd></div>
-              <div><dt>Tipo de menú</dt><dd>{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</dd></div>
+        <ul class="m-0 hidden list-none gap-3 p-0 max-[640px]:grid" aria-label="Personal del sector">
+          <li v-for="persona in resultado.items" :key="persona.id" class="rounded-xl border border-slate-200 bg-white p-4">
+            <h2 class="mb-3 text-base font-semibold">{{ persona.apellido }}, {{ persona.nombre }}</h2>
+            <dl class="m-0 grid gap-2">
+              <div class="flex justify-between gap-3 text-sm"><dt class="text-slate-500">DNI</dt><dd class="m-0 text-right">{{ persona.dni }}</dd></div>
+              <div class="flex justify-between gap-3 text-sm"><dt class="text-slate-500">Tipo de menú</dt><dd class="m-0 text-right">{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</dd></div>
             </dl>
-            <div class="personal__acciones-tarjeta">
-              <button type="button" class="personal__editar" :disabled="eliminando" @click="editarPersonal(persona)">Editar ficha</button>
-              <button type="button" class="personal__eliminar" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar ficha</button>
+            <div class="mt-3 flex gap-2">
+              <button type="button" class="min-h-10 flex-1 rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="editarPersonal(persona)">Editar ficha</button>
+              <button type="button" class="min-h-10 flex-1 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar ficha</button>
             </div>
           </li>
         </ul>
 
-        <nav v-if="resultado.paginas > 1" class="personal__paginacion" aria-label="Páginas del listado">
-          <button type="button" :disabled="paginaActual <= 1 || cargando" @click="cambiarPagina(paginaActual - 1)">
+        <nav v-if="resultado.paginas > 1" class="mt-5 flex items-center justify-center gap-4 max-[640px]:gap-2" aria-label="Páginas del listado">
+          <button class="min-h-11 min-w-24 rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55" type="button" :disabled="paginaActual <= 1 || cargando" @click="cambiarPagina(paginaActual - 1)">
             Anterior
           </button>
-          <span>Página {{ resultado.pagina }} de {{ resultado.paginas }}</span>
-          <button type="button" :disabled="paginaActual >= resultado.paginas || cargando" @click="cambiarPagina(paginaActual + 1)">
+          <span class="text-center text-sm text-slate-600">Página {{ resultado.pagina }} de {{ resultado.paginas }}</span>
+          <button class="min-h-11 min-w-24 rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55" type="button" :disabled="paginaActual >= resultado.paginas || cargando" @click="cambiarPagina(paginaActual + 1)">
             Siguiente
           </button>
         </nav>
@@ -259,60 +259,3 @@ onMounted(cargarPersonal)
     </ConfirmModal>
   </section>
 </template>
-
-<style scoped>
-.personal { max-width: 76rem; margin: 0 auto; color: #0f172a; }
-.personal__cabecera { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
-.personal__sobrelinea { margin: 0 0 .35rem; color: #1d4ed8; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
-h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -.03em; }
-.personal__sector { margin: .35rem 0 0; color: #64748b; }
-.personal__volver { color: #1d4ed8; font-size: .9rem; font-weight: 600; text-decoration: none; }
-.personal__volver:hover { text-decoration: underline; }
-.personal__acciones-cabecera { display: flex; align-items: center; gap: .75rem; }
-.personal__exito { margin: 0 0 1rem; border-radius: .5rem; background: #ecfdf5; padding: .75rem 1rem; color: #047857; }
-.personal__busqueda { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .85rem; margin-bottom: 1.25rem; border: 1px solid #e2e8f0; border-radius: .8rem; background: white; padding: 1rem; }
-.personal__busqueda label { display: grid; flex: 1 1 13rem; gap: .35rem; color: #334155; font-size: .84rem; font-weight: 600; }
-.personal__busqueda input { min-height: 2.75rem; width: 100%; border: 1px solid #cbd5e1; border-radius: .45rem; padding: .55rem .7rem; color: #0f172a; font: inherit; }
-.personal__busqueda input:focus { outline: 3px solid #bfdbfe; border-color: #2563eb; }
-.personal__acciones-busqueda { display: flex; gap: .6rem; }
-.personal__boton, .personal__paginacion button { min-height: 2.75rem; border: 0; border-radius: .45rem; background: #1d4ed8; padding: .55rem .9rem; color: white; font: inherit; font-weight: 650; cursor: pointer; }
-.personal__limpiar { border: 1px solid #cbd5e1; border-radius: .45rem; background: white; padding: .5rem .8rem; color: #334155; font: inherit; cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: .55; }
-.personal__cantidad { color: #64748b; font-size: .9rem; }
-.personal__tabla-contenedor { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: .75rem; background: white; }
-.personal__tabla { width: 100%; border-collapse: collapse; text-align: left; }
-.personal__tabla th, .personal__tabla td { padding: .85rem 1rem; border-bottom: 1px solid #e2e8f0; }
-.personal__tabla th { background: #f8fafc; color: #475569; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
-.personal__tabla tbody tr:last-child td { border-bottom: 0; }
-.personal__acciones { text-align: right; white-space: nowrap; }
-.personal__acciones .personal__editar { margin-right: .45rem; }
-.personal__editar { min-height: 2.4rem; border: 1px solid #93c5fd; border-radius: .45rem; background: #eff6ff; padding: .4rem .7rem; color: #1d4ed8; font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
-.personal__eliminar { min-height: 2.4rem; border: 1px solid #fecaca; border-radius: .45rem; background: #fff7f7; padding: .4rem .7rem; color: #b91c1c; font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
-.personal__acciones-tarjeta { display: flex; gap: .55rem; margin-top: .85rem; }
-.personal__tarjetas { display: none; margin: 0; padding: 0; list-style: none; }
-.personal__cargando { display: flex; align-items: center; gap: .65rem; padding: 1rem 0; color: #475569; }
-.personal__paginacion { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.25rem; }
-.personal__paginacion span { color: #475569; font-size: .9rem; }
-.personal__paginacion button { min-width: 6rem; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-
-@media (max-width: 640px) {
-  .personal__cabecera { align-items: flex-start; flex-direction: column; }
-  .personal__acciones-cabecera { flex-wrap: wrap; }
-  .personal__busqueda { align-items: stretch; }
-  .personal__busqueda label { flex-basis: 100%; }
-  .personal__acciones-busqueda { width: 100%; }
-  .personal__boton, .personal__limpiar { flex: 1; }
-  .personal__tabla-contenedor { display: none; }
-  .personal__tarjetas { display: grid; gap: .75rem; }
-  .personal__tarjeta { border: 1px solid #e2e8f0; border-radius: .75rem; background: white; padding: 1rem; }
-  .personal__tarjeta h2 { margin: 0 0 .75rem; font-size: 1rem; }
-  .personal__tarjeta dl { display: grid; gap: .45rem; margin: 0; }
-  .personal__tarjeta dl div { display: flex; justify-content: space-between; gap: .75rem; font-size: .86rem; }
-  .personal__tarjeta dt { color: #64748b; }
-  .personal__tarjeta dd { margin: 0; text-align: right; }
-  .personal__acciones-tarjeta button { flex: 1; }
-  .personal__paginacion { gap: .5rem; }
-  .personal__paginacion span { text-align: center; }
-}
-</style>
