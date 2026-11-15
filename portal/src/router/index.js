@@ -5,6 +5,10 @@ import LoginView from '../views/LoginView.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
+import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
+import RequestBuilderView from '../request/views/RequestBuilderView.vue'
+import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
+import { RUTA_EDICION_PEDIDO } from '../request/routes'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -41,11 +45,30 @@ const router = createRouter({
         {
           path: 'pedidos',
           name: 'jefe-pedidos',
-          component: HomeView,
+          component: RequestBuilderView,
           meta: {
             roles: [roles.jefeServicio],
             menu: { label: 'Pedidos', orden: 2 },
             titulo: 'Carga de pedidos del sector',
+          },
+        },
+        {
+          path: RUTA_EDICION_PEDIDO.path,
+          name: RUTA_EDICION_PEDIDO.nombre,
+          component: RequestEditPlaceholderView,
+          meta: {
+            roles: [roles.jefeServicio],
+            titulo: 'Editar pedido',
+          },
+        },
+        {
+          path: 'pedidos/personal',
+          name: 'jefe-personal-sector',
+          component: SectorPersonnelView,
+          meta: {
+            roles: [roles.jefeServicio],
+            menu: { label: 'Personal del sector', orden: 3 },
+            titulo: 'Personal del sector',
           },
         },
         {

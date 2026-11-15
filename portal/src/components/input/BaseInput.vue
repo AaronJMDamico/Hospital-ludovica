@@ -20,6 +20,11 @@ defineProps({
     type: String,
     default: 'text',
   },
+  /** Indicación de teclado que el navegador puede mostrar en dispositivos móviles. */
+  inputmode: {
+    type: String,
+    default: undefined,
+  },
   /** Atributo name del input. */
   name: {
     type: String,
@@ -64,6 +69,7 @@ const emit = defineEmits(['update:modelValue', 'blur'])
       :id="id"
       :value="modelValue"
       :type="type"
+      :inputmode="inputmode"
       :name="name || id"
       :placeholder="placeholder"
       :autocomplete="autocomplete"

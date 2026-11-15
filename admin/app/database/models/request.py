@@ -10,7 +10,7 @@ from app.extensions import db
 
 # Agrupamientos válidos: viven junto a la consulta que los implementa
 TEMPORALES = {"dia": "day", "semana": "week", "mes": "month"}
-ENTIDADES = {"sector", "comida", "tipo_menu"}
+ENTIDADES = {"sector", "comida", "tipo_menu", "condicion"}
 AGRUPAMIENTOS = set(TEMPORALES) | ENTIDADES
 
 
@@ -53,7 +53,10 @@ class Request(db.Model):
     )
 
     detalles = db.relationship(
-        "RequestDetail", back_populates="pedido", cascade="all, delete-orphan"
+        "RequestDetail",
+        back_populates="pedido",
+        cascade="all, delete-orphan",
+        order_by="RequestDetail.id",
     )
     autorizacion = db.relationship(
         "Authorization", back_populates="pedido", uselist=False
@@ -145,6 +148,79 @@ class Request(db.Model):
         return db.session.scalars(
             db.select(cls.fecha).where(
                 cls.sector_id == sector_id, cls.fecha.in_(fechas)
+            )
+        ).all()
+
+    @classmethod
+    def conflictos_por_fecha(cls, sector_id: int, fechas) -> list[tuple]:
+        """Devuelve las fechas ocupadas y sus IDs para un sector.
+
+        Args:
+            sector_id: Identificador del sector autenticado.
+            fechas: Fechas del período que se quiere verificar.
+
+        Returns:
+            Tuplas ``(fecha, request_id)`` ordenadas ascendentemente.
+        """
+        return db.session.execute(
+            db.select(cls.fecha, cls.id)
+            .where(cls.sector_id == sector_id, cls.fecha.in_(fechas))
+            .order_by(cls.fecha.asc(), cls.id.asc())
+        ).all()
+
+    @classmethod
+    def conflictos_residentes(cls, persona_ids, fechas, comida_ids,
+                              sector_id: int,
+                              excluir_pedido_id: int | None = None) -> list[tuple]:
+        """Busca asignaciones cruzadas de Residentes en una consulta.
+
+        Devuelve solicitudes de las personas, fechas y comidas indicadas que
+        pertenecen a otro sector y a pedidos cuyo estado no sea Rechazado.
+
+        Args:
+            persona_ids: IDs de Residentes incluidos en la carga.
+            fechas: Fechas del período que se está validando.
+            comida_ids: IDs de comidas solicitadas.
+            sector_id: Sector del Jefe autenticado, que se excluye.
+            excluir_pedido_id: Pedido actual que se excluye durante un PUT.
+
+        Returns:
+            Tuplas con ID y nombre de la persona, fecha, IDs y nombre de la
+            comida y sector asignado.
+        """
+        from app.database.models.staff import Staff
+
+        consulta = (
+            db.select(
+                Staff.id,
+                Staff.nombre,
+                Staff.apellido,
+                cls.fecha,
+                FoodType.id,
+                FoodType.nombre,
+                Sector.id,
+                Sector.nombre,
+            )
+            .select_from(RequestDetail)
+            .join(cls, RequestDetail.pedido_id == cls.id)
+            .join(Staff, RequestDetail.persona_id == Staff.id)
+            .join(FoodType, RequestDetail.tipo_comida_id == FoodType.id)
+            .join(Sector, cls.sector_id == Sector.id)
+            .join(RequestState, cls.estado_pedido_id == RequestState.id)
+            .where(
+                Staff.id.in_(persona_ids),
+                cls.fecha.in_(fechas),
+                RequestDetail.tipo_comida_id.in_(comida_ids),
+                cls.sector_id != sector_id,
+                RequestState.nombre != "Rechazado",
+            )
+        )
+        if excluir_pedido_id is not None:
+            consulta = consulta.where(cls.id != excluir_pedido_id)
+        return db.session.execute(
+            consulta.order_by(
+                cls.fecha.asc(), Staff.apellido.asc(), Staff.nombre.asc(),
+                Staff.id.asc(), FoodType.id.asc(), Sector.id.asc(),
             )
         ).all()
 
@@ -314,7 +390,7 @@ class RequestDetail(db.Model):
     tipo_menu_id = db.Column(db.Integer, db.ForeignKey(
         "tipo_menu.id"), nullable=False)
     condicion_id = db.Column(
-        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=False
+        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=True
     )
 
     # ------------------------------------------------------------------
@@ -404,6 +480,16 @@ class RequestDetail(db.Model):
         elif nombre == "comida":
             tabla, id_col, nom_col = FoodType, FoodType.id, FoodType.nombre
             union = RequestDetail.tipo_comida_id == FoodType.id
+        elif nombre == "condicion":
+            from app.database.models.catalogues import RequestCondition
+
+            condicion = func.coalesce(RequestCondition.nombre, "Sin condicion")
+            return (
+                [condicion.label("condicion_nombre")],
+                [condicion.label("condicion_nombre")],
+                [(RequestCondition, RequestDetail.condicion_id == RequestCondition.id, True)],
+                lambda m: m["condicion_nombre"],
+            )
         else:  # tipo_menu
             tabla, id_col, nom_col = MenuType, MenuType.id, MenuType.nombre
             union = RequestDetail.tipo_menu_id == MenuType.id
@@ -418,7 +504,9 @@ class RequestDetail(db.Model):
 
     @classmethod
     def resumen(cls, desde=None, hasta=None, sector_id=None,
-                tipo_comida_id=None, tipo_menu_id=None, agrupar=()) -> list:
+                tipo_comida_id=None, tipo_menu_id=None, agrupar=(),
+                condicion=None, persona_ids=None,
+                excluir_persona_ids=None) -> list:
         """Conteos de comidas pedidas, autorizadas y entregadas, agrupados.
 
         Devuelve una lista de dicts: {"grupo", "pedidas", "autorizadas",
@@ -447,8 +535,13 @@ class RequestDetail(db.Model):
                        DeliveryDetail.autorizacion_detalle_id == AuthorizationDetail.id)
         )
         for _, _, _, joins, _ in dimensiones:
-            for tabla, condicion in joins:
-                stmt = stmt.join(tabla, condicion)
+            for join in joins:
+                tabla, condicion = join[:2]
+                externo = len(join) > 2 and join[2]
+                stmt = (
+                    stmt.outerjoin(tabla, condicion)
+                    if externo else stmt.join(tabla, condicion)
+                )
 
         if desde:
             stmt = stmt.where(Request.fecha >= desde)
@@ -460,6 +553,16 @@ class RequestDetail(db.Model):
             stmt = stmt.where(cls.tipo_comida_id == tipo_comida_id)
         if tipo_menu_id:
             stmt = stmt.where(cls.tipo_menu_id == tipo_menu_id)
+        if condicion in {"regular", "excepcion"}:
+            stmt = stmt.where(
+                cls.condicion.has(nombre=(
+                    "Regular" if condicion == "regular" else "Excepcion"
+                ))
+            )
+        if persona_ids is not None:
+            stmt = stmt.where(cls.persona_id.in_(persona_ids))
+        if excluir_persona_ids:
+            stmt = stmt.where(cls.persona_id.not_in(excluir_persona_ids))
         if columnas:
             stmt = stmt.group_by(*columnas).order_by(*orden)
 

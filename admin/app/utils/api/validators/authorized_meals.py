@@ -17,6 +17,14 @@ def validar_filtros_comidas_autorizadas(args, exigir_filtro=True):
         except ValueError:
             errores["fecha"] = "Formato inválido, usar AAAA-MM-DD."
 
+    for campo in ("fecha_inicio", "fecha_fin"):
+        valor = (args.get(campo) or "").strip()
+        if valor:
+            try:
+                datos[campo] = datetime.strptime(valor, "%Y-%m-%d").date()
+            except ValueError:
+                errores[campo] = "Formato inválido, usar AAAA-MM-DD."
+
     dni = (args.get("dni") or "").strip()
     if dni:
         if not dni.isdigit() or len(dni) > 10:
@@ -41,6 +49,12 @@ def validar_filtros_comidas_autorizadas(args, exigir_filtro=True):
 
     if exigir_filtro and not datos and not errores:
         errores["filtros"] = "Indicá al menos un filtro."
+    if (
+        datos.get("fecha_inicio")
+        and datos.get("fecha_fin")
+        and datos["fecha_inicio"] > datos["fecha_fin"]
+    ):
+        errores["fecha_fin"] = "No puede ser anterior a fecha_inicio."
     return datos, errores
 
 
