@@ -1,7 +1,6 @@
 """Crea y configura la instancia principal de la aplicación Flask."""
 import math
 import os
-from datetime import timedelta
 
 from flask import Flask, g, redirect, render_template, request, session, url_for
 from sqlalchemy import inspect
@@ -23,6 +22,7 @@ from app.controllers.staff import staff_bp
 from app.controllers.user import user_bp
 from app.utils.api.cors import init_cors
 from app.utils.api.errors import es_ruta_api
+from app.utils.logging import configure_logging
 
 from src.web.handler.errores import register_error_handlers
 
@@ -79,7 +79,7 @@ def create_app(env="development", static_folder="../../static"):
         La instancia ``Flask`` con extensiones, blueprints y hooks registrados.
     """
     app = Flask(__name__, static_folder=static_folder)
-
+    configure_logging(app)
     app.config.from_object(app_configs[env])
     app.config["API_TOKEN_TTL_HOURS"] = _ttl_token_horas()
     if os.environ.get("GOOGLE_CLIENT_ID"):
