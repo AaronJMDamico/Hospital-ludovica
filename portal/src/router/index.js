@@ -7,8 +7,14 @@ import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
 import RequestBuilderView from '../request/views/RequestBuilderView.vue'
+import RequestDetailPlaceholderView from '../request/views/RequestDetailPlaceholderView.vue'
 import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
-import { RUTA_EDICION_PEDIDO } from '../request/routes'
+import RequestHistoryView from '../request/views/RequestHistoryView.vue'
+import {
+  RUTA_DETALLE_PEDIDO,
+  RUTA_EDICION_PEDIDO,
+  RUTA_HISTORIAL_PEDIDOS,
+} from '../request/routes'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -53,6 +59,16 @@ const router = createRouter({
           },
         },
         {
+          path: RUTA_HISTORIAL_PEDIDOS.path,
+          name: RUTA_HISTORIAL_PEDIDOS.nombre,
+          component: RequestHistoryView,
+          meta: {
+            roles: [roles.jefeServicio],
+            menu: { label: 'Historial de pedidos', orden: 3 },
+            titulo: 'Historial de pedidos',
+          },
+        },
+        {
           path: RUTA_EDICION_PEDIDO.path,
           name: RUTA_EDICION_PEDIDO.nombre,
           component: RequestEditPlaceholderView,
@@ -67,8 +83,18 @@ const router = createRouter({
           component: SectorPersonnelView,
           meta: {
             roles: [roles.jefeServicio],
-            menu: { label: 'Personal del sector', orden: 3 },
+            menu: { label: 'Personal del sector', orden: 4 },
             titulo: 'Personal del sector',
+          },
+        },
+        {
+          // El punto 2 de I13 reemplaza esta vista provisoria por el detalle real.
+          path: RUTA_DETALLE_PEDIDO.path,
+          name: RUTA_DETALLE_PEDIDO.nombre,
+          component: RequestDetailPlaceholderView,
+          meta: {
+            roles: [roles.jefeServicio],
+            titulo: 'Detalle del pedido',
           },
         },
         {
