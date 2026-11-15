@@ -58,6 +58,23 @@ export function obtenerDiaSemanaCorto(valor) {
     .replace(/\.$/, '')
 }
 
+/** Presenta una fecha y hora ISO 8601 en el huso horario local del navegador.
+ *
+ * Admite marcas de tiempo con segundos fraccionarios de más de tres dígitos,
+ * como las que devuelve la API, y las recorta antes de interpretarlas.
+ *
+ * @param {string} valor Fecha ISO 8601, por ejemplo ``2026-11-14T01:59:23.332120Z``.
+ * @returns {string} Fecha local en formato dd/mm/aaaa HH:MM o cadena vacía si es inválida.
+ */
+export function formatearFechaHora(valor) {
+  if (typeof valor !== 'string' || !valor) return ''
+  const fecha = new Date(valor.replace(/(\.\d{3})\d+/, '$1'))
+  if (Number.isNaN(fecha.getTime())) return ''
+
+  const dosDigitos = (parte) => String(parte).padStart(2, '0')
+  return `${formatearFecha(fechaLocalAApi(fecha))} ${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}`
+}
+
 /** Suma días del calendario local sin convertir la fecha a UTC.
  *
  * @param {Date} fecha Fecha de partida.
