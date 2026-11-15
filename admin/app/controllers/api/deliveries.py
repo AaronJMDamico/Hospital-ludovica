@@ -7,7 +7,7 @@ from app.services.api.deliveries import (
     buscar_entregas,
     registrar_entrega,
 )
-from app.services.summaries import (
+from app.services.api.summaries import (
     ResumenError,
     ResumenPermisoError,
     obtener_resumen_entregas_diarias,
