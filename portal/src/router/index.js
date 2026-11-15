@@ -7,7 +7,7 @@ import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
 import RequestBuilderView from '../request/views/RequestBuilderView.vue'
-import RequestDetailPlaceholderView from '../request/views/RequestDetailPlaceholderView.vue'
+import RequestDetailView from '../request/views/RequestDetailView.vue'
 import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
 import RequestHistoryView from '../request/views/RequestHistoryView.vue'
 import {
@@ -88,10 +88,9 @@ const router = createRouter({
           },
         },
         {
-          // El punto 2 de I13 reemplaza esta vista provisoria por el detalle real.
           path: RUTA_DETALLE_PEDIDO.path,
           name: RUTA_DETALLE_PEDIDO.nombre,
-          component: RequestDetailPlaceholderView,
+          component: RequestDetailView,
           meta: {
             roles: [roles.jefeServicio],
             titulo: 'Detalle del pedido',

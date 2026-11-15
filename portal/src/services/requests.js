@@ -22,3 +22,13 @@ export function listarPedidos(filtros = {}, pagina = 1, signal) {
 export function crearPedidos(datos) {
   return http.post('requests', datos)
 }
+
+/** Obtiene el detalle de un pedido del sector autenticado.
+ *
+ * @param {number|string} id Identificador del pedido.
+ * @param {AbortSignal} [signal] Señal para cancelar una consulta obsoleta.
+ * @returns {Promise<object>} Pedido con sus ítems, totales y, si corresponde, motivo de rechazo.
+ */
+export function obtenerPedido(id, signal) {
+  return http.get(`requests/${encodeURIComponent(id)}`, undefined, { signal })
+}
