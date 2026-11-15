@@ -363,6 +363,21 @@ class Staff(db.Model):
         ).all()
 
     @classmethod
+    def residentes_activos(cls) -> list["Staff"]:
+        """Personal activo de tipo Residente, sin sector asignado."""
+        from app.database.models.catalogues import StaffType
+
+        return db.session.scalars(
+            db.select(cls)
+            .where(
+                cls.activo.is_(True),
+                cls.sector_id.is_(None),
+                cls.tipo_personal.has(nombre=StaffType.RESIDENTE),
+            )
+            .order_by(cls.apellido, cls.nombre, cls.id)
+        ).all()
+
+    @classmethod
     def paginar_api(cls, filtros: dict, sector_jefe: int | None = None):
         """Página de personal filtrada y con alcance de sector para la API."""
         from app.database.models.catalogues import StaffType

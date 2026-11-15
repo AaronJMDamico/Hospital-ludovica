@@ -11,6 +11,7 @@ from app.utils.api.validators.authorization_validators import (
     POR_PAGINA_MAXIMO,
     validar_fecha_modificacion,
     validar_filtros,
+    validar_filtros_fechas,
     validar_motivo_obligatorio,
 )
 
@@ -77,7 +78,7 @@ def _serializar_solicitud(detalle):
         },
         "tipo_comida": detalle.tipo_comida.nombre,
         "tipo_menu": detalle.tipo_menu.nombre,
-        "condicion": detalle.condicion.nombre,
+        "condicion": detalle.condicion.nombre if detalle.condicion else None,
         "autorizada": None if pendiente else bool(aut and aut.autorizada),
     }
 
@@ -124,6 +125,21 @@ def listar_autorizaciones():
         total = paginacion.total
     return jsonify({"items": items, **_meta(pagina, por_pagina, total)}), 200
 
+
+@api_bp.get("/authorization-dates")
+@token_required
+@api_permission_required(PERMISO_ACCESO)
+def fechas_autorizaciones():
+    """Fechas del rango con pedidos, con la cantidad de pendientes, autorizados y rechazados."""
+    filtros, errores = validar_filtros_fechas(request.args)
+    if errores:
+        return api_error(400, "Solicitud inválida", errores)
+    # Hay a lo sumo una fila por día: pedir tantas filas como días tiene el
+    # rango devuelve todo el calendario en una sola página.
+    dias = (filtros["fecha_hasta"] - filtros["fecha_desde"]).days + 1
+    filas, total = servicio.fechas_con_pedidos(filtros, 1, dias)
+    items = [{**fila, "fecha": fila["fecha"].isoformat()} for fila in filas]
+    return jsonify({"items": items, "total": total}), 200
 
 @api_bp.get("/authorizations/<int:request_id>")
 @token_required

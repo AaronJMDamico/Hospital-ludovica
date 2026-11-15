@@ -152,6 +152,21 @@ class Request(db.Model):
         ).all()
 
     @classmethod
+    def por_sector_y_fechas(cls, sector_id: int, fechas) -> dict:
+        """Pedidos del sector en esas fechas, como ``{fecha: pedido}``."""
+        pedidos = db.session.scalars(
+            db.select(cls).where(cls.sector_id == sector_id, cls.fecha.in_(fechas))
+        ).all()
+        return {pedido.fecha: pedido for pedido in pedidos}
+
+    def agregar_detalles(self, solicitudes: list[dict]) -> list["RequestDetail"]:
+        """Agrega solicitudes al pedido, hace flush y las devuelve. No confirma."""
+        nuevos = [RequestDetail(**datos) for datos in solicitudes]
+        self.detalles.extend(nuevos)
+        db.session.flush()
+        return nuevos
+
+    @classmethod
     def conflictos_por_fecha(cls, sector_id: int, fechas) -> list[tuple]:
         """Devuelve las fechas ocupadas y sus IDs para un sector.
 
@@ -360,6 +375,7 @@ class Request(db.Model):
         return filas[inicio:inicio + por_pagina], len(filas)
 
 
+
 class RequestDetail(db.Model):
     """Solicitud nominada de una comida para una persona dentro de un pedido."""
 
@@ -390,7 +406,7 @@ class RequestDetail(db.Model):
     tipo_menu_id = db.Column(db.Integer, db.ForeignKey(
         "tipo_menu.id"), nullable=False)
     condicion_id = db.Column(
-        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=True
+        db.Integer, db.ForeignKey("condicion_solicitud.id"), nullable=False
     )
 
     # ------------------------------------------------------------------
@@ -441,6 +457,30 @@ class RequestDetail(db.Model):
         if excluir_pedido_id is not None:
             stmt = stmt.where(Request.id != excluir_pedido_id)
         return int(db.session.scalar(stmt) or 0)
+
+    @classmethod
+    def comidas_asignadas(cls, tipo_comida_id: int, fechas, persona_ids,
+                          excluir_estado: str) -> dict:
+        """``{(persona_id, fecha): nombre_del_sector}`` de comidas ya asignadas.
+
+        Ignora los pedidos en el estado ``excluir_estado`` (Rechazado).
+        """
+        if not persona_ids:
+            return {}
+        filas = db.session.execute(
+            db.select(cls.persona_id, Request.fecha, Sector.nombre)
+            .join(Request, cls.pedido_id == Request.id)
+            .join(Sector, Request.sector_id == Sector.id)
+            .join(RequestState, Request.estado_pedido_id == RequestState.id)
+            .where(
+                cls.tipo_comida_id == tipo_comida_id,
+                cls.persona_id.in_(persona_ids),
+                Request.fecha.in_(fechas),
+                RequestState.nombre != excluir_estado,
+            )
+        ).all()
+        return {(persona_id, fecha): sector for persona_id, fecha, sector in filas}
+
 
     # ------------------------------------------------------------------
     # Resumen del Jefe de Servicio
