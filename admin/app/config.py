@@ -10,7 +10,10 @@ from pathlib import Path
 from dotenv import load_dotenv, dotenv_values
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+ADMIN_DIR = BASE_DIR.parent
+load_dotenv(ADMIN_DIR / ".env")
 load_dotenv(BASE_DIR / ".env")
+load_dotenv()
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("URL")
 
 
@@ -18,8 +21,8 @@ class Config:
     """Configuración base de la aplicación privada de administración."""
 
     DEBUG = False
-    values = dotenv_values('.env')
-    SECRET_KEY = values.get("SECRET_KEY") or 'PRODUCTION_SECRET'
+    values = dotenv_values(ADMIN_DIR / ".env") or dotenv_values(".env")
+    SECRET_KEY = os.environ.get("SECRET_KEY") or values.get("SECRET_KEY") or "PRODUCTION_SECRET"
     SQLALCHEMY_DATABASE_URI = os.environ.get(
         "DATABASE_URL",
         "postgresql+psycopg://postgres:postgres@localhost:5432/alimentacion",
