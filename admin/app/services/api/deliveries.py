@@ -54,7 +54,7 @@ def registrar_entrega(usuario, persona_ids, tipo_comida, responsable_id=None,
     if sin_autorizacion:
         raise ErrorEntrega(
             400, "Hay personas sin autorización vigente para esa comida y fecha.",
-            {"persona_ids": sin_autorizacion})
+            {"person_ids": sin_autorizacion})
 
     elegidos, ya_entregadas = [], []
     for persona_id in persona_ids:
@@ -69,7 +69,7 @@ def registrar_entrega(usuario, persona_ids, tipo_comida, responsable_id=None,
             usuario.id, ya_entregadas)
         raise ErrorEntrega(
             409, "Hay personas con esa comida ya entregada.",
-            {"persona_ids": ya_entregadas})
+            {"person_ids": ya_entregadas})
 
     if responsable_id is None and responsable_tercero is None:
         responsable_id = persona_ids[0]

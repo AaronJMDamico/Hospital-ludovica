@@ -1,7 +1,8 @@
 """Modelos de entregas de comidas y su detalle nominado."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from sqlalchemy.orm import selectinload
 from app.extensions import db
+from app.utils.business_time import rango_utc_del_dia
 
 
 class Delivery(db.Model):
@@ -119,9 +120,8 @@ class Delivery(db.Model):
             .order_by(cls.fecha_hora.desc(), cls.id.desc())
         )
         if "fecha" in filtros:
-            inicio = datetime.combine(filtros["fecha"], datetime.min.time())
-            stmt = stmt.where(cls.fecha_hora >= inicio,
-                              cls.fecha_hora < inicio + timedelta(days=1))
+            inicio, fin = rango_utc_del_dia(filtros["fecha"])
+            stmt = stmt.where(cls.fecha_hora >= inicio, cls.fecha_hora < fin)
         if "sector_id" in filtros or "tipo_comida_id" in filtros:
             comidas = (
                 db.select(DeliveryDetail.id)
