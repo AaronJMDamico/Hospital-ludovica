@@ -9,7 +9,7 @@ import {
 } from '@/services/summaries'
 import { http } from '@/services/httpClient'
 
-const filtros = reactive({ fechaInicio: '', fechaFin: '', sector: '', comida: '', menu: '' })
+const filtros = reactive({ fechaInicio: '', fechaFin: '', sector: '', comida: '', menu: '', condicion: 'todas' })
 const sectores = ref([])
 const menus = ref([])
 const tiposComida = ref([])
@@ -29,6 +29,7 @@ const filtrosApi = computed(() => ({
   sector_id: filtros.sector,
   tipo_comida_id: filtros.comida,
   tipo_menu_id: filtros.menu,
+  condicion: filtros.condicion,
   agrupar: ['dia', 'sector', 'comida', 'tipo_menu'],
 }))
 const filtrosCoinciden = computed(
@@ -38,7 +39,12 @@ const filtrosCoinciden = computed(
 /** Combina el desglose regular, excepción y residentes para mostrar todas las filas. */
 const filas = computed(() => {
   const desglose = resumen.value?.totales_por_condicion
-  if (!desglose) return []
+  if (!desglose) {
+    return (resumen.value?.resultados ?? []).map((fila) => ({
+      ...fila,
+      condicion: filtros.condicion === 'todas' ? fila.grupo?.condicion ?? '' : filtros.condicion,
+    }))
+  }
   return ['regular', 'excepcion', 'residentes'].flatMap((condicion) =>
     (desglose[condicion]?.resultados ?? []).map((fila) => ({ ...fila, condicion })),
   )
@@ -83,6 +89,13 @@ async function cargarResumen() {
   resumen.value = null
   if (!filtros.fechaInicio || !filtros.fechaFin) {
     errorCarga.value = { mensaje: 'Indicá una fecha de inicio y una fecha de fin.' }
+    return
+  }
+  if (filtros.fechaFin < filtros.fechaInicio) {
+    errorCarga.value = {
+      mensaje: 'Ingrese un rango de fechas válido',
+      validacionLocal: true,
+    }
     return
   }
   cargando.value = true
@@ -210,13 +223,25 @@ onMounted(() => {
           <option v-for="menu in menus" :key="menu.id" :value="String(menu.id)">{{ menu.nombre }}</option>
         </select>
       </div>
+      <div>
+        <label for="resumen-condicion" class="mb-1.5 block text-sm font-medium text-slate-900">Condición</label>
+        <select id="resumen-condicion" v-model="filtros.condicion" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+          <option value="todas">Todas</option>
+          <option value="regular">Regular</option>
+          <option value="excepcion">Excepción</option>
+        </select>
+      </div>
       <div class="flex items-end">
         <button class="min-h-11 w-full cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-60" type="submit" :disabled="cargando">{{ cargando ? 'Consultando…' : 'Aplicar filtros' }}</button>
       </div>
     </form>
 
     <div class="mt-4">
-      <ApiErrorNotice :error="errorCarga" :accion-reintentar="cargarResumen" siempre-reintentar />
+      <ApiErrorNotice
+        :error="errorCarga"
+        :accion-reintentar="errorCarga?.validacionLocal ? null : cargarResumen"
+        siempre-reintentar
+      />
     </div>
 
     <template v-if="resumen">
