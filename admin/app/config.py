@@ -11,10 +11,20 @@ from dotenv import load_dotenv, dotenv_values
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ADMIN_DIR = BASE_DIR.parent
-load_dotenv(ADMIN_DIR / ".env")
-load_dotenv(BASE_DIR / ".env")
-load_dotenv()
+load_dotenv(ADMIN_DIR / ".env", override=True)
+load_dotenv(BASE_DIR / ".env", override=True)
+load_dotenv(override=True)
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("URL")
+
+# En el servidor de despliegue (donde Vault inyecta URL), asegura valores por
+# defecto para CORS y Google OAuth si el archivo .env de app no fue cargado.
+if os.environ.get("URL"):
+    if not os.environ.get("API_CORS_ORIGINS"):
+        os.environ["API_CORS_ORIGINS"] = "https://grupo17.proyecto2026.linti.unlp.edu.ar"
+    if not os.environ.get("GOOGLE_CLIENT_ID"):
+        os.environ["GOOGLE_CLIENT_ID"] = (
+            "129708112823-jpm8ri4jrj45l3iaq9qehg3h98esdrqo.apps.googleusercontent.com"
+        )
 
 
 class Config:
