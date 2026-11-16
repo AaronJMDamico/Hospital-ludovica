@@ -84,6 +84,10 @@ def _build_staff(data):
                     errors["sector_id"] = (
                         "No se puede asignar personal a un sector inactivo."
                     )
+                elif sector.es_residentes:
+                    errors["sector_id"] = (
+                        "No se puede asignar personal fijo al sector Residentes."
+                    )
         elif sector_id is not None:
             errors["sector_id"] = "El personal de este tipo no tiene sector asignado."
 
