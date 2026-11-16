@@ -11,7 +11,6 @@ ROLES_API = (
     "Jefe de Servicio",
     "Servicio de Alimentacion",
     "Sector Comedor",
-    "Administrador",
 )
 
 MENSAJE_SIN_AUTORIZACION = "Token de acceso inválido o ausente."

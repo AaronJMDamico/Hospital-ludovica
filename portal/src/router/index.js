@@ -1,0 +1,180 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import HomeView from '../views/HomeView.vue'
+import AccessDeniedView from '../views/AccessDeniedView.vue'
+import LoginView from '../views/LoginView.vue'
+import AppLayout from '../layouts/AppLayout.vue'
+import KioskLayout from '../layouts/KioskLayout.vue'
+import KioskSearchView from '../delivery/views/KioskSearchView.vue'
+import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
+import QuotasView from '../quotas/views/QuotasView.vue'
+import SummariesView from '../summaries/views/SummariesView.vue'
+import ResidentLunchesView from '../resident-lunches/views/ResidentLunchesView.vue'
+import RequestBuilderView from '../request/views/RequestBuilderView.vue'
+import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
+import { RUTA_EDICION_PEDIDO } from '../request/routes'
+import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
+import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
+
+/** Roles operativos que pueden utilizar el portal. */
+export const roles = {
+  jefeServicio: ROLES_PORTAL.JEFE_SERVICIO,
+  servicioAlimentacion: ROLES_PORTAL.SERVICIO_ALIMENTACION,
+  sectorComedor: ROLES_PORTAL.SECTOR_COMEDOR,
+}
+
+const rolesOperativos = Object.values(roles)
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: LoginView,
+      meta: { public: true },
+    },
+    {
+      path: '/',
+      component: AppLayout,
+      children: [
+        {
+          path: '',
+          name: 'home',
+          component: HomeView,
+          meta: {
+            roles: rolesOperativos,
+          },
+        },
+        {
+          path: 'pedidos',
+          name: 'jefe-pedidos',
+          component: RequestBuilderView,
+          meta: {
+            roles: [roles.jefeServicio],
+            menu: { label: 'Pedidos', orden: 2 },
+            titulo: 'Carga de pedidos del sector',
+          },
+        },
+        {
+          path: RUTA_EDICION_PEDIDO.path,
+          name: RUTA_EDICION_PEDIDO.nombre,
+          component: RequestEditPlaceholderView,
+          meta: {
+            roles: [roles.jefeServicio],
+            titulo: 'Editar pedido',
+          },
+        },
+        {
+          path: 'pedidos/personal',
+          name: 'jefe-personal-sector',
+          component: SectorPersonnelView,
+          meta: {
+            roles: [roles.jefeServicio],
+            menu: { label: 'Personal del sector', orden: 3 },
+            titulo: 'Personal del sector',
+          },
+        },
+        {
+          path: 'autorizaciones/pendientes',
+          name: 'alimentacion-pendientes',
+          component: HomeView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Pendientes de autorización', orden: 2 },
+            titulo: 'Pedidos pendientes de autorización del día',
+          },
+        },
+        {
+          path: 'cupos',
+          name: 'alimentacion-cupos',
+          component: QuotasView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Cupos por sector', orden: 3 },
+            titulo: 'Administración de cupos',
+          },
+        },
+        {
+          path: 'resumenes',
+          name: 'alimentacion-resumenes',
+          component: SummariesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Resúmenes y CSV', orden: 4 },
+            titulo: 'Resúmenes y exportaciones',
+          },
+        },
+        {
+          path: 'almuerzos-residentes',
+          name: 'alimentacion-almuerzos-residentes',
+          component: ResidentLunchesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Almuerzos de residentes', orden: 5 },
+            titulo: 'Almuerzos de residentes',
+          },
+        },
+      ],
+    },
+    {
+      path: '/entrega',
+      component: KioskLayout,
+      children: [
+        {
+          path: '',
+          name: 'entrega',
+          component: KioskSearchView,
+          meta: {
+            roles: [roles.sectorComedor],
+            titulo: 'Búsqueda de comensales · Modo Kiosco',
+          },
+        },
+      ],
+    },
+    {
+      path: '/comedor/kiosco',
+      name: 'comedor-kiosco',
+      redirect: { name: 'entrega' },
+      meta: { roles: [roles.sectorComedor] },
+    },
+    {
+      path: '/403',
+      name: 'forbidden',
+      component: AccessDeniedView,
+      meta: { public: true },
+    },
+  ],
+})
+
+/**
+ * Protege las rutas por sesión y rol, y lleva a cada usuario a su pantalla inicial.
+ * Si falta el token o el usuario, limpia cualquier sesión incompleta antes del login.
+ */
+router.beforeEach((to) => {
+  const token = getToken()
+  const usuario = getUsuario()
+  const rolUsuario = usuario?.rol?.nombre
+  const sesionActiva = Boolean(token && usuario && rolesOperativos.includes(rolUsuario))
+
+  if (to.name === 'login') {
+    return sesionActiva ? obtenerRutaInicialPorRol(rolUsuario) : true
+  }
+
+  if (to.meta.public) return true
+
+  const rolesPermitidos = to.meta.roles ?? []
+  if (rolesPermitidos.length === 0) return { name: 'forbidden' }
+
+  if (!token || !usuario) {
+    limpiarSesion()
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+
+  if (!rolesPermitidos.includes(rolUsuario)) return { name: 'forbidden' }
+
+  if (to.name === 'home') return obtenerRutaInicialPorRol(rolUsuario)
+
+  return true
+})
+
+export default router

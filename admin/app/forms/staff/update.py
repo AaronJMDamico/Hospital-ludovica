@@ -2,7 +2,6 @@
 from flask_wtf import FlaskForm
 from wtforms import SelectField, StringField
 from wtforms.validators import DataRequired, Length, Regexp
-
 from app.database.models import MenuType, Sector, StaffType, User
 from app.forms.staff.validators import (
     NOMBRE_MAX, NOMBRE_MIN, NOMBRE_REGEX, clean_text,
@@ -23,7 +22,12 @@ class StaffUpdateForm(FlaskForm):
                    message=f"El nombre debe tener entre {NOMBRE_MIN} y {NOMBRE_MAX} caracteres."),
             Regexp(NOMBRE_REGEX,
                    message="El nombre solo puede contener letras, espacios, guiones y apóstrofes."),
-        ])
+        ],
+        render_kw={
+            "minlength": NOMBRE_MIN,
+            "maxlength": NOMBRE_MAX,
+            "pattern": r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' \-]+",
+        })
     apellido = StringField(
         "Apellido",
         filters=[clean_text],
@@ -33,12 +37,24 @@ class StaffUpdateForm(FlaskForm):
                    message=f"El apellido debe tener entre {NOMBRE_MIN} y {NOMBRE_MAX} caracteres."),
             Regexp(NOMBRE_REGEX,
                    message="El apellido solo puede contener letras, espacios, guiones y apóstrofes."),
-        ])
+        ],
+        render_kw={
+            "minlength": NOMBRE_MIN,
+            "maxlength": NOMBRE_MAX,
+            "pattern": r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' \-]+",
+        })
 
     dni = StringField(
-        "DNI", validators=[DataRequired(message="El DNI es obligatorio."),
-                           Regexp(r"^\d{7,8}$",
-                                  message="El DNI debe tener 7 u 8 dígitos numéricos.")])
+        "DNI",
+        validators=[
+            DataRequired(message="El DNI es obligatorio."),
+            Regexp(r"^\d{7,8}$", message="El DNI debe tener 7 u 8 dígitos numéricos."),
+        ],
+        render_kw={
+            "pattern": "[0-9]{7,8}",
+            "inputmode": "numeric",
+            "maxlength": 8,
+        })
     tipo_personal_id = SelectField("Tipo de personal", coerce=int)
     tipo_menu_id = SelectField("Tipo de menú", coerce=int)
     sector_id = SelectField("Sector", coerce=int)

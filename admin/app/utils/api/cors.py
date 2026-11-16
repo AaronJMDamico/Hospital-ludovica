@@ -45,6 +45,7 @@ def init_cors(app):
 
     @app.after_request
     def aplicar_cors(response):
+        """Agrega los encabezados CORS a las respuestas de la API cuando el origen está permitido."""
         if not es_ruta_api():
             return response
         response.vary.add("Origin")

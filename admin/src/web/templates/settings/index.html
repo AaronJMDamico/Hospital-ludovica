@@ -1,4 +1,6 @@
 {% extends "layout.html" %}
+{% from "macros/input.html" import render_field %}
+{% from "macros/buttons.html" import button_default %}
 
 {% block title %}Parámetros del sistema | Gestión Hospitalaria{% endblock %}
 
@@ -8,43 +10,102 @@
 	<p class="mt-1 text-gray-600">Consulta y administra la configuración general.</p>
 </div>
 
-{# Los mensajes flash (success/error) los muestra el layout vía messages.html. #}
-<form method="post" class="space-y-4">
+<form id="form-ajustes" method="post" class="space-y-6">
 	{{ form.hidden_tag() }}
 
-	<div>
-		{{ form.items_por_pagina.label(class="block mb-2 text-base font-medium text-gray-900") }}
-		{{ form.items_por_pagina(
-			class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-base text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600",
-			disabled=not puede_editar) }}
-		{% for error in form.items_por_pagina.errors %}
-		<p class="mt-2 text-base text-red-600" role="alert">{{ error }}</p>
-		{% endfor %}
-	</div>
+	<section aria-labelledby="titulo-ajustes-generales" class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+		<h2 id="titulo-ajustes-generales" class="mb-4 text-xl font-semibold text-gray-900">Configuración general</h2>
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+			{{ render_field(form.items_por_pagina, disabled=not puede_editar) }}
 
-	<div>
-		{{ form.sitio_en_mantenimiento(disabled=not puede_editar) }}
-		{{ form.sitio_en_mantenimiento.label(class="text-base font-medium text-gray-900") }}
-		{% for error in form.sitio_en_mantenimiento.errors %}
-		<p class="mt-2 text-base text-red-600" role="alert">{{ error }}</p>
-		{% endfor %}
-	</div>
+			<div class="mb-5">
+				{{ form.sitio_en_mantenimiento(class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500", disabled=not puede_editar) }}
+				{{ form.sitio_en_mantenimiento.label(class="ms-2 text-sm font-medium text-gray-900") }}
+				{% for error in form.sitio_en_mantenimiento.errors %}
+				<p class="mt-2 text-sm text-red-600" role="alert">{{ error }}</p>
+				{% endfor %}
+			</div>
 
-	<div>
-		{{ form.mensaje_mantenimiento.label(class="block mb-2 text-base font-medium text-gray-900") }}
-		{{ form.mensaje_mantenimiento(
-			class="block w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-base text-gray-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600",
-			rows=3,
-			disabled=not puede_editar) }}
-		{% for error in form.mensaje_mantenimiento.errors %}
-		<p class="mt-2 text-base text-red-600" role="alert">{{ error }}</p>
-		{% endfor %}
-	</div>
+			{{ render_field(form.mensaje_mantenimiento, disabled=not puede_editar) }}
+		</div>
+	</section>
+
+	<section aria-labelledby="titulo-horarios-comidas" class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+		<h2 id="titulo-horarios-comidas" class="mb-1 text-xl font-semibold text-gray-900">Horarios de comidas</h2>
+		<p class="mb-5 text-sm text-gray-600">Indicá el inicio y el fin de cada comida.</p>
+
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+			<div class="rounded-lg border border-gray-200 p-4">
+				<h3 class="mb-4 text-lg font-medium text-gray-900">Desayuno</h3>
+				{{ render_field(form.horario_desayuno_inicio, disabled=not puede_editar) }}
+				{{ render_field(form.horario_desayuno_fin, disabled=not puede_editar) }}
+				<p id="error-horario_desayuno_fin" class="-mt-4 mb-4 text-sm text-red-600" aria-live="polite" hidden></p>
+			</div>
+
+			<div class="rounded-lg border border-gray-200 p-4">
+				<h3 class="mb-4 text-lg font-medium text-gray-900">Almuerzo</h3>
+				{{ render_field(form.horario_almuerzo_inicio, disabled=not puede_editar) }}
+				{{ render_field(form.horario_almuerzo_fin, disabled=not puede_editar) }}
+				<p id="error-horario_almuerzo_fin" class="-mt-4 mb-4 text-sm text-red-600" aria-live="polite" hidden></p>
+			</div>
+
+			<div class="rounded-lg border border-gray-200 p-4">
+				<h3 class="mb-4 text-lg font-medium text-gray-900">Merienda</h3>
+				{{ render_field(form.horario_merienda_inicio, disabled=not puede_editar) }}
+				{{ render_field(form.horario_merienda_fin, disabled=not puede_editar) }}
+				<p id="error-horario_merienda_fin" class="-mt-4 mb-4 text-sm text-red-600" aria-live="polite" hidden></p>
+			</div>
+
+			<div class="rounded-lg border border-gray-200 p-4">
+				<h3 class="mb-4 text-lg font-medium text-gray-900">Cena</h3>
+				{{ render_field(form.horario_cena_inicio, disabled=not puede_editar) }}
+				{{ render_field(form.horario_cena_fin, disabled=not puede_editar) }}
+				<p id="error-horario_cena_fin" class="-mt-4 mb-4 text-sm text-red-600" aria-live="polite" hidden></p>
+			</div>
+		</div>
+	</section>
+
+	<section aria-labelledby="titulo-horario-corte" class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+		<h2 id="titulo-horario-corte" class="mb-1 text-xl font-semibold text-gray-900">Corte de pedidos</h2>
+		<p class="mb-4 text-sm text-gray-600">Límite para cargar, modificar o eliminar el pedido del día siguiente.</p>
+		<div class="max-w-md">
+			{{ render_field(form.horario_corte, disabled=not puede_editar) }}
+		</div>
+	</section>
 
 	{% if puede_editar %}
-	<button type="submit" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-blue-700 px-5 py-2.5 text-base font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300">
-		Guardar cambios
-	</button>
+		{{ button_default("Guardar cambios", type="submit") }}
 	{% endif %}
 </form>
+
+<script>
+/** Conecta la validación de orden a cada par de horarios de comida. */
+(() => {
+	const pares = [
+		["horario_desayuno_inicio", "horario_desayuno_fin", "La hora de fin del desayuno debe ser posterior a la de inicio."],
+		["horario_almuerzo_inicio", "horario_almuerzo_fin", "La hora de fin del almuerzo debe ser posterior a la de inicio."],
+		["horario_merienda_inicio", "horario_merienda_fin", "La hora de fin de la merienda debe ser posterior a la de inicio."],
+		["horario_cena_inicio", "horario_cena_fin", "La hora de fin de la cena debe ser posterior a la de inicio."],
+	];
+
+	/** Valida un intervalo y muestra el error junto al campo de fin. */
+	const validarIntervalo = (inicio, fin, mensaje) => {
+		const invalido = Boolean(inicio.value && fin.value && fin.value <= inicio.value);
+		fin.setCustomValidity(invalido ? mensaje : "");
+		const error = document.getElementById(`error-${fin.id}`);
+		error.textContent = invalido ? mensaje : "";
+		error.hidden = !invalido;
+	};
+
+	for (const [idInicio, idFin, mensaje] of pares) {
+		const inicio = document.getElementById(idInicio);
+		const fin = document.getElementById(idFin);
+		/** Revalida el intervalo cuando cambia alguno de sus campos. */
+		const validar = () => validarIntervalo(inicio, fin, mensaje);
+		inicio.addEventListener("input", validar);
+		fin.addEventListener("input", validar);
+		validar();
+	}
+})();
+</script>
 {% endblock %}

@@ -14,14 +14,15 @@ from app.database.models import (
     Quota,
     Sector,
 )
-from app.extensions import db
-from app.services.audit import registrar_operacion
+
+
 
 
 class ErrorCupo(Exception):
     """Error de negocio de cupos con el código HTTP y detalles de respuesta."""
 
     def __init__(self, codigo, mensaje, detalles=None):
+        """Inicializa el error de cupo con código HTTP, mensaje y detalles."""
         super().__init__(mensaje)
         self.codigo = codigo
         self.mensaje = mensaje
@@ -110,6 +111,16 @@ def _exigir_sector_activo(sector_id):
         )
     return sector
 
+def _exigir_sector_admite_cupos(sector_id):
+    """Devuelve el sector si está activo y admite cupos (no es Residentes)."""
+    sector = _exigir_sector_activo(sector_id)
+    if sector.es_residentes:
+        raise ErrorCupo(
+            400,
+            "El sector Residentes no admite cupos.",
+            {"sector": "El sector Residentes no admite cupos."},
+        )
+    return sector
 
 def _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=None):
     """Rechaza la combinación si otro cupo ya la usa."""
@@ -117,95 +128,65 @@ def _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=None):
         raise ErrorCupo(409, "Ya existe un cupo para ese sector y esa comida.")
 
 
-def entregadas_hoy(sector_id, tipo_comida_id):
-    """Cuenta las comidas Regulares entregadas hoy para un sector y comida.
-
-    Se cuentan los detalles de entrega cuya solicitud es de ese tipo de
-    comida con condición Regular y cuyo pedido es de ese sector con
-    fecha de hoy. La entrega no guarda sector ni una fecha con
-    significado de día local (su fecha y hora está en UTC sin zona),
-    así que el período se toma de la fecha del pedido, que es el día
-    al que pertenece la comida.
-    """
-    return Quota.entregadas_hoy(sector_id, tipo_comida_id)
-
-
 def crear_cupo(actor, sector_id, tipo_comida_id, cantidad):
     """Crea un cupo con auditoría en la misma transacción."""
-    _exigir_sector_activo(sector_id)
+    _exigir_cantidad_positiva(cantidad)
+    _exigir_sector_admite_cupos(sector_id)
     _exigir_combinacion_libre(sector_id, tipo_comida_id)
     try:
-        cupo = Quota(
-            sector_id=sector_id,
-            tipo_comida_id=tipo_comida_id,
-            cantidad=cantidad,
+        cupo = Quota.crear_con_auditoria(
+            actor.id, sector_id, tipo_comida_id, cantidad
         )
-        db.session.add(cupo)
-        db.session.flush()
-        registrar_operacion(
-            actor.id,
-            "cupo",
-            cupo.id,
-            "crear",
-            {
-                "sector_id": sector_id,
-                "tipo_comida_id": tipo_comida_id,
-                "cantidad": cantidad,
-            },
-        )
-        db.session.commit()
     except IntegrityError as exc:
-        db.session.rollback()
         raise ErrorCupo(
             409, "Ya existe un cupo para ese sector y esa comida."
         ) from exc
-    except Exception:
-        db.session.rollback()
-        raise
     return cupo
 
 
 def actualizar_cupo(actor, cupo, sector_id, tipo_comida_id, cantidad):
     """Reemplaza los valores de un cupo sin tocar pedidos ni entregas.
 
-    La condición Regular o Excepción de cada solicitud se guarda al
-    crearla y no se recalcula por un cambio de cupo. Valida contra la
-    combinación resultante: si la nueva cantidad es menor a lo ya
-    entregado hoy, rechaza con 400. Un valor igual o mayor se permite.
+    Orden de validaciones, de acuerdo con la consigna (Etapa 2):
+      - 400 si la cantidad no es mayor que cero.
+      - 400 si el sector no existe, está inactivo o no admite cupos.
+      - 404 (cupo inexistente) lo resuelve el controlador antes de llegar acá.
+      - 409 si otro cupo ya usa ese sector y tipo de comida.
+
+    No hay validación contra lo ya entregado: la modificación solo se aplica
+    a los pedidos que se registren después del cambio, así que no afecta
+    pedidos ni entregas existentes.
     """
-    _exigir_sector_activo(sector_id)
+    _exigir_cantidad_positiva(cantidad)
+    _exigir_sector_admite_cupos(sector_id)
     _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=cupo.id)
-    entregadas = entregadas_hoy(sector_id, tipo_comida_id)
-    if cantidad < entregadas:
-        raise ErrorCupo(
-            400,
-            f"La cantidad no puede ser menor que las {entregadas} "
-            "comidas ya entregadas hoy.",
-            {"cantidad": f"Ya se entregaron {entregadas} comidas hoy "
-                         "para ese sector y esa comida."},
-        )
     try:
-        cupo.sector_id = sector_id
-        cupo.tipo_comida_id = tipo_comida_id
-        cupo.cantidad = cantidad
-        registrar_operacion(
-            actor.id,
-            "cupo",
-            cupo.id,
-            "actualizar",
-            {
-                "sector_id": sector_id,
-                "tipo_comida_id": tipo_comida_id,
-                "cantidad": cantidad,
-            },
+        cupo.actualizar_con_auditoria(
+            actor.id, sector_id, tipo_comida_id, cantidad
         )
-        db.session.commit()
     except IntegrityError as exc:
-        db.session.rollback()
+        # Carrera entre dos requests: la restricción uq_cupo_sector_comida
+        # rechaza el duplicado aunque la comprobación previa haya pasado.
         raise ErrorCupo(
             409, "Ya existe un cupo para ese sector y esa comida."
         ) from exc
-    except Exception:
-        db.session.rollback()
-        raise
     return cupo
+
+def _exigir_cantidad_positiva(cantidad):
+    """Rechaza cantidades que no sean enteros mayores que cero (400).
+
+    Se excluyen ``bool`` (en Python ``True`` es ``int``) y ``None``.
+    La misma regla existe en ``validar_cupo`` para el endpoint; acá queda
+    también para que el servicio no dependa de quien lo llame.
+    """
+    if (
+        cantidad is None
+        or isinstance(cantidad, bool)
+        or not isinstance(cantidad, int)
+        or cantidad <= 0
+    ):
+        raise ErrorCupo(
+            400,
+            "La cantidad debe ser un entero mayor que cero.",
+            {"cantidad": "La cantidad debe ser un entero mayor que cero."},
+        )

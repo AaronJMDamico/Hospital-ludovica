@@ -1,15 +1,18 @@
 """Consulta de comidas autorizadas para el Sector Comedor."""
-from flask import jsonify, request
+
+from flask import Response, g, jsonify, request
 
 from app.controllers.api import api_bp
 from app.services.api.authorized_meals import (
     buscar_comidas_autorizadas,
     comidas_de_persona,
+    exportar_comidas_autorizadas_csv,
     obtener_persona,
 )
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 from app.utils.api.validators.authorized_meals import validar_filtros_comidas_autorizadas, validar_fecha_opcional
+from app.utils.api.validators.exports import validar_exportacion_csv
 
 
 def _serializar_comida(detalle_aut):
@@ -38,9 +41,22 @@ def _serializar_comida(detalle_aut):
 @api_permission_required("comida_autorizada_index")
 def listar_comidas_autorizadas():
     """Lista comidas autorizadas filtrando por fecha, DNI, nombre, sector o comida."""
-    filtros, errores = validar_filtros_comidas_autorizadas(request.args)
+    es_csv, codigo, mensaje = validar_exportacion_csv(
+        request.args, g.current_user
+    )
+    if codigo:
+        return api_error(codigo, mensaje)
+    filtros, errores = validar_filtros_comidas_autorizadas(
+        request.args, exigir_filtro=not es_csv
+    )
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
+    if es_csv:
+        return Response(
+            exportar_comidas_autorizadas_csv(filtros),
+            mimetype="text/csv",
+            headers={"Content-Disposition": "attachment; filename=comidas_autorizadas.csv"},
+        )
     pagina = buscar_comidas_autorizadas(filtros)
     items = [_serializar_comida(d) for d in pagina.items]
     return jsonify({

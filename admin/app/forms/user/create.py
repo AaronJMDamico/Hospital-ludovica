@@ -1,3 +1,4 @@
+"""Formulario WTForms para el alta de usuarios."""
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, EmailField, SelectField
 from wtforms.validators import DataRequired, InputRequired, Length, Email, EqualTo, Regexp
@@ -6,6 +7,7 @@ from app.forms.user.validators import validar_sector_condicional
 
 
 class UserCreateForm(FlaskForm):
+    """Formulario para el alta de un nuevo usuario."""
     email = EmailField('Email',
                         validators=[DataRequired("Este campo es obligatorio"), Email("El campo debe ser un correo electrónico"), Length(max=120, message="No debe exceder %(max)d caracteres")],
                         render_kw={"maxlength": 120},

@@ -38,10 +38,12 @@ def _serializar_cupo(cupo):
 
 
 def _traducir_error(error):
+    """Convierte un ErrorCupo en una respuesta HTTP de error de la API."""
     return api_error(error.codigo, error.mensaje, error.detalles)
 
 
 def _tipo_comida(nombre):
+    """Resuelve un tipo de comida por nombre o lanza RuntimeError si falta en el seed."""
     tipo = servicio.resolver_tipo_comida(nombre)
     if tipo is None:
         raise RuntimeError(f"Falta el tipo de comida '{nombre}' en el seed.")

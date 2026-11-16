@@ -21,6 +21,7 @@ class ReglaError(Exception):
     """
 
     def __init__(self, mensaje: str, campo: str | None = None):
+        """Inicializa la excepción con el mensaje y el campo afectado opcional."""
         super().__init__(mensaje)
         self.campo = campo
 
@@ -47,6 +48,10 @@ def _sector_para_rol(rol: Role, sector_id: int | None) -> int | None:
         raise ReglaError("Un Jefe de Servicio debe tener un sector.")
     if not sector.activo:
         raise ReglaError("No se puede asociar un usuario a un sector inactivo.")
+    if sector.es_residentes:
+        raise ReglaError(
+            "No se puede asignar un Jefe de Servicio al sector Residentes."
+        )
     return sector.id
 
 

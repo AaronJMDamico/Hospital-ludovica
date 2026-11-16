@@ -84,6 +84,10 @@ def _build_staff(data):
                     errors["sector_id"] = (
                         "No se puede asignar personal a un sector inactivo."
                     )
+                elif sector.es_residentes:
+                    errors["sector_id"] = (
+                        "No se puede asignar personal fijo al sector Residentes."
+                    )
         elif sector_id is not None:
             errors["sector_id"] = "El personal de este tipo no tiene sector asignado."
 
@@ -131,6 +135,101 @@ def create_staff(data, actor_id):
     logger.info("Personal creado: id=%s por usuario_id=%s", staff.id, actor_id)
     return staff, {}
 
+
+def update_staff(staff: Staff, *, actor_id: int, nombre, apellido, dni,
+                 tipo_personal_id, tipo_menu_id, sector_id, usuario_id,
+                 activo) -> dict:
+    """Valida reglas de negocio, actualiza una persona del personal y audita.
+    Args:
+        staff: Instancia de ``Staff`` a modificar.
+        actor_id: ID del usuario que realiza la modificación.
+        nombre: Nombre de la persona.
+        apellido: Apellido de la persona.
+        dni: Documento nacional de identidad.
+        tipo_personal_id: ID del tipo de personal seleccionado.
+        tipo_menu_id: ID del tipo de menú seleccionado.
+        sector_id: ID del sector seleccionado (0 o None si no aplica).
+        usuario_id: ID del usuario asociado (0 o None si no tiene).
+        activo: Estado activo/inactivo de la persona.
+    Returns:
+        dict: Diccionario de errores por campo (vacío si se actualizó con éxito).
+    """
+    cleaned, errors = validate_staff_data(
+        {
+            "dni": dni,
+            "nombre": nombre,
+            "apellido": apellido,
+            "tipo_personal_id": tipo_personal_id or "",
+            "tipo_menu_id": tipo_menu_id or "",
+            "sector_id": sector_id or "",
+        }
+    )
+
+    tipo = menu = sector = None
+    if "tipo_personal_id" in cleaned:
+        tipo = StaffType.find_by_id(cleaned["tipo_personal_id"])
+        if tipo is None:
+            errors["tipo_personal_id"] = "El tipo de personal seleccionado no existe."
+    if "tipo_menu_id" in cleaned:
+        menu = MenuType.find_by_id(cleaned["tipo_menu_id"])
+        if menu is None:
+            errors["tipo_menu_id"] = "El tipo de menú seleccionado no existe."
+
+    sector_limpio = cleaned.get("sector_id")
+    if tipo is not None and "sector_id" not in errors:
+        if tipo.requiere_sector:
+            if sector_limpio is None:
+                errors["sector_id"] = "El personal fijo debe tener un sector asignado."
+            else:
+                sector = Sector.find_by_id(sector_limpio)
+                if sector is None:
+                    errors["sector_id"] = "El sector seleccionado no existe."
+                elif not sector.activo:
+                    errors["sector_id"] = (
+                        "No se puede asignar personal a un sector inactivo."
+                    )
+                elif sector.es_residentes:
+                    errors["sector_id"] = (
+                        "No se puede asignar personal fijo al sector Residentes."
+                    )
+        elif sector_limpio is not None:
+            errors["sector_id"] = "El personal de este tipo no tiene sector asignado."
+
+    if "dni" in cleaned and Staff.dni_en_uso(cleaned["dni"], excluir_id=staff.id):
+        errors["dni"] = "El DNI ya está registrado por otro miembro del personal."
+    if usuario_id and Staff.usuario_en_uso(usuario_id, excluir_id=staff.id):
+        errors["usuario_id"] = "Ese usuario ya está asociado a otra persona."
+
+    if errors:
+        return errors
+
+    try:
+        staff.actualizar(
+            actor_id=actor_id,
+            nombre=cleaned["nombre"],
+            apellido=cleaned["apellido"],
+            dni=cleaned["dni"],
+            tipo_personal_id=tipo.id,
+            tipo_menu_id=menu.id,
+            sector_id=sector.id if sector else None,
+            usuario_id=usuario_id or None,
+            activo=bool(activo),
+        )
+    except IntegrityError:
+        return {"dni": "El DNI ya está registrado por otro miembro del personal."}
+    return {}
+
+
+def deactivate_staff(staff: Staff) -> bool:
+    """Realiza la baja lógica de una persona del personal si estaba activa.
+
+    Returns:
+        bool: ``True`` si se dio de baja, ``False`` si ya estaba inactiva.
+    """
+    if not staff.activo:
+        return False
+    staff.dar_de_baja()
+    return True
 
 # ----------------------------------------------------------------------
 # Importación por CSV

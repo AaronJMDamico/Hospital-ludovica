@@ -1,18 +1,13 @@
 """Endpoints de entregas de comidas del Sector Comedor."""
 from flask import g, jsonify, request
-
 from app.controllers.api import api_bp
 from app.database.models import Delivery
-from app.extensions import db
 from app.services.api.deliveries import (
     ErrorEntrega,
     buscar_entregas,
     registrar_entrega,
 )
-
-"""Endpoints de resumen de entregas de la API."""
-
-from app.services.summaries import (
+from app.services.api.summaries import (
     ResumenError,
     ResumenPermisoError,
     obtener_resumen_entregas_diarias,
@@ -20,6 +15,7 @@ from app.services.summaries import (
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 from app.utils.api.validators.deliveries import validar_entrega, validar_filtros_entregas
+
 
 def _serializar_persona(persona):
     """Serializa a una persona (personal)."""
@@ -41,12 +37,21 @@ def _serializar_entrega(entrega):
                           "nombre": detalle.tipo_menu.nombre},
         })
     usuario = entrega.usuario
+    responsable = (
+        _serializar_persona(entrega.responsable)
+        if entrega.responsable is not None
+        else {
+            "dni": entrega.responsable_dni,
+            "nombre": entrega.responsable_nombre,
+            "apellido": entrega.responsable_apellido,
+        }
+    )
     return {
         "id": entrega.id,
         "fecha_hora": entrega.fecha_hora.isoformat() + "Z",
         "usuario": {"id": usuario.id, "nombre": usuario.nombre,
                     "apellido": usuario.apellido},
-        "responsable": _serializar_persona(entrega.responsable),
+        "responsable": responsable,
         "items": items,
         "total": len(items),
     }
@@ -62,8 +67,12 @@ def crear_entrega():
         return api_error(400, "Solicitud inválida", detalles=errores)
     try:
         entrega = registrar_entrega(
-            g.current_user, datos["persona_ids"], datos["tipo_comida_id"],
-            datos["tipo_menu_id"], datos["responsable_id"])
+            g.current_user,
+            datos["person_ids"],
+            datos["tipo_comida"],
+            datos.get("responsable_id"),
+            datos.get("responsable_tercero"),
+        )
     except ErrorEntrega as error:
         return api_error(error.codigo, error.mensaje, detalles=error.detalles)
     return jsonify(_serializar_entrega(entrega)), 201
@@ -91,7 +100,7 @@ def listar_entregas():
 @api_permission_required("entrega_show")
 def detalle_entrega(delivery_id):
     """Devuelve el detalle completo de una entrega."""
-    entrega = db.session.get(Delivery, delivery_id)
+    entrega = Delivery.find_by_id(delivery_id)
     if entrega is None:
         return api_error(404, "El recurso no existe")
     return jsonify(_serializar_entrega(entrega)), 200

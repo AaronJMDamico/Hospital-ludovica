@@ -107,6 +107,7 @@ SECTORES = [
     "Residentes Jefes",
     "Niño Sano 63 Y 16",
     "Genetica Idip",
+    "Residentes"
 ]
 
 # Roles del sistema (Etapa 1, sección "Roles del sistema").
@@ -389,15 +390,33 @@ def seed_rol_permisos():
 
 
 def seed_configuracion():
-    """Crea la única fila de ``Configuration`` si todavía no existe.
+    """Crea la configuración inicial sin sobrescribir valores existentes.
 
     A diferencia de ``Configuration.obtener()`` (que solo consulta), este
     seed es el único punto del sistema autorizado a crear y confirmar la
-    fila de configuración inicial.
+    fila de configuración inicial. Los defaults se aplican únicamente al
+    crearla, por lo que los cambios del Administrador se conservan.
+
+    Returns:
+        None.
     """
-    if Configuration.query.first() is None:
-        db.session.add(Configuration())
-        db.session.commit()
+    configuracion = Configuration.obtener()
+    _get_or_create(
+        Configuration,
+        id=configuracion.id if configuracion is not None else 1,
+        defaults={
+            "horario_desayuno_inicio": time(7, 0),
+            "horario_desayuno_fin": time(10, 0),
+            "horario_almuerzo_inicio": time(12, 0),
+            "horario_almuerzo_fin": time(15, 0),
+            "horario_merienda_inicio": time(15, 0),
+            "horario_merienda_fin": time(18, 0),
+            "horario_cena_inicio": time(19, 0),
+            "horario_cena_fin": time(22, 0),
+            "horario_corte": time(18, 0),
+        },
+    )
+    db.session.commit()
 
 
 def seed_usuario_admin():

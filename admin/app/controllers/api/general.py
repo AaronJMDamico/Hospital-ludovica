@@ -3,9 +3,8 @@ from flask import current_app, jsonify, request
 
 from app.controllers.api import api_bp
 from app.database.models import Sector
-from app.database.models.catalogues import MenuType, StaffType
-from app.database.models.configuration import Configuration
-from app.extensions import db
+from app.database.models.catalogues import FoodType, MenuType, StaffType
+from app.services.api.configuration import obtener_configuracion_api
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 
@@ -59,10 +58,7 @@ def listar_sectores():
     estado = request.args.get("estado", "activo")
     if estado not in ESTADOS_SECTORES:
         return api_error(400, "Solicitud inválida")
-    consulta = db.select(Sector).order_by(Sector.nombre)
-    if estado != "todos":
-        consulta = consulta.where(Sector.activo.is_(True))
-    sectores = db.session.scalars(consulta).all()
+    sectores = Sector.all() if estado == "todos" else Sector.all_active()
     items = [_serializar_sector(sector) for sector in sectores]
     return jsonify({"items": items, "total": len(items)}), 200
 
@@ -72,7 +68,7 @@ def listar_sectores():
 @api_permission_required("sector_show")
 def detalle_sector(sector_id):
     """Devuelve un sector por id, esté activo o no."""
-    sector = db.session.get(Sector, sector_id)
+    sector = Sector.find_by_id(sector_id)
     if sector is None:
         return api_error(404, "El recurso no existe")
     return jsonify(_serializar_sector_detalle(sector)), 200
@@ -83,8 +79,17 @@ def detalle_sector(sector_id):
 @api_permission_required("tipo_menu_index")
 def listar_tipos_menu():
     """Lista el catálogo completo de tipos de menú ordenado por id."""
-    tipos = db.session.scalars(db.select(MenuType).order_by(MenuType.id)).all()
+    tipos = MenuType.listar_por_id()
     items = [_serializar_tipo_menu(tipo) for tipo in tipos]
+    return jsonify({"items": items, "total": len(items)}), 200
+
+
+@api_bp.get("/food-types")
+@token_required
+@api_permission_required("comida_autorizada_index")
+def listar_tipos_comida():
+    """Lista las comidas disponibles para filtrar listados operativos."""
+    items = [{"id": tipo.id, "nombre": tipo.nombre} for tipo in FoodType.listar()]
     return jsonify({"items": items, "total": len(items)}), 200
 
 
@@ -93,21 +98,26 @@ def listar_tipos_menu():
 @api_permission_required("tipo_personal_index")
 def listar_tipos_personal():
     """Lista el catálogo completo de tipos de personal ordenado por id."""
-    tipos = db.session.scalars(db.select(StaffType).order_by(StaffType.id)).all()
+    tipos = StaffType.listar_por_id()
     items = [_serializar_tipo_personal(tipo) for tipo in tipos]
     return jsonify({"items": items, "total": len(items)}), 200
 
 
 @api_bp.get("/configuration")
-@token_required
 def leer_configuracion():
-    """Devuelve los ajustes generales; cualquier usuario autenticado puede leerlos."""
-    config = Configuration.obtener()
-    if config is None:
+    """Devuelve ajustes generales sin requerir autenticación.
+
+    Expone solo parámetros necesarios para las interfaces, de modo que el
+    portal pueda consultar el modo mantenimiento antes del inicio de sesión.
+
+    Returns:
+        Respuesta JSON con los parámetros públicos y estado HTTP 200.
+
+    Raises:
+        No propaga errores de dominio; devuelve 500 si falta la configuración.
+    """
+    configuracion = obtener_configuracion_api()
+    if configuracion is None:
         current_app.logger.error("Falta la fila de configuración del sistema.")
         return api_error(500, "Error interno del servidor")
-    return jsonify({
-        "items_por_pagina": config.items_por_pagina,
-        "sitio_en_mantenimiento": config.sitio_en_mantenimiento,
-        "mensaje_mantenimiento": config.mensaje_mantenimiento,
-    }), 200
+    return jsonify(configuracion), 200

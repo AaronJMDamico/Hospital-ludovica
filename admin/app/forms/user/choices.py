@@ -1,3 +1,4 @@
+"""Carga de opciones dinámicas para los formularios de usuarios."""
 from app.database.models import Role
 from app.database.models import Sector
 

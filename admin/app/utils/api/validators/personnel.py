@@ -6,6 +6,7 @@ ESTADOS = ("activo", "inactivo", "todos")
 
 
 def _entero_positivo(valor, campo, errores):
+    """Valida que el valor es positivo."""
     try:
         numero = int(valor)
     except (TypeError, ValueError):
@@ -28,7 +29,7 @@ def validar_filtros_personal(args):
         "tipo_personal": None,
         "estado": args.get("estado", "activo").strip().lower(),
         "pagina": 1,
-        "por_pagina": 25,
+        "por_pagina": None,
     }
     errores = {}
 

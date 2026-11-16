@@ -3,7 +3,7 @@
 Reciben los datos crudos del request y devuelven el resultado de la
 validación, sin tocar la base ni Flask.
 """
-from datetime import date
+from datetime import date, datetime, timezone
 
 ESTADOS_FILTRO = ("confirmado", "autorizado", "rechazado")
 AGRUPACIONES = ("fecha",)
@@ -135,4 +135,51 @@ def validar_filtros(args):
         errores.append("'fecha_desde' no puede ser posterior a 'fecha_hasta'.")
     if filtros["por_pagina"] and filtros["por_pagina"] > POR_PAGINA_MAXIMO:
         errores.append(f"'por_pagina' no puede superar {POR_PAGINA_MAXIMO}.")
+    # Con agrupar=fecha el rango es obligatorio (la consigna exige 400 si falta).
+    if filtros["agrupar"] == "fecha" and (
+            filtros["fecha_desde"] is None or filtros["fecha_hasta"] is None
+    ):
+        errores.append(
+            "Con 'agrupar=fecha' son obligatorios 'fecha_desde' y 'fecha_hasta'."
+        )
+    return filtros, errores
+
+def validar_motivo_obligatorio(motivo):
+    """Valida el motivo de rechazo, que ahora es obligatorio.
+
+    Devuelve ``(motivo_limpio, error)``. Un motivo ausente o vacío da error.
+    """
+    limpio, error = validar_motivo(motivo)
+    if error:
+        return None, error
+    if limpio is None:
+        return None, "El motivo de rechazo es obligatorio."
+    return limpio, None
+
+
+def validar_fecha_modificacion(valor):
+    """Valida la versión del pedido que envía el cliente.
+
+    Recibe el valor de ``fecha_modificacion`` tal como lo devuelve el GET
+    (ISO 8601 con ``Z``), o ``null`` si el pedido nunca se modificó.
+    Devuelve ``(fecha_utc_sin_zona_o_None, error)``, en el mismo formato
+    en que se guarda en la base para poder compararla directamente.
+    """
+    if valor is None:
+        return None, None
+    if not isinstance(valor, str):
+        return None, "'fecha_modificacion' debe ser texto ISO 8601 o null."
+    try:
+        fecha = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+    except ValueError:
+        return None, "'fecha_modificacion' debe tener formato ISO 8601."
+    if fecha.tzinfo is None:
+        return None, "'fecha_modificacion' debe indicar zona horaria (terminar en Z)."
+    return fecha.astimezone(timezone.utc).replace(tzinfo=None), None
+
+def validar_filtros_fechas(args):
+    """Valida los filtros de ``/authorization-dates``: el rango es obligatorio."""
+    filtros, errores = validar_filtros(args)
+    if filtros["fecha_desde"] is None or filtros["fecha_hasta"] is None:
+        errores.append("'fecha_desde' y 'fecha_hasta' son obligatorios.")
     return filtros, errores

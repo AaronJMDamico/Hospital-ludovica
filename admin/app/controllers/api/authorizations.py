@@ -9,7 +9,10 @@ from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 from app.utils.api.validators.authorization_validators import (
     POR_PAGINA_MAXIMO,
+    validar_fecha_modificacion,
     validar_filtros,
+    validar_filtros_fechas,
+    validar_motivo_obligatorio,
 )
 
 # Los cuatro endpoints exigen "pedido_autorizar": es el único permiso de
@@ -75,7 +78,7 @@ def _serializar_solicitud(detalle):
         },
         "tipo_comida": detalle.tipo_comida.nombre,
         "tipo_menu": detalle.tipo_menu.nombre,
-        "condicion": detalle.condicion.nombre,
+        "condicion": detalle.condicion.nombre if detalle.condicion else None,
         "autorizada": None if pendiente else bool(aut and aut.autorizada),
     }
 
@@ -85,6 +88,8 @@ def _serializar_detalle(pedido):
     datos = _serializar_resumen(pedido)
     datos["creado_por_id"] = pedido.creado_por_id
     datos["resolucion"] = _serializar_resolucion(pedido)
+    datos["fecha_modificacion"] = _iso_z(pedido.fecha_modificacion)
+
     solicitudes = sorted(
         pedido.detalles,
         key=lambda d: (d.tipo_comida_id, d.persona.apellido, d.persona.nombre),
@@ -121,6 +126,21 @@ def listar_autorizaciones():
     return jsonify({"items": items, **_meta(pagina, por_pagina, total)}), 200
 
 
+@api_bp.get("/authorization-dates")
+@token_required
+@api_permission_required(PERMISO_ACCESO)
+def fechas_autorizaciones():
+    """Fechas del rango con pedidos, con la cantidad de pendientes, autorizados y rechazados."""
+    filtros, errores = validar_filtros_fechas(request.args)
+    if errores:
+        return api_error(400, "Solicitud inválida", errores)
+    # Hay a lo sumo una fila por día: pedir tantas filas como días tiene el
+    # rango devuelve todo el calendario en una sola página.
+    dias = (filtros["fecha_hasta"] - filtros["fecha_desde"]).days + 1
+    filas, total = servicio.fechas_con_pedidos(filtros, 1, dias)
+    items = [{**fila, "fecha": fila["fecha"].isoformat()} for fila in filas]
+    return jsonify({"items": items, "total": total}), 200
+
 @api_bp.get("/authorizations/<int:request_id>")
 @token_required
 @api_permission_required(PERMISO_ACCESO)
@@ -137,13 +157,20 @@ def detalle_autorizacion(request_id):
 @token_required
 @api_permission_required(PERMISO_ACCESO)
 def autorizar_pedido(request_id):
-    """Autoriza un pedido decidiendo cada solicitud nominada."""
+    """Autoriza un pedido o corrige su autorización, con control de versión."""
     cuerpo = request.get_json(silent=True)
     if not isinstance(cuerpo, dict):
         return api_error(400, "Solicitud inválida", ["El cuerpo debe ser un objeto JSON."])
+    # La clave debe estar, aunque su valor sea null (pedido nunca modificado).
+    if "fecha_modificacion" not in cuerpo:
+        return api_error(400, "Solicitud inválida",
+                         ["'fecha_modificacion' es obligatoria."])
+    version, error_version = validar_fecha_modificacion(cuerpo["fecha_modificacion"])
+    if error_version:
+        return api_error(400, "Solicitud inválida", [error_version])
     try:
         pedido = servicio.resolver_pedido(
-            g.current_user, request_id, cuerpo.get("solicitudes")
+            g.current_user, request_id, cuerpo.get("solicitudes"), version
         )
     except AutorizacionError as error:
         return _error_regla(error)
@@ -154,10 +181,8 @@ def autorizar_pedido(request_id):
 @token_required
 @api_permission_required("pedido_rechazar")
 def rechazar_pedido(request_id):
-    """Rechaza un pedido completo; el motivo es opcional."""
+    """Rechaza un pedido. El motivo es obligatorio."""
     cuerpo = request.get_json(silent=True)
-    if cuerpo is None:
-        cuerpo = {}
     if not isinstance(cuerpo, dict):
         return api_error(400, "Solicitud inválida", ["El cuerpo debe ser un objeto JSON."])
     try:

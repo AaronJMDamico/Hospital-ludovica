@@ -1,3 +1,4 @@
+"""Crea y configura la instancia principal de la aplicación Flask."""
 import math
 import os
 from datetime import timedelta
@@ -68,9 +69,21 @@ def _ttl_token_horas():
 
 
 def create_app(env="development", static_folder="../../static"):
+    """Crea, configura y devuelve la instancia principal de la aplicación Flask.
+
+    Args:
+        env: Nombre del entorno de configuración a utilizar.
+        static_folder: Ruta relativa hacia la carpeta de archivos estáticos.
+
+    Returns:
+        La instancia ``Flask`` con extensiones, blueprints y hooks registrados.
+    """
     app = Flask(__name__, static_folder=static_folder)
 
     app.config.from_object(app_configs[env])
+    app.config["API_TOKEN_TTL_HOURS"] = _ttl_token_horas()
+    if os.environ.get("GOOGLE_CLIENT_ID"):
+        app.config["GOOGLE_CLIENT_ID"] = os.environ["GOOGLE_CLIENT_ID"].strip()
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -111,6 +124,7 @@ def create_app(env="development", static_folder="../../static"):
     def inject_permissions():
         """Expone ``has_permission(nombre)`` a todos los templates Jinja."""
         def has_permission(nombre):
+            """Indica si el usuario autenticado posee el permiso ``nombre``."""
             user = g.get("current_user")
             return bool(user and user.has_permission(nombre))
 
@@ -131,7 +145,7 @@ def create_app(env="development", static_folder="../../static"):
 
         user_id = session.get("user_id")
         if user_id:
-            user = db.session.get(User, user_id)
+            user = User.find_by_id(user_id)
             if user and user.activo:
                 g.current_user = user
             else:

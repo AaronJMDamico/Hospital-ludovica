@@ -1,3 +1,4 @@
+"""Controlador para el alta individual de personal."""
 from flask import request, g, flash, redirect, url_for, render_template
 
 from app.controllers.staff import staff_bp
@@ -20,7 +21,7 @@ def new():
                 "success",
             )
             return redirect(url_for("staff.new"))
-        flash("Revisá los datos ingresados: hay campos con errores.", "danger")
+        flash("Revisá los datos ingresados: hay campos con errores.", "error")
     return render_template(
         "staff/create.html", form=form, errors=errors, **get_form_catalogs()
     )

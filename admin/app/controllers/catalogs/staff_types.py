@@ -15,7 +15,6 @@ from app.services.catalogs.management import (
     eliminar_tipo_personal,
 )
 from app.services.users.management import ReglaError
-from app.extensions import db
 from app.utils.decorators import permission_required
 from app.utils.decorators import admin_permission_required
 from app.utils.paginations import paginate
@@ -56,18 +55,7 @@ def index():
     filtros = _parse_filters(request.args)
     tipos = StaffType.listar()
     protegidos = _protegidos(tipos)
-    consulta = StaffType.listado_ordenado()
-    if filtros["nombre"]:
-        consulta = consulta.where(db.func.lower(StaffType.nombre).contains(
-            filtros["nombre"].lower(), autoescape=True))
-    if filtros["requiere_sector"]:
-        consulta = consulta.where(
-            StaffType.requiere_sector.is_(filtros["requiere_sector"] == "1"))
-    for clave in ("editable", "eliminable"):
-        if filtros[clave] == "1" and protegidos:
-            consulta = consulta.where(StaffType.id.not_in(protegidos))
-        elif filtros[clave] == "0":
-            consulta = consulta.where(StaffType.id.in_(protegidos))
+    consulta = StaffType.filtrar(filtros, protegidos)
 
     parametros = {clave: valor for clave, valor in filtros.items() if valor}
     pagina = paginate(consulta)
@@ -85,6 +73,7 @@ def index():
 @staff_types_bp.route("/nuevo", methods=["GET", "POST"])
 @admin_permission_required("tipo_personal_new")
 def nuevo():
+    """Muestra el formulario y crea un nuevo tipo de personal."""
     form = StaffTypeForm()
     if form.validate_on_submit():
         try:
@@ -104,6 +93,7 @@ def nuevo():
 @staff_types_bp.route("/<int:tipo_id>/editar", methods=["GET", "POST"])
 @admin_permission_required("tipo_personal_update")
 def editar(tipo_id):
+    """Muestra el formulario y actualiza un tipo de personal existente."""
     tipo = StaffType.find_by_id(tipo_id)
     if tipo is None:
         abort(404)
@@ -127,6 +117,7 @@ def editar(tipo_id):
 @staff_types_bp.post("/<int:tipo_id>/eliminar")
 @admin_permission_required("tipo_personal_destroy")
 def eliminar(tipo_id):
+    """Elimina un tipo de personal si no está protegido ni en uso."""
     try:
         eliminar_tipo_personal(g.current_user, tipo_id)
     except CatalogosPermisoError:
