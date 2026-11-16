@@ -74,6 +74,12 @@ METRICAS = {
     ],
 }
 
+AGRUPAMIENTOS_REPORTE = {
+    "sector": "sector",
+    "menu": "tipo_menu",
+    "temporal": "dia",
+}
+
 
 # --------------------------------------------------------------------------
 # Errores
@@ -314,6 +320,31 @@ def _dar_forma(tipo, filas):
     return resultados, armar(suma)
 
 
+def _dar_graficos_circuito(filtros):
+    """Construye las series agregadas del circuito para el tablero.
+
+    Args:
+        filtros: Filtros validados y con el alcance efectivo aplicado.
+
+    Returns:
+        Diccionario con series por sector, menú y día, con las tres métricas
+        del circuito y sin datos nominales.
+    """
+    graficos = {}
+    for clave, agrupamiento in AGRUPAMIENTOS_REPORTE.items():
+        filas = _consultar(replace(filtros, agrupar=(agrupamiento,)))
+        graficos[clave] = [
+            {
+                "grupo": _serializar_grupo(fila["grupo"]),
+                "pedidas": fila["pedidas"],
+                "autorizadas": fila["autorizadas"],
+                "entregadas": fila["entregadas"],
+            }
+            for fila in filas
+        ]
+    return graficos
+
+
 # --------------------------------------------------------------------------
 # API pública del servicio
 # --------------------------------------------------------------------------
@@ -344,6 +375,7 @@ def obtener_resumen(actor, tipo, args):
         "filtros": filtros.como_dict(),  # los efectivos, ya con el alcance
         "totales": totales,
         "resultados": resultados,
+        "graficos": _dar_graficos_circuito(filtros),
     }
     if filtros.condicion == "todas":
         desglose = {}

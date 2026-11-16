@@ -1,6 +1,18 @@
 <script setup>
 /** Presenta indicadores y gráficos agregados para el Servicio de Alimentación. */
 import { computed, onMounted, reactive, ref } from 'vue'
+import {
+  BarElement,
+  CategoryScale,
+  Chart as ChartJS,
+  Legend,
+  LineElement,
+  LinearScale,
+  PointElement,
+  ArcElement,
+  Tooltip,
+} from 'chart.js'
+import { Bar, Doughnut, Line } from 'vue-chartjs'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import { http } from '@/services/httpClient'
 import {
@@ -11,6 +23,17 @@ import {
   obtenerResumenEntregas,
   obtenerResumenPedidos,
 } from '@/services/summaries'
+
+ChartJS.register(
+  ArcElement,
+  BarElement,
+  CategoryScale,
+  Legend,
+  LineElement,
+  LinearScale,
+  PointElement,
+  Tooltip,
+)
 
 const filtros = reactive({
   fechaInicio: '',
@@ -48,7 +71,7 @@ const totales = computed(() => {
     pedidas: pedidos.pedidas ?? 0,
     autorizadas: autorizaciones.autorizadas ?? 0,
     entregadas: entregas.entregadas ?? 0,
-    pendientes: Math.max((autorizaciones.autorizadas ?? 0) - (entregas.entregadas ?? 0), 0),
+    pendientes: entregas.diferencia ?? 0,
   }
 })
 
@@ -63,29 +86,55 @@ const condicionRows = computed(() => {
   ].map(([clave, nombre]) => ({ nombre, ...(bloques[clave]?.totales ?? {}) }))
 })
 
-const sectoresChart = computed(() => agruparFilas('sector'))
-const menusChart = computed(() => agruparFilas('tipo_menu'))
-const temporalChart = computed(() => agruparFilas('dia'))
+const graficos = computed(() => reportes.value?.autorizaciones?.graficos ?? {})
+const sectoresChart = computed(() => graficos.value.sector ?? [])
+const menusChart = computed(() => graficos.value.menu ?? [])
+const temporalChart = computed(() => graficos.value.temporal ?? [])
 
-/** Agrupa las filas agregadas recibidas por una dimensión para alimentar gráficos. */
-function agruparFilas(dimension) {
-  const acumulado = new Map()
-  for (const [fuente, nombreMetrica] of [
-    [reportes.value?.pedidos?.resultados, 'pedidas'],
-    [reportes.value?.entregas?.resultados, 'entregadas'],
-  ]) {
-    for (const fila of fuente ?? []) {
-      const grupo = fila.grupo?.[dimension]
-      const etiqueta = typeof grupo === 'object' ? grupo.nombre : grupo
-      const clave = etiqueta ?? 'Sin dato'
-      const dato = acumulado.get(clave) ?? { etiqueta: clave, pedidas: 0, entregadas: 0 }
-      dato[nombreMetrica] += fila[nombreMetrica] ?? 0
-      dato.valor = dato.pedidas
-      acumulado.set(clave, dato)
-    }
-  }
-  return [...acumulado.values()]
+/** Presenta el nombre de una dimensión agregada devuelta por la API. */
+function nombreGrupo(fila, dimension) {
+  const grupo = fila.grupo?.[dimension]
+  return typeof grupo === 'object' ? grupo.nombre : grupo ?? 'Sin dato'
 }
+
+/** Convierte una serie agregada de la API al formato de Chart.js. */
+function datosPorDimension(filas, dimension) {
+  return {
+    labels: filas.map((fila) => nombreGrupo(fila, dimension)),
+    datasets: [
+      { label: 'Pedidas', data: filas.map((fila) => fila.pedidas ?? 0), backgroundColor: '#2563eb' },
+      { label: 'Autorizadas', data: filas.map((fila) => fila.autorizadas ?? 0), backgroundColor: '#059669' },
+      { label: 'Entregadas', data: filas.map((fila) => fila.entregadas ?? 0), backgroundColor: '#7c3aed' },
+    ],
+  }
+}
+
+/** Convierte una dimensión agregada en una dona de comidas pedidas. */
+function datosDona(filas, dimension) {
+  return {
+    labels: filas.map((fila) => nombreGrupo(fila, dimension)),
+    datasets: [{
+      label: 'Pedidas',
+      data: filas.map((fila) => fila.pedidas ?? 0),
+      backgroundColor: ['#2563eb', '#10b981', '#8b5cf6', '#f59e0b', '#ef4444'],
+    }],
+  }
+}
+
+const circuitoChart = computed(() => ({
+  labels: ['Circuito'],
+  datasets: [
+    { label: 'Pedidas', data: [totales.value.pedidas], backgroundColor: '#2563eb' },
+    { label: 'Autorizadas', data: [totales.value.autorizadas], backgroundColor: '#059669' },
+    { label: 'Entregadas', data: [totales.value.entregadas], backgroundColor: '#7c3aed' },
+  ],
+}))
+const sectoresChartData = computed(() => datosDona(sectoresChart.value, 'sector'))
+const menusChartData = computed(() => datosDona(menusChart.value, 'tipo_menu'))
+const temporalChartData = computed(() => datosPorDimension(temporalChart.value, 'dia'))
+const opcionesBarras = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+const opcionesDona = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+const opcionesLinea = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
 
 /** Devuelve una fecha local sin desplazar el día por zona horaria. */
 function fechaPredeterminada(diasAtras = 0) {
@@ -161,12 +210,6 @@ async function exportar(tipo) {
   }
 }
 
-/** Devuelve el ancho proporcional de una barra del gráfico. */
-function anchoBarra(valor, datos) {
-  const maximo = Math.max(...datos.map((dato) => dato.valor), 1)
-  return `${(valor / maximo) * 100}%`
-}
-
 onMounted(() => {
   filtros.fechaInicio = fechaPredeterminada(6)
   filtros.fechaFin = fechaPredeterminada()
@@ -206,19 +249,26 @@ onMounted(() => {
       <section class="mt-5 grid gap-5 lg:grid-cols-2" aria-label="Gráficos de reportes">
         <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 class="m-0 text-lg font-bold text-slate-900">Comparativo del circuito</h2>
-          <div class="mt-5 grid grid-cols-3 gap-3 text-center">
-            <div v-for="dato in [['Pedidas', totales.pedidas, 'bg-blue-600'], ['Autorizadas', totales.autorizadas, 'bg-emerald-600'], ['Entregadas', totales.entregadas, 'bg-violet-600']]" :key="dato[0]" class="flex flex-col items-center justify-end"><div class="w-12 rounded-t-md" :class="dato[2]" :style="{ height: `${Math.max(dato[1] * 2, 8)}px` }" :title="`${dato[0]}: ${dato[1]}`"></div><strong class="mt-2 text-sm">{{ dato[1] }}</strong><span class="text-xs text-slate-500">{{ dato[0] }}</span></div>
-          </div>
+          <div class="mt-5 h-48"><Bar :data="circuitoChart" :options="opcionesBarras" /></div>
           <table class="mt-5 w-full text-sm"><tbody><tr v-for="fila in condicionRows" :key="fila.nombre" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ fila.nombre }}</th><td class="py-2 text-right">{{ fila.pedidas ?? 0 }} pedidas · {{ fila.autorizadas ?? 0 }} autorizadas · {{ fila.entregadas ?? 0 }} entregadas</td></tr></tbody></table>
         </article>
 
-        <article v-for="grafico in [['sectoresChart', 'Distribución por sector', sectoresChart], ['menusChart', 'Distribución por tipo de menú', menusChart], ['temporalChart', 'Evolución temporal', temporalChart]]" :key="grafico[0]" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 class="m-0 text-lg font-bold text-slate-900">{{ grafico[1] }}</h2>
-          <div class="mt-4 space-y-3">
-            <div v-for="dato in grafico[2]" :key="dato.etiqueta" :title="`${dato.etiqueta}: ${dato.pedidas} pedidas, ${dato.entregadas} entregadas`"><div class="mb-1 flex justify-between text-sm"><span>{{ dato.etiqueta }}</span><strong>{{ dato.pedidas }} / {{ dato.entregadas }}</strong></div><div class="h-3 rounded-full bg-slate-100"><span class="block h-3 rounded-full bg-blue-600" :style="{ width: anchoBarra(dato.valor, grafico[2]) }"></span></div></div>
-            <p v-if="!grafico[2].length" class="m-0 text-sm text-slate-500">No hay datos para los filtros seleccionados.</p>
-          </div>
-          <table class="mt-4 w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">Grupo</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in grafico[2]" :key="`tabla-${dato.etiqueta}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ dato.etiqueta }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
+        <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 class="m-0 text-lg font-bold text-slate-900">Distribución por sector</h2>
+          <div class="mt-4 h-56"><Doughnut :data="sectoresChartData" :options="opcionesDona" /></div>
+          <table class="mt-4 w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">Sector</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in sectoresChart" :key="`sector-${nombreGrupo(dato, 'sector')}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ nombreGrupo(dato, 'sector') }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
+        </article>
+
+        <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 class="m-0 text-lg font-bold text-slate-900">Distribución por tipo de menú</h2>
+          <div class="mt-4 h-56"><Doughnut :data="menusChartData" :options="opcionesDona" /></div>
+          <table class="mt-4 w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">Menú</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in menusChart" :key="`menu-${nombreGrupo(dato, 'tipo_menu')}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ nombreGrupo(dato, 'tipo_menu') }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
+        </article>
+
+        <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 class="m-0 text-lg font-bold text-slate-900">Evolución temporal</h2>
+          <div class="mt-4 h-48"><Line :data="temporalChartData" :options="opcionesLinea" /></div>
+          <table class="mt-4 w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">Día</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in temporalChart" :key="`dia-${nombreGrupo(dato, 'dia')}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ nombreGrupo(dato, 'dia') }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
         </article>
       </section>
 

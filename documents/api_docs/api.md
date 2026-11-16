@@ -973,6 +973,11 @@ Devuelve el total de comidas solicitadas. Acepta `desde`/`hasta` o
 
 Los almuerzos del sector `Residentes` generados por Servicio de Alimentación
 no tienen condición y se informan aparte, pero forman parte de `general`.
+La respuesta también incluye `graficos` con series agregadas por `sector`,
+`menu` y `temporal`. Cada fila contiene `pedidas`, `autorizadas` y
+`entregadas`; estas series se calculan en el servidor y no contienen datos
+nominales. Los resúmenes de autorizaciones y entregas devuelven la misma
+estructura de gráficos.
 Errores: 400 por filtros o agrupamiento inválidos; 403 sin permiso o jefe sin
 sector. Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`, y el
 rol debe ser Servicio de Alimentacion.
