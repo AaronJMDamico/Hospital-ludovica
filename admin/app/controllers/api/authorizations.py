@@ -31,6 +31,18 @@ def _error_regla(error):
     return api_error(error.codigo_http, error.mensaje, error.detalles)
 
 
+def _serializar_fecha(fila):
+    """Serializa una fecha con pedidos e indica si es de solo lectura.
+
+    ``solo_lectura`` lo calcula el servidor (no el cliente) para que el
+    calendario y las reglas de autorización usen el mismo criterio.
+    """
+    return {
+        **fila,
+        "fecha": fila["fecha"].isoformat(),
+        "solo_lectura": servicio.es_dia_anterior(fila["fecha"]),
+    }
+
 def _por_pagina(solicitado):
     """Resuelve el tamaño de página: el pedido, o el ajuste del sistema, con tope de 25."""
     if solicitado:
@@ -59,6 +71,8 @@ def _serializar_resumen(pedido):
         "fecha": pedido.fecha.isoformat(),
         "sector": {"id": pedido.sector.id, "nombre": pedido.sector.nombre},
         "estado": pedido.estado_pedido.nombre,
+        # Los días anteriores a hoy no admiten autorizar ni rechazar.
+        "solo_lectura": servicio.es_dia_anterior(pedido.fecha),
         "totales": servicio.calcular_totales(pedido),
     }
 
@@ -117,8 +131,7 @@ def listar_autorizaciones():
     por_pagina = _por_pagina(filtros["por_pagina"])
     if filtros["agrupar"] == "fecha":
         filas, total = servicio.fechas_con_pedidos(filtros, pagina, por_pagina)
-        items = [{**fila, "fecha": fila["fecha"].isoformat()}
-                 for fila in filas]
+        items = [_serializar_fecha(fila) for fila in filas]
     else:
         paginacion = servicio.listar_pedidos(filtros, pagina, por_pagina)
         items = [_serializar_resumen(p) for p in paginacion.items]
@@ -138,8 +151,14 @@ def fechas_autorizaciones():
     # rango devuelve todo el calendario en una sola página.
     dias = (filtros["fecha_hasta"] - filtros["fecha_desde"]).days + 1
     filas, total = servicio.fechas_con_pedidos(filtros, 1, dias)
-    items = [{**fila, "fecha": fila["fecha"].isoformat()} for fila in filas]
-    return jsonify({"items": items, "total": total}), 200
+    items = [_serializar_fecha(fila) for fila in filas]
+    # "hoy" permite al calendario marcar el día actual y bloquear los
+    # anteriores con la fecha del servidor.
+    return jsonify({
+        "items": items,
+        "total": total,
+        "hoy": servicio.fecha_actual().isoformat(),
+    }), 200
 
 @api_bp.get("/authorizations/<int:request_id>")
 @token_required

@@ -6,6 +6,9 @@ validación, sin tocar la base ni Flask.
 from datetime import date, datetime, timezone
 
 ESTADOS_FILTRO = ("confirmado", "autorizado", "rechazado")
+# Valores canónicos (sin tilde) del filtro de condición. Omitir el parámetro
+# equivale a "todas", tal como pide la consigna para los filtros.
+CONDICIONES_FILTRO = ("regular", "excepcion")
 AGRUPACIONES = ("fecha",)
 MAX_MOTIVO = 255
 POR_PAGINA_MAXIMO = 25
@@ -112,6 +115,7 @@ def validar_filtros(args):
         "pagina": _entero_positivo(args, "pagina", errores) or 1,
         "por_pagina": _entero_positivo(args, "por_pagina", errores),
         "estado": None,
+        "condicion": None,
         "agrupar": None,
     }
     estado = args.get("estado")
@@ -122,6 +126,17 @@ def validar_filtros(args):
             )
         else:
             filtros["estado"] = estado.lower()
+    # Condición: se tolera "excepción" con tilde porque es como la escribe la
+    # consigna; internamente se normaliza para comparar siempre igual.
+    condicion = args.get("condicion")
+    if condicion:
+        normalizada = condicion.strip().lower().replace("ó", "o")
+        if normalizada not in CONDICIONES_FILTRO:
+            errores.append(
+                "'condicion' debe ser uno de: " + ", ".join(CONDICIONES_FILTRO) + "."
+            )
+        else:
+            filtros["condicion"] = normalizada
     agrupar = args.get("agrupar")
     if agrupar:
         if agrupar not in AGRUPACIONES:

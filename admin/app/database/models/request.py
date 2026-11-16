@@ -17,6 +17,10 @@ AGRUPAMIENTOS = set(TEMPORALES) | ENTIDADES
 # condición: los almuerzos de residentes generados por Alimentación.
 SIN_CONDICION = "sin_condicion"
 
+# Traduce el valor del filtro de la API al nombre guardado en la tabla
+# condicion_solicitud (la base guarda "Excepcion" sin tilde).
+NOMBRE_CONDICION = {"regular": "Regular", "excepcion": "Excepcion"}
+
 
 class Request(db.Model):
     """Pedido de comidas de un sector para una fecha determinada."""
@@ -332,6 +336,9 @@ class Request(db.Model):
         if filtros.get("tipo_menu_id"):
             detalle.append(RequestDetail.tipo_menu_id ==
                            filtros["tipo_menu_id"])
+        if filtros.get("condicion"):
+            detalle.append(RequestDetail.condicion.has(
+                nombre=NOMBRE_CONDICION[filtros["condicion"]]))
         if detalle:
             condiciones.append(cls.detalles.any(and_(*detalle)))
         return condiciones

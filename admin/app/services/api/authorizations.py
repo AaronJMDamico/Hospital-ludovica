@@ -134,6 +134,18 @@ def _hoy():
     """Fecha actual en la zona de negocio."""
     return datetime.now(ZONA_NEGOCIO).date()
 
+def fecha_actual():
+    """Fecha actual del negocio, para que el cliente no dependa de su reloj."""
+    return _hoy()
+
+
+def es_dia_anterior(fecha):
+    """Indica si la fecha es previa a hoy, es decir, período de solo lectura.
+
+    Es la única definición de "día anterior": la usan las reglas de
+    autorización y la respuesta de la API, así que no pueden contradecirse.
+    """
+    return fecha < _hoy()
 
 def _ahora():
     """Momento actual en UTC sin zona, como se guarda en la base."""
@@ -165,7 +177,7 @@ def _exigir_resoluble(pedido):
         raise ConflictoAutorizacionError(
             "El pedido fue rechazado y no puede modificarse."
         )
-    if pedido.fecha < _hoy():
+    if es_dia_anterior(pedido.fecha):
         raise ConflictoAutorizacionError(
             "No se pueden resolver pedidos de días anteriores."
         )
