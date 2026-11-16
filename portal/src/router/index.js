@@ -8,6 +8,7 @@ import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
 import QuotasView from '../quotas/views/QuotasView.vue'
 import SummariesView from '../summaries/views/SummariesView.vue'
+import ReportesView from '../reports/views/ReportesView.vue'
 import ResidentLunchesView from '../resident-lunches/views/ResidentLunchesView.vue'
 import RequestBuilderView from '../request/views/RequestBuilderView.vue'
 import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
@@ -102,6 +103,16 @@ const router = createRouter({
             roles: [roles.servicioAlimentacion],
             menu: { label: 'Resúmenes y CSV', orden: 4 },
             titulo: 'Resúmenes y exportaciones',
+          },
+        },
+        {
+          path: 'reportes',
+          name: 'alimentacion-reportes',
+          component: ReportesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Reportes', orden: 6 },
+            titulo: 'Reportes y estadísticas',
           },
         },
         {

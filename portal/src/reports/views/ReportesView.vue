@@ -1,0 +1,231 @@
+<script setup>
+/** Presenta indicadores y gráficos agregados para el Servicio de Alimentación. */
+import { computed, onMounted, reactive, ref } from 'vue'
+import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
+import { http } from '@/services/httpClient'
+import {
+  descargarResumenAutorizaciones,
+  descargarResumenEntregas,
+  descargarResumenPedidos,
+  obtenerResumenAutorizaciones,
+  obtenerResumenEntregas,
+  obtenerResumenPedidos,
+} from '@/services/summaries'
+
+const filtros = reactive({
+  fechaInicio: '',
+  fechaFin: '',
+  sector: '',
+  comida: '',
+  menu: '',
+  condicion: 'todas',
+})
+const sectores = ref([])
+const menus = ref([])
+const comidas = ref([])
+const reportes = ref(null)
+const cargando = ref(false)
+const errorCarga = ref(null)
+const errorCatalogos = ref(null)
+const errorDescarga = ref(null)
+const exportando = ref('')
+
+const filtrosApi = computed(() => ({
+  fecha_inicio: filtros.fechaInicio,
+  fecha_fin: filtros.fechaFin,
+  sector_id: filtros.sector,
+  tipo_comida_id: filtros.comida,
+  tipo_menu_id: filtros.menu,
+  condicion: filtros.condicion,
+  agrupar: ['dia', 'sector', 'tipo_menu'],
+}))
+
+const totales = computed(() => {
+  const pedidos = reportes.value?.pedidos?.totales ?? {}
+  const autorizaciones = reportes.value?.autorizaciones?.totales ?? {}
+  const entregas = reportes.value?.entregas?.totales ?? {}
+  return {
+    pedidas: pedidos.pedidas ?? 0,
+    autorizadas: autorizaciones.autorizadas ?? 0,
+    entregadas: entregas.entregadas ?? 0,
+    pendientes: Math.max((autorizaciones.autorizadas ?? 0) - (entregas.entregadas ?? 0), 0),
+  }
+})
+
+const condicionRows = computed(() => {
+  const resumen = reportes.value?.autorizaciones
+  const bloques = resumen?.totales_por_condicion
+  if (!bloques) return [{ nombre: filtros.condicion, ...(resumen?.totales ?? {}) }]
+  return [
+    ['regular', 'Regular'],
+    ['excepcion', 'Excepción'],
+    ['residentes', 'Residentes'],
+  ].map(([clave, nombre]) => ({ nombre, ...(bloques[clave]?.totales ?? {}) }))
+})
+
+const sectoresChart = computed(() => agruparFilas('sector'))
+const menusChart = computed(() => agruparFilas('tipo_menu'))
+const temporalChart = computed(() => agruparFilas('dia'))
+
+/** Agrupa las filas agregadas recibidas por una dimensión para alimentar gráficos. */
+function agruparFilas(dimension) {
+  const acumulado = new Map()
+  for (const [fuente, nombreMetrica] of [
+    [reportes.value?.pedidos?.resultados, 'pedidas'],
+    [reportes.value?.entregas?.resultados, 'entregadas'],
+  ]) {
+    for (const fila of fuente ?? []) {
+      const grupo = fila.grupo?.[dimension]
+      const etiqueta = typeof grupo === 'object' ? grupo.nombre : grupo
+      const clave = etiqueta ?? 'Sin dato'
+      const dato = acumulado.get(clave) ?? { etiqueta: clave, pedidas: 0, entregadas: 0 }
+      dato[nombreMetrica] += fila[nombreMetrica] ?? 0
+      dato.valor = dato.pedidas
+      acumulado.set(clave, dato)
+    }
+  }
+  return [...acumulado.values()]
+}
+
+/** Devuelve una fecha local sin desplazar el día por zona horaria. */
+function fechaPredeterminada(diasAtras = 0) {
+  const fecha = new Date()
+  fecha.setDate(fecha.getDate() - diasAtras)
+  return [fecha.getFullYear(), String(fecha.getMonth() + 1).padStart(2, '0'), String(fecha.getDate()).padStart(2, '0')].join('-')
+}
+
+/** Carga los catálogos usados por los filtros. */
+async function cargarCatalogos() {
+  errorCatalogos.value = null
+  try {
+    const [sectoresRespuesta, menusRespuesta, comidasRespuesta] = await Promise.all([
+      http.get('sectors'),
+      http.get('menu-types'),
+      http.get('food-types'),
+    ])
+    sectores.value = sectoresRespuesta.items ?? []
+    menus.value = menusRespuesta.items ?? []
+    comidas.value = comidasRespuesta.items ?? []
+  } catch (error) {
+    errorCatalogos.value = error
+  }
+}
+
+/** Consulta únicamente resúmenes agregados; nunca descarga el detalle nominal. */
+async function cargarReportes() {
+  errorCarga.value = null
+  if (!filtros.fechaInicio || !filtros.fechaFin) {
+    errorCarga.value = { mensaje: 'Indicá una fecha de inicio y una fecha de fin.' }
+    return
+  }
+  cargando.value = true
+  try {
+    const parametros = filtrosApi.value
+    const [pedidos, autorizaciones, entregas] = await Promise.all([
+      obtenerResumenPedidos(parametros),
+      obtenerResumenAutorizaciones(parametros),
+      obtenerResumenEntregas(parametros),
+    ])
+    reportes.value = { pedidos, autorizaciones, entregas }
+  } catch (error) {
+    reportes.value = null
+    errorCarga.value = error
+  } finally {
+    cargando.value = false
+  }
+}
+
+/** Descarga el resumen seleccionado respetando el formulario actual. */
+async function exportar(tipo) {
+  exportando.value = tipo
+  errorDescarga.value = null
+  try {
+    const descargas = {
+      pedidos: descargarResumenPedidos,
+      autorizaciones: descargarResumenAutorizaciones,
+      entregas: descargarResumenEntregas,
+    }
+    const blob = await descargas[tipo](filtrosApi.value)
+    const url = URL.createObjectURL(blob)
+    const enlace = document.createElement('a')
+    enlace.href = url
+    enlace.download = `reporte_${tipo}.csv`
+    document.body.appendChild(enlace)
+    enlace.click()
+    enlace.remove()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    errorDescarga.value = error
+  } finally {
+    exportando.value = ''
+  }
+}
+
+/** Devuelve el ancho proporcional de una barra del gráfico. */
+function anchoBarra(valor, datos) {
+  const maximo = Math.max(...datos.map((dato) => dato.valor), 1)
+  return `${(valor / maximo) * 100}%`
+}
+
+onMounted(() => {
+  filtros.fechaInicio = fechaPredeterminada(6)
+  filtros.fechaFin = fechaPredeterminada()
+  void cargarCatalogos()
+  void cargarReportes()
+})
+</script>
+
+<template>
+  <section class="mx-auto max-w-7xl" aria-labelledby="titulo-reportes">
+    <header class="mb-6">
+      <p class="m-0 text-sm font-semibold uppercase tracking-wide text-blue-800">Servicio de Alimentación</p>
+      <h1 id="titulo-reportes" class="mb-1 mt-2 text-3xl font-bold text-slate-900">Reportes y estadísticas</h1>
+      <p class="m-0 text-slate-600">Consultá el circuito completo de comidas con totales calculados por el servidor.</p>
+    </header>
+
+    <ApiErrorNotice :error="errorCatalogos" :accion-reintentar="cargarCatalogos" siempre-reintentar />
+    <ApiErrorNotice :error="errorDescarga" />
+
+    <form class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3 xl:grid-cols-6" @submit.prevent="cargarReportes">
+      <label class="text-sm font-medium text-slate-900">Desde<input v-model="filtros.fechaInicio" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5" type="date" required></label>
+      <label class="text-sm font-medium text-slate-900">Hasta<input v-model="filtros.fechaFin" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5" type="date" required></label>
+      <label class="text-sm font-medium text-slate-900">Sector<select v-model="filtros.sector" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todos</option><option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">{{ sector.nombre }}</option></select></label>
+      <label class="text-sm font-medium text-slate-900">Comida<select v-model="filtros.comida" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todas</option><option v-for="comida in comidas" :key="comida.id" :value="String(comida.id)">{{ comida.nombre }}</option></select></label>
+      <label class="text-sm font-medium text-slate-900">Menú<select v-model="filtros.menu" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todos</option><option v-for="menu in menus" :key="menu.id" :value="String(menu.id)">{{ menu.nombre }}</option></select></label>
+      <label class="text-sm font-medium text-slate-900">Condición<select v-model="filtros.condicion" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="todas">Todas</option><option value="regular">Regular</option><option value="excepcion">Excepción</option></select></label>
+      <button class="min-h-11 cursor-pointer rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-60 md:col-span-3 xl:col-span-6" type="submit" :disabled="cargando">{{ cargando ? 'Consultando…' : 'Aplicar filtros' }}</button>
+    </form>
+
+    <ApiErrorNotice class="mt-4" :error="errorCarga" :accion-reintentar="cargarReportes" siempre-reintentar />
+
+    <template v-if="reportes">
+      <section class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores del período">
+        <article v-for="indicador in [['Pedidas', totales.pedidas, 'text-blue-700'], ['Autorizadas', totales.autorizadas, 'text-emerald-700'], ['Entregadas', totales.entregadas, 'text-violet-700'], ['Pendientes de entrega', totales.pendientes, 'text-amber-700']]" :key="indicador[0]" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="m-0 text-sm text-slate-500">{{ indicador[0] }}</p><p class="mb-0 mt-1 text-2xl font-bold" :class="indicador[2]">{{ indicador[1] }}</p></article>
+      </section>
+
+      <section class="mt-5 grid gap-5 lg:grid-cols-2" aria-label="Gráficos de reportes">
+        <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 class="m-0 text-lg font-bold text-slate-900">Comparativo del circuito</h2>
+          <div class="mt-5 grid grid-cols-3 gap-3 text-center">
+            <div v-for="dato in [['Pedidas', totales.pedidas, 'bg-blue-600'], ['Autorizadas', totales.autorizadas, 'bg-emerald-600'], ['Entregadas', totales.entregadas, 'bg-violet-600']]" :key="dato[0]" class="flex flex-col items-center justify-end"><div class="w-12 rounded-t-md" :class="dato[2]" :style="{ height: `${Math.max(dato[1] * 2, 8)}px` }" :title="`${dato[0]}: ${dato[1]}`"></div><strong class="mt-2 text-sm">{{ dato[1] }}</strong><span class="text-xs text-slate-500">{{ dato[0] }}</span></div>
+          </div>
+          <table class="mt-5 w-full text-sm"><tbody><tr v-for="fila in condicionRows" :key="fila.nombre" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ fila.nombre }}</th><td class="py-2 text-right">{{ fila.pedidas ?? 0 }} pedidas · {{ fila.autorizadas ?? 0 }} autorizadas · {{ fila.entregadas ?? 0 }} entregadas</td></tr></tbody></table>
+        </article>
+
+        <article v-for="grafico in [['sectoresChart', 'Distribución por sector', sectoresChart], ['menusChart', 'Distribución por tipo de menú', menusChart], ['temporalChart', 'Evolución temporal', temporalChart]]" :key="grafico[0]" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 class="m-0 text-lg font-bold text-slate-900">{{ grafico[1] }}</h2>
+          <div class="mt-4 space-y-3">
+            <div v-for="dato in grafico[2]" :key="dato.etiqueta" :title="`${dato.etiqueta}: ${dato.pedidas} pedidas, ${dato.entregadas} entregadas`"><div class="mb-1 flex justify-between text-sm"><span>{{ dato.etiqueta }}</span><strong>{{ dato.pedidas }} / {{ dato.entregadas }}</strong></div><div class="h-3 rounded-full bg-slate-100"><span class="block h-3 rounded-full bg-blue-600" :style="{ width: anchoBarra(dato.valor, grafico[2]) }"></span></div></div>
+            <p v-if="!grafico[2].length" class="m-0 text-sm text-slate-500">No hay datos para los filtros seleccionados.</p>
+          </div>
+          <table class="mt-4 w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">Grupo</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in grafico[2]" :key="`tabla-${dato.etiqueta}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ dato.etiqueta }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
+        </article>
+      </section>
+
+      <section class="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="m-0 text-lg font-bold text-slate-900">Exportar resultados</h2><div class="flex flex-wrap gap-2"><button v-for="tipo in [['pedidos', 'Pedidos'], ['autorizaciones', 'Autorizaciones'], ['entregas', 'Entregas']]" :key="tipo[0]" class="cursor-pointer rounded-lg border border-blue-700 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-60" type="button" :disabled="Boolean(exportando)" @click="exportar(tipo[0])">{{ exportando === tipo[0] ? 'Preparando…' : `CSV ${tipo[1]}` }}</button></div></div>
+        <p class="mb-0 mt-2 text-sm text-slate-500">La exportación usa exactamente las fechas, sector, comida, menú y condición seleccionados.</p>
+      </section>
+    </template>
+  </section>
+</template>
