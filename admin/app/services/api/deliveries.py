@@ -1,5 +1,4 @@
 """Registro de entregas de comidas por el Sector Comedor."""
-from datetime import date
 from flask import current_app
 from sqlalchemy.exc import IntegrityError
 from app.database.models import (
@@ -8,6 +7,9 @@ from app.database.models import (
     FoodType,
     Staff,
 )
+from app.database.transaction import transaccion
+from app.services.audit import registrar_operacion
+from app.utils.business_time import fecha_actual_del_negocio
 from app.utils.paginations import paginate
 
 
@@ -44,7 +46,7 @@ def registrar_entrega(usuario, persona_ids, tipo_comida, responsable_id=None,
 
     por_persona = {}
     for detalle in AuthorizationDetail.de_personas_y_comida(
-            persona_ids, comida.id, date.today()
+            persona_ids, comida.id, fecha_actual_del_negocio()
     ):
         por_persona.setdefault(detalle.pedido_detalle.persona_id, []).append(detalle)
 
@@ -73,12 +75,26 @@ def registrar_entrega(usuario, persona_ids, tipo_comida, responsable_id=None,
         responsable_id = persona_ids[0]
 
     try:
-        entrega = Delivery.crear_con_detalles(
-            usuario_id=usuario.id,
-            responsable_id=responsable_id,
-            autorizacion_detalles=elegidos,
-            responsable_tercero=responsable_tercero,
-        )
+        with transaccion():
+            entrega = Delivery.crear_con_detalles(
+                usuario_id=usuario.id,
+                responsable_id=responsable_id,
+                autorizacion_detalles=elegidos,
+                responsable_tercero=responsable_tercero,
+                confirmar=False,
+            )
+            registrar_operacion(
+                usuario_id=usuario.id,
+                entidad="entrega",
+                entidad_id=entrega.id,
+                accion="crear",
+                detalle={
+                    "persona_ids": persona_ids,
+                    "tipo_comida": comida.nombre,
+                    "responsable_id": responsable_id,
+                    "responsable_tercero": responsable_tercero,
+                },
+            )
     except IntegrityError:
         current_app.logger.warning(
             "Entrega duplicada por concurrencia (usuario_id=%s, personas=%s).",

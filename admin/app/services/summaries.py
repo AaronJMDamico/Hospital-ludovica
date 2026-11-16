@@ -31,7 +31,7 @@ from app.database.models.request import (
     AGRUPAMIENTOS, TEMPORALES, RequestDetail,
 )
 from app.database.models.sector import Sector
-from app.database.models.staff import Staff
+from app.utils.business_time import fecha_actual_del_negocio
 from dataclasses import asdict, dataclass, replace
 from app.services.users.management import ReglaError
 # --------------------------------------------------------------------------
@@ -261,18 +261,21 @@ def _consultar(
     excluir_residentes=False,
 ) -> list[dict]:
     """Traduce los filtros validados a la consulta del modelo."""
-    residentes_ids = Staff.ids_por_tipo("residente")
-    persona_ids = None
-    excluir_persona_ids = residentes_ids if excluir_residentes else None
+    sector_residentes = Sector.find_by_name("Residentes")
+    if sector_residentes is None:
+        raise ResumenError("No existe el sector Residentes.")
+    sector_ids = {sector_residentes.id} if residentes else None
+    excluir_sector_ids = (
+        {sector_residentes.id} if excluir_residentes else None
+    )
     tipo_comida_id = filtros.tipo_comida_id
     if residentes:
         almuerzo = FoodType.por_nombre("Almuerzo")
         if almuerzo is None:
             raise ResumenError("No existe el tipo de comida Almuerzo.")
         if tipo_comida_id is not None and tipo_comida_id != almuerzo.id:
-            persona_ids = set()
+            sector_ids = set()
         else:
-            persona_ids = residentes_ids
             tipo_comida_id = almuerzo.id
     return RequestDetail.resumen(
         desde=filtros.desde,
@@ -282,8 +285,8 @@ def _consultar(
         tipo_menu_id=filtros.tipo_menu_id,
         agrupar=filtros.agrupar,
         condicion=filtros.condicion,
-        persona_ids=persona_ids,
-        excluir_persona_ids=excluir_persona_ids,
+        sector_ids=sector_ids,
+        excluir_sector_ids=excluir_sector_ids,
     )
 
 def _serializar_grupo(grupo: dict) -> dict:
@@ -339,7 +342,7 @@ def obtener_resumen(actor, tipo, args):
     _verificar_permiso(actor, tipo)
     filtros = _aplicar_alcance(actor, _parsear_filtros(args))
     resultados, totales = _dar_forma(
-        tipo, _consultar(filtros, excluir_residentes=True)
+        tipo, _consultar(filtros)
     )
     respuesta = {
         "resumen": tipo,
@@ -385,7 +388,7 @@ def obtener_resumen_entregas_diarias(actor, args):
             "No tiene permiso para ver el resumen de entregas."
         )
 
-    fecha = _parsear_fecha(args, "fecha") or date.today()
+    fecha = _parsear_fecha(args, "fecha") or fecha_actual_del_negocio()
     sector_id = _parsear_entero(args, "sector_id")
     tipo_comida_id = _parsear_entero(args, "tipo_comida_id")
 

@@ -505,8 +505,8 @@ class RequestDetail(db.Model):
     @classmethod
     def resumen(cls, desde=None, hasta=None, sector_id=None,
                 tipo_comida_id=None, tipo_menu_id=None, agrupar=(),
-                condicion=None, persona_ids=None,
-                excluir_persona_ids=None) -> list:
+                condicion=None, sector_ids=None,
+                excluir_sector_ids=None) -> list:
         """Conteos de comidas pedidas, autorizadas y entregadas, agrupados.
 
         Devuelve una lista de dicts: {"grupo", "pedidas", "autorizadas",
@@ -559,10 +559,10 @@ class RequestDetail(db.Model):
                     "Regular" if condicion == "regular" else "Excepcion"
                 ))
             )
-        if persona_ids is not None:
-            stmt = stmt.where(cls.persona_id.in_(persona_ids))
-        if excluir_persona_ids:
-            stmt = stmt.where(cls.persona_id.not_in(excluir_persona_ids))
+        if sector_ids is not None:
+            stmt = stmt.where(Request.sector_id.in_(sector_ids))
+        if excluir_sector_ids:
+            stmt = stmt.where(Request.sector_id.not_in(excluir_sector_ids))
         if columnas:
             stmt = stmt.group_by(*columnas).order_by(*orden)
 

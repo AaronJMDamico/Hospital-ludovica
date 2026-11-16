@@ -877,7 +877,9 @@ persona ya tiene esa comida entregada.
 Alimentacion y los parámetros `fecha_inicio` y `fecha_fin`. Devuelven texto
 `text/csv`, sin paginación. Las comidas autorizadas tienen las columnas
 `apellido y nombre`, `DNI`, `sector`, `desayuno`, `almuerzo`, `merienda`,
-`cena` y `tipo de menú`; los resúmenes conservan sus totales y agrupamientos.
+`cena` y `tipo de menú`. En rangos de varios días se genera una fila por
+persona, fecha y sector para no mezclar comidas de días o sectores distintos.
+Los resúmenes conservan sus totales y agrupamientos.
 
 ### GET /api/deliveries
 
@@ -939,18 +941,65 @@ de Alimentacion. Acepta `fecha` (por defecto, el día actual), `sector_id` y
 Devuelve el total de comidas solicitadas. Acepta `desde`/`hasta` o
 `fecha_inicio`/`fecha_fin`, `sector_id`, `tipo_comida_id`, `tipo_menu_id`,
 `condicion` (`regular`, `excepcion` o `todas`) y `agrupar` (`dia`, `semana`,
-`mes`, `sector`, `comida`, `tipo_menu`).
+`mes`, `sector`, `comida`, `tipo_menu`, `condicion`).
+
+**Respuesta 200**
+
+```json
+{
+  "resumen": "pedidos",
+  "filtros": {
+    "desde": "2026-11-01",
+    "hasta": "2026-11-13",
+    "sector_id": null,
+    "tipo_comida_id": null,
+    "tipo_menu_id": null,
+    "agrupar": ["condicion"],
+    "condicion": "todas"
+  },
+  "totales": {"pedidas": 42},
+  "resultados": [
+    {"grupo": {"condicion": "Regular"}, "pedidas": 30}
+  ],
+  "totales_por_condicion": {
+    "regular": {"totales": {"pedidas": 30}, "resultados": []},
+    "excepcion": {"totales": {"pedidas": 7}, "resultados": []},
+    "residentes": {"totales": {"pedidas": 5}, "resultados": []},
+    "general": {"totales": {"pedidas": 42}, "resultados": []}
+  }
+}
+```
+
+Los almuerzos del sector `Residentes` generados por Servicio de Alimentación
+no tienen condición y se informan aparte, pero forman parte de `general`.
+Errores: 400 por filtros o agrupamiento inválidos; 403 sin permiso o jefe sin
+sector. Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`, y el
+rol debe ser Servicio de Alimentacion.
 
 ### GET /api/summaries/authorizations
 
 Devuelve comidas pedidas, autorizadas y su diferencia. Tiene los mismos filtros
 que el resumen de solicitudes y está disponible para Servicio de Alimentacion.
+La respuesta contiene `pedidas`, `autorizadas` y `diferencia` (= pedidas -
+autorizadas), además de `totales_por_condicion` cuando `condicion=todas`.
+Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`.
 
 ### GET /api/summaries/deliveries
 
 Devuelve comidas autorizadas, entregadas y su diferencia. Tiene los mismos
 filtros que el resumen de solicitudes y está disponible para Servicio de
 Alimentacion.
+La respuesta contiene `autorizadas`, `entregadas` y `diferencia` (= autorizadas
+- entregadas), además de `totales_por_condicion` cuando `condicion=todas`.
+Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`.
+
+**Errores comunes de `GET /api/summaries/*`**
+
+| Código | Motivo |
+|---|---|
+| 400 | Fecha, id, condición, formato o agrupamiento inválido; también si el CSV no recibe `fecha_inicio` y `fecha_fin`. |
+| 401 | Falta el token o no es válido. |
+| 403 | El usuario no tiene `resumen_index`, el rol no puede consultar ese resumen o no corresponde exportar CSV. |
 
 ### Cupos
 

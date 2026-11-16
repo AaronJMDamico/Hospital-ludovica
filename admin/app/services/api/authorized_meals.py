@@ -40,11 +40,12 @@ def exportar_comidas_autorizadas_csv(filtros) -> str:
     for detalle in AuthorizationDetail.listar_comidas_autorizadas(filtros):
         persona = detalle.pedido_detalle.persona
         comida = detalle.pedido_detalle.tipo_comida.nombre.lower()
-        clave = persona.id
+        pedido = detalle.pedido_detalle.pedido
+        clave = (persona.id, pedido.fecha, pedido.sector_id)
         fila = personas.setdefault(clave, {
             "nombre": f"{persona.apellido}, {persona.nombre}",
             "dni": persona.dni,
-            "sector": detalle.pedido_detalle.pedido.sector.nombre,
+            "sector": pedido.sector.nombre,
             "comidas": set(),
             "menus": set(),
         })
