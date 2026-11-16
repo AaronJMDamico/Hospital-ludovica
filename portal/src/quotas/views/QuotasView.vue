@@ -241,7 +241,7 @@ onUnmounted(() => {
       <div v-if="cargando" class="py-8 text-center"><LoadingSpinner etiqueta="Cargando cupos…" /></div>
       <EmptyState v-else-if="!errorCarga && cupos.length === 0" class="mt-5" titulo="Todavía no hay cupos" descripcion="Probá cambiar los filtros o creá el primer cupo." />
       <div v-else-if="!errorCarga" class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table class="w-full min-w-160 text-left text-sm text-slate-700">
+        <table class="w-full min-w-160 text-left text-sm text-slate-700 max-md:text-xs">
           <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-5 py-3">Sector</th><th class="px-5 py-3">Comida</th><th class="px-5 py-3">Cantidad</th><th class="px-5 py-3">Última modificación</th><th class="px-5 py-3"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="cupo in cupos" :key="cupo.id" class="hover:bg-slate-50">

@@ -225,7 +225,7 @@ onMounted(() => {
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table class="w-full min-w-[68rem] text-left text-sm text-slate-700">
+        <table class="w-full min-w-272 text-left text-sm text-slate-700 max-md:text-xs">
           <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-4 py-3">Fecha</th><th class="px-4 py-3">Sector</th><th class="px-4 py-3">Comida</th><th class="px-4 py-3">Menú</th><th class="px-4 py-3">Grupo</th><th class="px-4 py-3 text-right">Pedidas</th><th class="px-4 py-3 text-right">Autorizadas</th><th class="px-4 py-3 text-right">Diferencia</th></tr></thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="(fila, indice) in filas" :key="`${indice}-${fila.condicion}`">

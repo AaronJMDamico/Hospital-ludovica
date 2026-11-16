@@ -190,7 +190,7 @@ onMounted(cargarResidentes)
         <EmptyState v-else-if="!errorCarga && residentes.length === 0" titulo="No hay residentes activos" descripcion="No hay personas elegibles para generar almuerzos en este momento." />
         <EmptyState v-else-if="!errorCarga && residentesFiltrados.length === 0" titulo="No hay coincidencias" descripcion="Probá con otro nombre, apellido o DNI." />
         <div v-else class="overflow-x-auto rounded-lg border border-slate-200">
-          <table class="w-full min-w-xl text-left text-sm text-slate-700">
+          <table class="w-full min-w-xl text-left text-sm text-slate-700 max-md:text-xs">
             <caption class="sr-only">Residentes activos y exclusiones de la generación</caption>
             <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
               <tr>

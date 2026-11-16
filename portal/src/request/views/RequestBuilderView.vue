@@ -277,12 +277,12 @@ onUnmounted(() => {
 
 <template>
   <section
-    class="mx-auto grid w-full max-w-[90rem] gap-5 sm:gap-6"
+    class="mx-auto grid w-full max-w-360 gap-5 sm:gap-6"
     aria-labelledby="titulo-carga-pedidos"
   >
     <header class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
       <div
-        class="flex flex-col gap-4 min-[768px]:flex-row min-[768px]:items-center min-[768px]:justify-between"
+        class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
         <div>
           <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-blue-800">
@@ -477,7 +477,7 @@ onUnmounted(() => {
         class="contents xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:row-span-2 xl:flex xl:max-h-[calc(100vh-2rem)] xl:flex-col xl:self-start xl:overflow-hidden xl:rounded-2xl xl:border xl:border-slate-200 xl:bg-white xl:p-4 xl:shadow-sm"
       >
         <div
-          class="order-1 min-w-0 xl:order-none xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overflow-x-hidden"
+          class="order-1 min-w-0 xl:order-0 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overflow-x-hidden"
           tabindex="0"
           role="region"
           aria-label="Período, cupo y días del pedido; área desplazable"
@@ -497,7 +497,7 @@ onUnmounted(() => {
                   </p>
                 </div>
 
-                <div class="grid gap-4 min-[768px]:grid-cols-2 xl:grid-cols-1">
+                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
                   <div class="grid content-start gap-1.5">
                     <label for="periodicidad-pedido" class="text-sm font-semibold text-slate-900"
                       >Periodicidad</label
@@ -769,7 +769,7 @@ onUnmounted(() => {
                     {{ comida.excepciones }}
                   </span>
                 </p>
-                <div class="grid gap-2 min-[768px]:grid-cols-2 xl:grid-cols-1">
+                <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-1">
                   <article
                     v-for="comida in requestStore.estimacionCupos.porComida"
                     :key="comida.comida"
@@ -858,7 +858,7 @@ onUnmounted(() => {
         </div>
 
         <form
-          class="order-4 grid shrink-0 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:order-none xl:rounded-none xl:border-0 xl:border-t xl:border-slate-200 xl:bg-white xl:px-0 xl:pb-0 xl:pt-4 xl:shadow-none"
+          class="order-4 grid shrink-0 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:order-0 xl:rounded-none xl:border-0 xl:border-t xl:border-slate-200 xl:bg-white xl:px-0 xl:pb-0 xl:pt-4 xl:shadow-none"
           novalidate
           aria-label="Confirmación del pedido"
           @submit.prevent="confirmarPedido"
@@ -883,7 +883,7 @@ onUnmounted(() => {
             </dl>
             <button
               type="submit"
-              class="min-h-12 w-full cursor-pointer rounded-xl bg-blue-800 px-5 py-3 text-base font-semibold text-white transition-colors duration-150 hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-slate-400 min-[768px]:w-fit xl:w-full"
+              class="min-h-12 w-full cursor-pointer rounded-xl bg-blue-800 px-5 py-3 text-base font-semibold text-white transition-colors duration-150 hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-slate-400 md:w-fit xl:w-full"
               :disabled="!requestStore.puedeConfirmar"
               :aria-busy="requestStore.enviandoPedido"
             >
@@ -986,7 +986,7 @@ onUnmounted(() => {
           </div>
           <div
             v-else-if="requestStore.residentesEncontrados.length"
-            class="grid gap-3 min-[768px]:grid-cols-2"
+            class="grid gap-3 md:grid-cols-2"
             aria-live="polite"
           >
             <article
@@ -1168,7 +1168,7 @@ onUnmounted(() => {
                         v-for="comida in comidas"
                         :key="comida"
                         scope="col"
-                        class="break-words border-b border-slate-200 px-1 py-3 text-center font-bold"
+                        class="wrap-break-word border-b border-slate-200 px-1 py-3 text-center font-bold"
                       >
                         {{ comida }}
                       </th>
@@ -1192,8 +1192,8 @@ onUnmounted(() => {
                       "
                     >
                       <th scope="row" class="px-3 py-3 font-semibold text-slate-950">
-                        <span class="block break-words">{{ nombreCompleto(persona) }}</span>
-                        <span class="mt-1 block break-words text-[13px] font-normal text-slate-600"
+                        <span class="block wrap-break-word">{{ nombreCompleto(persona) }}</span>
+                        <span class="mt-1 block wrap-break-word text-[13px] font-normal text-slate-600"
                           >DNI {{ persona.dni }} ·
                           {{ nombreTipoPersonal(persona.tipo_personal?.nombre) }}</span
                         >
@@ -1279,7 +1279,7 @@ onUnmounted(() => {
                 </table>
               </div>
 
-              <div class="grid gap-3 min-[768px]:grid-cols-2 @4xl:hidden">
+              <div class="grid gap-3 md:grid-cols-2 @4xl:hidden">
                 <article
                   v-for="persona in requestStore.personasDelBorrador"
                   :key="persona.id"
@@ -1326,7 +1326,7 @@ onUnmounted(() => {
                           :disabled="requestStore.haySolicitudEnCurso"
                           @change="requestStore.alternarComida(persona.id, comida)"
                         />
-                        <span class="min-w-0 break-words">{{ comida }}</span>
+                        <span class="min-w-0 wrap-break-word">{{ comida }}</span>
                       </span>
                       <span
                         v-if="requestStore.estimacionesPorClave[`${persona.id}:${comida}`]"
