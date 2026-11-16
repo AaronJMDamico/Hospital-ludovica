@@ -9,7 +9,7 @@ import {
 } from '@/services/summaries'
 import { http } from '@/services/httpClient'
 
-const filtros = reactive({ fechaInicio: '', fechaFin: '', sector: '', comida: '', menu: '' })
+const filtros = reactive({ fechaInicio: '', fechaFin: '', sector: '', comida: '', menu: '', condicion: 'todas' })
 const sectores = ref([])
 const menus = ref([])
 const tiposComida = ref([])
@@ -29,6 +29,7 @@ const filtrosApi = computed(() => ({
   sector_id: filtros.sector,
   tipo_comida_id: filtros.comida,
   tipo_menu_id: filtros.menu,
+  condicion: filtros.condicion,
   agrupar: ['dia', 'sector', 'comida', 'tipo_menu'],
 }))
 const filtrosCoinciden = computed(
@@ -38,7 +39,12 @@ const filtrosCoinciden = computed(
 /** Combina el desglose regular, excepción y residentes para mostrar todas las filas. */
 const filas = computed(() => {
   const desglose = resumen.value?.totales_por_condicion
-  if (!desglose) return []
+  if (!desglose) {
+    return (resumen.value?.resultados ?? []).map((fila) => ({
+      ...fila,
+      condicion: filtros.condicion === 'todas' ? fila.grupo?.condicion ?? '' : filtros.condicion,
+    }))
+  }
   return ['regular', 'excepcion', 'residentes'].flatMap((condicion) =>
     (desglose[condicion]?.resultados ?? []).map((fila) => ({ ...fila, condicion })),
   )
@@ -83,6 +89,13 @@ async function cargarResumen() {
   resumen.value = null
   if (!filtros.fechaInicio || !filtros.fechaFin) {
     errorCarga.value = { mensaje: 'Indicá una fecha de inicio y una fecha de fin.' }
+    return
+  }
+  if (filtros.fechaFin < filtros.fechaInicio) {
+    errorCarga.value = {
+      mensaje: 'Ingrese un rango de fechas válido',
+      validacionLocal: true,
+    }
     return
   }
   cargando.value = true
@@ -145,6 +158,13 @@ function nombreGrupo(valor) {
   return valor ?? '—'
 }
 
+/** Presenta una fecha ISO sin convertirla a otra zona horaria. */
+function formatearFecha(fecha) {
+  if (!fecha) return '—'
+  const [anio, mes, dia] = fecha.split('-')
+  return `${dia}/${mes}/${anio}`
+}
+
 /** Formatea una fecha local sin desplazar el día por zona horaria. */
 function fechaPredeterminada(diasAtras = 0) {
   const fecha = new Date()
@@ -203,13 +223,25 @@ onMounted(() => {
           <option v-for="menu in menus" :key="menu.id" :value="String(menu.id)">{{ menu.nombre }}</option>
         </select>
       </div>
+      <div>
+        <label for="resumen-condicion" class="mb-1.5 block text-sm font-medium text-slate-900">Condición</label>
+        <select id="resumen-condicion" v-model="filtros.condicion" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+          <option value="todas">Todas</option>
+          <option value="regular">Regular</option>
+          <option value="excepcion">Excepción</option>
+        </select>
+      </div>
       <div class="flex items-end">
         <button class="min-h-11 w-full cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-60" type="submit" :disabled="cargando">{{ cargando ? 'Consultando…' : 'Aplicar filtros' }}</button>
       </div>
     </form>
 
     <div class="mt-4">
-      <ApiErrorNotice :error="errorCarga" :accion-reintentar="cargarResumen" siempre-reintentar />
+      <ApiErrorNotice
+        :error="errorCarga"
+        :accion-reintentar="errorCarga?.validacionLocal ? null : cargarResumen"
+        siempre-reintentar
+      />
     </div>
 
     <template v-if="resumen">
@@ -225,11 +257,11 @@ onMounted(() => {
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table class="w-full min-w-[68rem] text-left text-sm text-slate-700">
+        <table class="w-full min-w-272 text-left text-sm text-slate-700 max-md:text-xs">
           <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-4 py-3">Fecha</th><th class="px-4 py-3">Sector</th><th class="px-4 py-3">Comida</th><th class="px-4 py-3">Menú</th><th class="px-4 py-3">Grupo</th><th class="px-4 py-3 text-right">Pedidas</th><th class="px-4 py-3 text-right">Autorizadas</th><th class="px-4 py-3 text-right">Diferencia</th></tr></thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="(fila, indice) in filas" :key="`${indice}-${fila.condicion}`">
-              <td class="px-4 py-3">{{ fila.grupo.dia ?? '—' }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.sector) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.comida) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.tipo_menu) }}</td><td class="px-4 py-3 capitalize">{{ fila.condicion }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.pedidas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.autorizadas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.diferencia }}</td>
+              <td class="px-4 py-3">{{ formatearFecha(fila.grupo.dia) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.sector) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.comida) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.tipo_menu) }}</td><td class="px-4 py-3 capitalize">{{ fila.condicion }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.pedidas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.autorizadas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.diferencia }}</td>
             </tr>
             <tr v-if="filas.length === 0"><td class="px-4 py-8 text-center text-slate-500" colspan="8">No hay resultados para los filtros elegidos.</td></tr>
           </tbody>
