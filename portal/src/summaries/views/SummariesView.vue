@@ -145,6 +145,13 @@ function nombreGrupo(valor) {
   return valor ?? '—'
 }
 
+/** Presenta una fecha ISO sin convertirla a otra zona horaria. */
+function formatearFecha(fecha) {
+  if (!fecha) return '—'
+  const [anio, mes, dia] = fecha.split('-')
+  return `${dia}/${mes}/${anio}`
+}
+
 /** Formatea una fecha local sin desplazar el día por zona horaria. */
 function fechaPredeterminada(diasAtras = 0) {
   const fecha = new Date()
@@ -229,7 +236,7 @@ onMounted(() => {
           <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-4 py-3">Fecha</th><th class="px-4 py-3">Sector</th><th class="px-4 py-3">Comida</th><th class="px-4 py-3">Menú</th><th class="px-4 py-3">Grupo</th><th class="px-4 py-3 text-right">Pedidas</th><th class="px-4 py-3 text-right">Autorizadas</th><th class="px-4 py-3 text-right">Diferencia</th></tr></thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="(fila, indice) in filas" :key="`${indice}-${fila.condicion}`">
-              <td class="px-4 py-3">{{ fila.grupo.dia ?? '—' }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.sector) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.comida) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.tipo_menu) }}</td><td class="px-4 py-3 capitalize">{{ fila.condicion }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.pedidas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.autorizadas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.diferencia }}</td>
+              <td class="px-4 py-3">{{ formatearFecha(fila.grupo.dia) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.sector) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.comida) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.tipo_menu) }}</td><td class="px-4 py-3 capitalize">{{ fila.condicion }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.pedidas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.autorizadas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.diferencia }}</td>
             </tr>
             <tr v-if="filas.length === 0"><td class="px-4 py-8 text-center text-slate-500" colspan="8">No hay resultados para los filtros elegidos.</td></tr>
           </tbody>

@@ -38,8 +38,8 @@ const fechasValidas = computed(() => {
   return dias <= 31
 })
 const fechasSeleccionadas = computed(() => {
-  if (!fechaFin.value || fechaFin.value === fechaInicio.value) return fechaInicio.value
-  return `${fechaInicio.value} a ${fechaFin.value}`
+  if (!fechaFin.value || fechaFin.value === fechaInicio.value) return formatearFecha(fechaInicio.value)
+  return `${formatearFecha(fechaInicio.value)} a ${formatearFecha(fechaFin.value)}`
 })
 
 /** Devuelve la fecha local actual en formato AAAA-MM-DD. */
@@ -47,6 +47,13 @@ function fechaLocalActual() {
   const ahora = new Date()
   const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000)
   return local.toISOString().slice(0, 10)
+}
+
+/** Presenta una fecha ISO como dd/mm/aaaa sin alterar el valor de origen. */
+function formatearFecha(fecha) {
+  if (!fecha) return '—'
+  const [anio, mes, dia] = fecha.split('-')
+  return `${dia}/${mes}/${anio}`
 }
 
 /** Carga residentes activos para permitir exclusiones por nombre. */
@@ -230,7 +237,7 @@ onMounted(cargarResidentes)
       </div>
       <dl class="grid gap-3 sm:grid-cols-3">
         <div class="rounded-lg bg-slate-50 p-4"><dt class="text-sm text-slate-600">Almuerzos generados</dt><dd class="mb-0 mt-1 text-2xl font-bold text-emerald-700">{{ resultado.generados }}</dd></div>
-        <div class="rounded-lg bg-slate-50 p-4"><dt class="text-sm text-slate-600">Fechas generadas o ampliadas</dt><dd class="mb-0 mt-1 font-semibold text-slate-900">{{ resultado.fechas?.join(', ') || 'Ninguna' }}</dd></div>
+        <div class="rounded-lg bg-slate-50 p-4"><dt class="text-sm text-slate-600">Fechas generadas o ampliadas</dt><dd class="mb-0 mt-1 font-semibold text-slate-900">{{ resultado.fechas?.map(formatearFecha).join(', ') || 'Ninguna' }}</dd></div>
         <div class="rounded-lg bg-slate-50 p-4"><dt class="text-sm text-slate-600">Personas omitidas</dt><dd class="mb-0 mt-1 text-2xl font-bold text-slate-900">{{ resultado.omitidos?.length ?? 0 }}</dd></div>
       </dl>
       <div>
@@ -238,7 +245,7 @@ onMounted(cargarResidentes)
         <EmptyState v-if="!resultado.omitidos?.length" titulo="No hubo personas omitidas" />
         <ul v-else class="grid gap-2">
           <li v-for="(omitido, indice) in resultado.omitidos" :key="`${omitido.person_id}-${omitido.fecha}-${indice}`" class="rounded-lg bg-slate-50 p-3 text-sm text-slate-800">
-            <strong>{{ nombreResidente(omitido.person_id) }}</strong> · {{ omitido.fecha }} — {{ omitido.motivo }}
+            <strong>{{ nombreResidente(omitido.person_id) }}</strong> · {{ formatearFecha(omitido.fecha) }} — {{ omitido.motivo }}
           </li>
         </ul>
       </div>
