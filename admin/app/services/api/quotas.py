@@ -172,35 +172,6 @@ def actualizar_cupo(actor, cupo, sector_id, tipo_comida_id, cantidad):
         ) from exc
     return cupo
 
-
-def actualizar_cupo(actor, cupo, sector_id, tipo_comida_id, cantidad):
-    """Reemplaza los valores de un cupo sin tocar pedidos ni entregas.
-
-    Orden de validaciones, de acuerdo con la consigna (Etapa 2):
-      - 400 si la cantidad no es mayor que cero.
-      - 400 si el sector no existe o está inactivo.
-      - 404 (cupo inexistente) lo resuelve el controlador antes de llegar acá.
-      - 409 si otro cupo ya usa ese sector y tipo de comida.
-
-    No hay validación contra lo ya entregado: la modificación solo se aplica
-    a los pedidos que se registren después del cambio, así que no afecta
-    pedidos ni entregas existentes.
-    """
-    _exigir_cantidad_positiva(cantidad)
-    _exigir_sector_activo(sector_id)
-    _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=cupo.id)
-    try:
-        cupo.actualizar_con_auditoria(
-            actor.id, sector_id, tipo_comida_id, cantidad
-        )
-    except IntegrityError as exc:
-        # Carrera entre dos requests: la restricción uq_cupo_sector_comida
-        # rechaza el duplicado aunque la comprobación previa haya pasado.
-        raise ErrorCupo(
-            409, "Ya existe un cupo para ese sector y esa comida."
-        ) from exc
-    return cupo
-
 def _exigir_cantidad_positiva(cantidad):
     """Rechaza cantidades que no sean enteros mayores que cero (400).
 
