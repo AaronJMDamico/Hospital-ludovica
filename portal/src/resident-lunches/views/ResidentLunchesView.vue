@@ -31,7 +31,8 @@ const residentesFiltrados = computed(() => {
   )
 })
 const fechasValidas = computed(() => {
-  if (!fechaInicio.value || (fechaFin.value && fechaFin.value < fechaInicio.value)) return false
+  if (!fechaInicio.value || fechaInicio.value < fechaLocalActual()) return false
+  if (fechaFin.value && fechaFin.value < fechaInicio.value) return false
   if (!fechaFin.value) return true
   const dias = (Date.parse(`${fechaFin.value}T00:00:00Z`) - Date.parse(`${fechaInicio.value}T00:00:00Z`)) / 86_400_000 + 1
   return dias <= 31
@@ -94,9 +95,11 @@ function solicitarGeneracion() {
   resultado.value = null
   if (!fechasValidas.value) {
     errorGeneracion.value = {
-      mensaje: fechaFin.value && fechaFin.value < fechaInicio.value
-        ? 'La fecha final no puede ser anterior a la inicial.'
-        : 'El rango admite hasta 31 días.',
+      mensaje: fechaInicio.value < fechaLocalActual()
+        ? 'La fecha inicial no puede ser anterior a hoy.'
+        : fechaFin.value && fechaFin.value < fechaInicio.value
+          ? 'La fecha final no puede ser anterior a la inicial.'
+          : 'El rango admite hasta 31 días.',
     }
     return
   }
@@ -122,6 +125,7 @@ async function confirmarGeneracion() {
     confirmacionAbierta.value = false
   } catch (error) {
     errorGeneracion.value = error
+    confirmacionAbierta.value = false
   } finally {
     generando.value = false
   }
@@ -154,13 +158,16 @@ onMounted(cargarResidentes)
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="grid gap-1.5 text-sm font-medium text-slate-900">
           Fecha inicial
-          <input v-model="fechaInicio" class="min-h-11 rounded-lg border border-slate-300 bg-slate-50 px-3" type="date" required>
+          <input v-model="fechaInicio" class="min-h-11 rounded-lg border border-slate-300 bg-slate-50 px-3" type="date" :min="fechaLocalActual()" required>
         </label>
         <label class="grid gap-1.5 text-sm font-medium text-slate-900">
           Fecha final <span class="font-normal text-slate-600">(opcional)</span>
           <input v-model="fechaFin" class="min-h-11 rounded-lg border border-slate-300 bg-slate-50 px-3" type="date" :min="fechaInicio">
         </label>
       </div>
+      <p v-if="fechaInicio && fechaInicio < fechaLocalActual()" class="m-0 text-sm font-medium text-red-700" role="alert">
+        No se pueden generar almuerzos para una fecha anterior a la actual
+      </p>
 
       <div class="grid gap-3">
         <div class="flex flex-wrap items-end justify-between gap-3">
