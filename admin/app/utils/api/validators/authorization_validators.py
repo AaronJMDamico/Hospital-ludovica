@@ -176,3 +176,10 @@ def validar_fecha_modificacion(valor):
     if fecha.tzinfo is None:
         return None, "'fecha_modificacion' debe indicar zona horaria (terminar en Z)."
     return fecha.astimezone(timezone.utc).replace(tzinfo=None), None
+
+def validar_filtros_fechas(args):
+    """Valida los filtros de ``/authorization-dates``: el rango es obligatorio."""
+    filtros, errores = validar_filtros(args)
+    if filtros["fecha_desde"] is None or filtros["fecha_hasta"] is None:
+        errores.append("'fecha_desde' y 'fecha_hasta' son obligatorios.")
+    return filtros, errores

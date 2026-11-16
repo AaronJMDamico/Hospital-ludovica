@@ -28,7 +28,7 @@ from datetime import date
 
 from app.database.models.catalogues import FoodType, MenuType
 from app.database.models.request import (
-    AGRUPAMIENTOS, TEMPORALES, RequestDetail,
+    AGRUPAMIENTOS, SIN_CONDICION, TEMPORALES, RequestDetail,
 )
 from app.database.models.sector import Sector
 from app.utils.business_time import fecha_actual_del_negocio
@@ -254,12 +254,7 @@ def puede_ver_resumenes(actor) -> bool:
 
 
 
-def _consultar(
-    filtros: Filtros,
-    *,
-    residentes=False,
-    excluir_residentes=False,
-) -> list[dict]:
+def _consultar(filtros: Filtros) -> list[dict]:
     """Traduce los filtros validados a la consulta del modelo."""
     sector_residentes = Sector.find_by_name("Residentes")
     if sector_residentes is None:
@@ -281,7 +276,7 @@ def _consultar(
         desde=filtros.desde,
         hasta=filtros.hasta,
         sector_id=filtros.sector_id,
-        tipo_comida_id=tipo_comida_id,
+        tipo_comida_id=filtros.tipo_comida_id,
         tipo_menu_id=filtros.tipo_menu_id,
         agrupar=filtros.agrupar,
         condicion=filtros.condicion,
@@ -352,16 +347,18 @@ def obtener_resumen(actor, tipo, args):
     }
     if filtros.condicion == "todas":
         desglose = {}
-        for nombre in ("regular", "excepcion"):
-            parte = replace(filtros, condicion=nombre)
-            filas, total = _dar_forma(
-                tipo, _consultar(parte, excluir_residentes=True)
-            )
-            desglose[nombre] = {"totales": total, "resultados": filas}
-        filas, total = _dar_forma(
-            tipo, _consultar(filtros, residentes=True)
+        # Los almuerzos de residentes generados por Alimentación no tienen
+        # condición: se informan aparte de Regular y Excepción.
+        partes = (
+            ("regular", "regular"),
+            ("excepcion", "excepcion"),
+            ("residentes", SIN_CONDICION),
         )
-        desglose["residentes"] = {"totales": total, "resultados": filas}
+        for clave, condicion in partes:
+            filas, total = _dar_forma(
+                tipo, _consultar(replace(filtros, condicion=condicion))
+            )
+            desglose[clave] = {"totales": total, "resultados": filas}
         desglose["general"] = {"totales": totales, "resultados": resultados}
         respuesta["totales_por_condicion"] = desglose
     return respuesta

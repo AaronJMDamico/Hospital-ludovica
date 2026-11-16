@@ -3,7 +3,8 @@
  *
  * Centraliza el turno de comida activo (automático por horario o manual),
  * la consulta y agrupamiento de comidas autorizadas del día (por DNI, nombre
- * o sector) y la bandeja de personas seleccionadas para la operación de retiro.
+ * o sector), la bandeja de personas seleccionadas, el registro de entregas
+ * individuales o múltiples con responsable y la consulta del resumen del turno.
  */
 
 import { computed, ref, watch } from 'vue'
@@ -11,11 +12,14 @@ import { defineStore } from 'pinia'
 import {
   agruparComidasPorPersona,
   consultarComidasAutorizadas,
+  consultarResumenEntregasDia,
   determinarComidaActual,
   formatearFechaIsoLocal,
   formatearFechaVisual,
+  listarEntregasDia,
   listarSectoresComedor,
   obtenerComidasConHorarios,
+  registrarEntregaComedor,
 } from '@/services/delivery'
 import { useConfigurationStore } from '@/stores/configuration'
 
@@ -74,6 +78,23 @@ export const useDeliveryStore = defineStore('delivery', () => {
   const personasSeleccionadasIds = computed(() =>
     personasSeleccionadas.value.map((ficha) => ficha.persona.id),
   )
+
+  // Estado de registro de entrega (Issue I18)
+  const registrandoEntrega = ref(false)
+  const errorEntrega = ref(null)
+  const personasConflictoEntrega = ref([])
+  const ultimaEntregaExitosa = ref(null)
+
+  // Estado de consulta del turno (entregas del día y totales autorizados vs entregados)
+  const turnoFiltroEntregasId = ref(null)
+  const entregasTurno = ref([])
+  const totalEntregasTurno = ref(0)
+  const resumenDia = ref({
+    totales: { autorizadas: 0, entregadas: 0, diferencia: 0 },
+    resultados: [],
+  })
+  const cargandoDatosTurno = ref(false)
+  const errorDatosTurno = ref(null)
 
   /** Fichas de personas agrupadas a partir de los detalles autorizados devueltos por la API. */
   const personasAgrupadas = computed(() => agruparComidasPorPersona(detallesAutorizados.value))
@@ -142,6 +163,17 @@ export const useDeliveryStore = defineStore('delivery', () => {
     busquedaRealizada.value = false
     errorBusqueda.value = null
     ultimaDescripcionBusqueda.value = ''
+  }
+
+  /** Limpia los errores o conflictos de la operación de entrega en curso. */
+  function limpiarErrorEntrega() {
+    errorEntrega.value = null
+    personasConflictoEntrega.value = []
+  }
+
+  /** Limpia el comprobante de la última entrega registrada. */
+  function limpiarUltimaEntregaExitosa() {
+    ultimaEntregaExitosa.value = null
   }
 
   /**
@@ -258,10 +290,128 @@ export const useDeliveryStore = defineStore('delivery', () => {
     seleccionRetiroMapa.value = new Map()
   }
 
-  /** Reinicia tanto la búsqueda como la bandeja de retiro (útil al volver al inicio). */
+  /**
+   * Confirma y registra la entrega de la comida seleccionada para las personas en la bandeja.
+   * Si ocurre un conflicto 409 (o 400 con personas afectadas), arma el detalle nominal
+   * de cada persona y comida en conflicto para mostrarlo al operador.
+   *
+   * @param {object} [opciones] Opciones del responsable del retiro.
+   * @param {number|{dni: string, nombre: string, apellido: string}|null} [opciones.responsable]
+   *   ID de una persona incluida o datos de un tercero ``{ dni, nombre, apellido }``.
+   * @returns {Promise<object>} Entrega confirmada por la API.
+   * @throws {import('@/services/httpClient').ApiError}
+   */
+  async function confirmarEntregaRetiro({ responsable = null } = {}) {
+    if (registrandoEntrega.value || personasSeleccionadas.value.length === 0) {
+      return null
+    }
+
+    registrandoEntrega.value = true
+    limpiarErrorEntrega()
+
+    const comidaActual = comidaSeleccionada.value
+    const claveComida = comidaActual?.clave ?? 'almuerzo'
+    const primeraFicha = personasSeleccionadas.value[0]
+    const primerMenuId =
+      primeraFicha?.comidas?.[claveComida]?.tipoMenu?.id ?? primeraFicha?.tipoMenu?.id ?? 1
+
+    try {
+      const entrega = await registrarEntregaComedor({
+        personaIds: personasSeleccionadasIds.value,
+        tipoComida: claveComida,
+        tipoComidaId: comidaActual?.id,
+        tipoMenuId: primerMenuId,
+        responsable,
+      })
+
+      ultimaEntregaExitosa.value = {
+        ...entrega,
+        comidaNombre: comidaActual?.nombre ?? 'Comida',
+        personasEntregadas: personasSeleccionadas.value.map((ficha) => ({
+          id: ficha.persona.id,
+          dni: ficha.persona.dni,
+          nombreCompleto: ficha.persona.nombreCompleto,
+          sectorNombre: ficha.sector?.nombre ?? 'Sin sector',
+          menuNombre:
+            ficha.comidas?.[claveComida]?.tipoMenu?.nombre ??
+            ficha.tipoMenu?.nombre ??
+            'General',
+        })),
+      }
+
+      limpiarResultadosBusqueda()
+      limpiarSeleccionRetiro()
+      return entrega
+    } catch (error) {
+      errorEntrega.value = error
+      const idsConflicto =
+        error?.detalles?.persona_ids ?? error?.detalles?.person_ids ?? []
+
+      if (Array.isArray(idsConflicto) && idsConflicto.length > 0) {
+        personasConflictoEntrega.value = idsConflicto.map((idConflicto) => {
+          const ficha = seleccionRetiroMapa.value.get(Number(idConflicto))
+          return {
+            id: Number(idConflicto),
+            nombreCompleto: ficha?.persona?.nombreCompleto ?? `Persona #${idConflicto}`,
+            dni: ficha?.persona?.dni ?? '—',
+            comidaNombre: comidaActual?.nombre ?? 'Comida seleccionada',
+            menuNombre:
+              ficha?.comidas?.[claveComida]?.tipoMenu?.nombre ??
+              ficha?.tipoMenu?.nombre ??
+              'General',
+          }
+        })
+      } else if (error?.status === 409) {
+        personasConflictoEntrega.value = personasSeleccionadas.value.map((ficha) => ({
+          id: ficha.persona.id,
+          nombreCompleto: ficha.persona.nombreCompleto,
+          dni: ficha.persona.dni,
+          comidaNombre: comidaActual?.nombre ?? 'Comida seleccionada',
+          menuNombre:
+            ficha.comidas?.[claveComida]?.tipoMenu?.nombre ??
+            ficha.tipoMenu?.nombre ??
+            'General',
+        }))
+      }
+      throw error
+    } finally {
+      registrandoEntrega.value = false
+    }
+  }
+
+  /**
+   * Consulta en paralelo las entregas registradas en el día (``GET /api/deliveries``)
+   * y el resumen de totales autorizados vs. entregados por comida y menú
+   * (``GET /api/deliveries/summary``).
+   */
+  async function cargarDatosTurno(tipoComidaId = turnoFiltroEntregasId.value) {
+    turnoFiltroEntregasId.value = tipoComidaId ?? null
+    cargandoDatosTurno.value = true
+    errorDatosTurno.value = null
+    try {
+      const [respuestaEntregas, respuestaResumen] = await Promise.all([
+        listarEntregasDia({
+          fecha: fechaHoyIso.value,
+          tipo_comida_id: turnoFiltroEntregasId.value || undefined,
+        }),
+        consultarResumenEntregasDia({ fecha: fechaHoyIso.value }),
+      ])
+      entregasTurno.value = respuestaEntregas.items
+      totalEntregasTurno.value = respuestaEntregas.total
+      resumenDia.value = respuestaResumen
+    } catch (error) {
+      errorDatosTurno.value = error
+    } finally {
+      cargandoDatosTurno.value = false
+    }
+  }
+
+  /** Reinicia tanto la búsqueda como la bandeja de retiro y el estado de entrega. */
   function reiniciarOperacionKiosco() {
     limpiarResultadosBusqueda()
     limpiarSeleccionRetiro()
+    limpiarErrorEntrega()
+    limpiarUltimaEntregaExitosa()
     sectorSeleccionadoId.value = null
   }
 
@@ -299,18 +449,33 @@ export const useDeliveryStore = defineStore('delivery', () => {
     personasAgrupadas,
     personasSeleccionadas,
     personasSeleccionadasIds,
+    registrandoEntrega,
+    errorEntrega,
+    personasConflictoEntrega,
+    ultimaEntregaExitosa,
+    turnoFiltroEntregasId,
+    entregasTurno,
+    totalEntregasTurno,
+    resumenDia,
+    cargandoDatosTurno,
+    errorDatosTurno,
     actualizarReloj,
     seleccionarComidaManual,
     restaurarComidaPorHorario,
     obtenerPersonasVisibles,
     cargarSectores,
+    limpiarErrorBusqueda,
     limpiarResultadosBusqueda,
+    limpiarErrorEntrega,
+    limpiarUltimaEntregaExitosa,
     buscarPorDni,
     buscarPorNombre,
     buscarPorSector,
     alternarSeleccionPersona,
     seleccionarTodasPendientes,
     limpiarSeleccionRetiro,
+    confirmarEntregaRetiro,
+    cargarDatosTurno,
     reiniciarOperacionKiosco,
   }
 })

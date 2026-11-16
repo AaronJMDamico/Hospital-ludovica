@@ -193,6 +193,8 @@ def resolver_pedido(actor, pedido_id, solicitudes, version):
     """
     _exigir_permiso(actor, PERMISO_AUTORIZAR)
     pedido = _cargar_pedido(pedido_id)
+    _exigir_resoluble(pedido)
+    _exigir_version(pedido, version)
     decisiones, errores = validar_decisiones(solicitudes)
     if errores:
         raise AutorizacionDatosError("Solicitud inválida", errores)
@@ -224,24 +226,23 @@ def resolver_pedido(actor, pedido_id, solicitudes, version):
 
 
 def rechazar_pedido(actor, pedido_id, motivo=None):
-    """Rechaza un pedido completo, con motivo opcional. Devuelve el pedido."""
+    """Rechaza un pedido pendiente (Confirmado) con motivo obligatorio."""
     _exigir_permiso(actor, PERMISO_RECHAZAR)
     pedido = _cargar_pedido(pedido_id)
     motivo, error = validar_motivo_obligatorio(motivo)
     if error:
         raise AutorizacionDatosError("Solicitud inválida", [error])
-    _exigir_resoluble(pedido)
-    estado_rech = _estado(ESTADO_RECHAZADO)
-    if pedido.estado_pedido.nombre == ESTADO_CONFIRMADO:
-        try:
-            Authorization.registrar_rechazo(
-                pedido, actor.id, motivo, estado_rech.id
-            )
-        except IntegrityError:
-            raise PedidoYaResueltoError("El pedido ya fue resuelto.")
-    else:
-        autorizacion = Authorization.por_pedido_id(pedido.id)
-        autorizacion.revocar_y_rechazar(
-            pedido, actor.id, motivo, estado_rech.id, _ahora()
+    _exigir_resoluble(pedido)  # 409: rechazado, día anterior o con entregas
+    if pedido.estado_pedido.nombre == ESTADO_AUTORIZADO:
+        raise ConflictoAutorizacionError(
+            "El pedido ya está autorizado. Para dejarlo sin efecto, corregí "
+            "su autorización marcando las solicitudes como no autorizadas."
         )
+    estado_rech = _estado(ESTADO_RECHAZADO)
+    try:
+        Authorization.registrar_rechazo(
+            pedido, actor.id, motivo, estado_rech.id
+        )
+    except IntegrityError:
+        raise PedidoYaResueltoError("El pedido ya fue resuelto.")
     return Request.find_by_id(pedido_id)

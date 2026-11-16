@@ -148,3 +148,17 @@ class Sector(db.Model):
     def tiene_asociados(self) -> bool:
         """Indica si el sector tiene usuarios, personal, pedidos o cupos."""
         return bool(self.usuarios or self.personal or self.pedidos or self.cupos)
+
+    NOMBRE_RESIDENTES = "Residentes"
+
+    @property
+    def es_residentes(self) -> bool:
+        """Indica si es el sector especial Residentes."""
+        return self.nombre.strip().casefold() == self.NOMBRE_RESIDENTES.casefold()
+
+    @classmethod
+    def residentes_bloqueado(cls) -> "Sector | None":
+        """Busca el sector Residentes bloqueando su fila durante la transacción."""
+        return db.session.scalar(
+            db.select(cls).where(cls.nombre == cls.NOMBRE_RESIDENTES).with_for_update()
+        )
