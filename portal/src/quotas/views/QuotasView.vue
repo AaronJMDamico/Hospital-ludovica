@@ -242,12 +242,13 @@ onUnmounted(() => {
       <EmptyState v-else-if="!errorCarga && cupos.length === 0" class="mt-5" titulo="Todavía no hay cupos" descripcion="Probá cambiar los filtros o creá el primer cupo." />
       <div v-else-if="!errorCarga" class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <table class="w-full min-w-160 text-left text-sm text-slate-700 max-md:text-xs">
-          <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-5 py-3">Sector</th><th class="px-5 py-3">Comida</th><th class="px-5 py-3">Cantidad</th><th class="px-5 py-3">Última modificación</th><th class="px-5 py-3"><span class="sr-only">Acciones</span></th></tr></thead>
+          <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-5 py-3">Sector</th><th class="px-5 py-3">Comida</th><th class="px-5 py-3">Cantidad</th><th class="px-5 py-3">Fecha de creación</th><th class="px-5 py-3">Última modificación</th><th class="px-5 py-3"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="cupo in cupos" :key="cupo.id" class="hover:bg-slate-50">
               <td class="px-5 py-4 font-semibold text-slate-900">{{ cupo.sector.nombre }}</td>
               <td class="px-5 py-4">{{ cupo.comida }}</td>
               <td class="px-5 py-4">{{ cupo.cantidad }}</td>
+              <td class="px-5 py-4">{{ cupo.fecha_creacion ? new Date(cupo.fecha_creacion).toLocaleString('es-AR') : 'Sin datos' }}</td>
               <td class="px-5 py-4">{{ cupo.fecha_modificacion ? new Date(cupo.fecha_modificacion).toLocaleString('es-AR') : 'Sin modificaciones' }}</td>
               <td class="px-5 py-4 text-right"><button class="cursor-pointer font-semibold text-blue-700 underline hover:text-blue-900" type="button" @click="editarCupo(cupo)">Editar</button></td>
             </tr>
