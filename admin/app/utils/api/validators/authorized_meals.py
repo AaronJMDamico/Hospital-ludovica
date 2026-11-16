@@ -1,5 +1,5 @@
 """Validadores de entrada para el módulo de comidas autorizadas de la API."""
-from datetime import datetime, date
+from datetime import datetime
 
 
 def validar_filtros_comidas_autorizadas(args, exigir_filtro=True):
@@ -62,7 +62,9 @@ def validar_fecha_opcional(args):
     """Valida el parámetro ``fecha``; por defecto usa la fecha de hoy."""
     texto = (args.get("fecha") or "").strip()
     if not texto:
-        return date.today(), {}
+        from app.utils.business_time import fecha_actual_del_negocio
+
+        return fecha_actual_del_negocio(), {}
     try:
         return datetime.strptime(texto, "%Y-%m-%d").date(), {}
     except ValueError:
