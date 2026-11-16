@@ -32,6 +32,11 @@ class Config:
     SESSION_PERMANENT = True
     PERMANENT_SESSION_LIFETIME = timedelta(hours=2)
 
+    # Evita errores por conexiones cerradas en el pool de PostgreSQL (p. ej. uWSGI).
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+    }
+
     # Cookie de sesión segura. SESSION_COOKIE_SECURE exige HTTPS: dejar en
     # False en desarrollo local y activarlo (=true) en el servidor.
     SESSION_COOKIE_HTTPONLY = True
