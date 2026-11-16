@@ -120,9 +120,11 @@ def validar_eliminable(sector):
 # ----------------------------------------------------------------------
 
 def crear_sector(nombre, descripcion, activo, jefe_ids):
-    """Crea el sector y asocia los jefes validados en una transacción."""
+    """Crea el sector y asocia los jefes validados en una transacciÃ³n."""
     datos = validar_datos(nombre, descripcion, activo)
     jefes = validar_jefes(jefe_ids)
+    if datos["nombre"].casefold() == Sector.NOMBRE_RESIDENTES.casefold() and jefes:
+        raise SectorError("El sector Residentes no puede tener Jefes de Servicio asignados.")
     if not activo and jefes:
         raise SectorError("No se pueden asignar jefes a un sector inactivo.")
     return Sector.create(jefes=jefes, **datos)
@@ -136,6 +138,14 @@ def actualizar_sector(sector, nombre, descripcion, activo, jefe_ids):
             "No se puede desactivar un sector con usuarios activos asignados."
         )
     jefes = validar_jefes(jefe_ids, sector.id, sector_activo=activo)
+    es_residentes = (
+        sector.es_residentes
+        or datos["nombre"].casefold() == Sector.NOMBRE_RESIDENTES.casefold()
+    )
+    if es_residentes and jefes:
+        raise SectorError(
+            "El sector Residentes no puede tener Jefes de Servicio asignados."
+        )
 
     nuevos_ids = {jefe.id for jefe in jefes}
     for usuario in jefes_asignados(sector):
