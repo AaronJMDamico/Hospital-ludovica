@@ -65,7 +65,7 @@ Se define con variables de entorno (ver `.env.example`).
 | Variable | Por defecto | Descripción |
 |---|---|---|
 | `API_TOKEN_TTL_HOURS` | `8` | Horas de vigencia de un token. Tiene que ser un número positivo; si no, la aplicación no arranca. |
-| `API_CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos para CORS, separados por coma. Vacía deshabilita CORS. No admite `*`: si se define, la aplicación no arranca. |
+| `API_CORS_ORIGINS` | `http://localhost:5173,https://grupo17.proyecto2026.linti.unlp.edu.ar` | Orígenes permitidos para CORS, separados por coma. Vacía deshabilita CORS. No admite `*`: si se define, la aplicación no arranca. |
 | `GOOGLE_CLIENT_ID` | — | Client ID de OAuth 2.0 de Google Identity Services usado para verificar la audiencia (`aud`) de los ID tokens en `POST /api/auth/google`. |
 
 **CORS**: solo se aplica a las rutas `/api`. Se permiten los métodos `GET`, `POST`, `PUT`, `DELETE` y `OPTIONS`, y los headers `Authorization` y `Content-Type`. Un origen que no está en la lista no recibe los headers de CORS.
