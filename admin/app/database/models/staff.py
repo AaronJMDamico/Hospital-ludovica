@@ -328,19 +328,6 @@ class Staff(db.Model):
         ).all()
 
     @classmethod
-    def ids_por_tipo(cls, nombre_tipo: str) -> set[int]:
-        """Devuelve los IDs de personal que pertenecen a un tipo."""
-        from app.database.models.catalogues import StaffType
-
-        return set(db.session.scalars(
-            db.select(cls.id).where(
-                cls.tipo_personal.has(
-                    db.func.lower(StaffType.nombre) == nombre_tipo.strip().lower()
-                )
-            )
-        ).all())
-
-    @classmethod
     def find_available_by_sector(cls, sector_id: int) -> list["Staff"]:
         """Personal activo fijo del sector más residentes activos."""
         return db.session.scalars(

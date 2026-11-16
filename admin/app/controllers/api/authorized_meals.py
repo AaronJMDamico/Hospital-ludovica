@@ -12,6 +12,7 @@ from app.services.api.authorized_meals import (
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 from app.utils.api.validators.authorized_meals import validar_filtros_comidas_autorizadas, validar_fecha_opcional
+from app.utils.api.validators.exports import validar_exportacion_csv
 
 
 def _serializar_comida(detalle_aut):
@@ -40,16 +41,11 @@ def _serializar_comida(detalle_aut):
 @api_permission_required("comida_autorizada_index")
 def listar_comidas_autorizadas():
     """Lista comidas autorizadas filtrando por fecha, DNI, nombre, sector o comida."""
-    formato = request.args.get("formato", "").lower()
-    if formato not in {"", "csv"}:
-        return api_error(400, "El formato debe ser csv.")
-    es_csv = formato == "csv"
-    if es_csv and g.current_user.rol.nombre != "Servicio de Alimentacion":
-        return api_error(403, "La exportación CSV está reservada a Servicio de Alimentacion.")
-    if es_csv and (
-        not request.args.get("fecha_inicio") or not request.args.get("fecha_fin")
-    ):
-        return api_error(400, "fecha_inicio y fecha_fin son obligatorias para CSV.")
+    es_csv, codigo, mensaje = validar_exportacion_csv(
+        request.args, g.current_user
+    )
+    if codigo:
+        return api_error(codigo, mensaje)
     filtros, errores = validar_filtros_comidas_autorizadas(
         request.args, exigir_filtro=not es_csv
     )
