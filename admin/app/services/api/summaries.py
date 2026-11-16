@@ -254,15 +254,16 @@ def puede_ver_resumenes(actor) -> bool:
 
 
 
-def _consultar(filtros: Filtros) -> list[dict]:
+def _consultar(
+    filtros: Filtros,
+    *,
+    residentes: bool = False,
+) -> list[dict]:
     """Traduce los filtros validados a la consulta del modelo."""
     sector_residentes = Sector.find_by_name("Residentes")
     if sector_residentes is None:
         raise ResumenError("No existe el sector Residentes.")
     sector_ids = {sector_residentes.id} if residentes else None
-    excluir_sector_ids = (
-        {sector_residentes.id} if excluir_residentes else None
-    )
     tipo_comida_id = filtros.tipo_comida_id
     if residentes:
         almuerzo = FoodType.por_nombre("Almuerzo")
@@ -276,12 +277,11 @@ def _consultar(filtros: Filtros) -> list[dict]:
         desde=filtros.desde,
         hasta=filtros.hasta,
         sector_id=filtros.sector_id,
-        tipo_comida_id=filtros.tipo_comida_id,
+        tipo_comida_id=tipo_comida_id,
         tipo_menu_id=filtros.tipo_menu_id,
         agrupar=filtros.agrupar,
         condicion=filtros.condicion,
         sector_ids=sector_ids,
-        excluir_sector_ids=excluir_sector_ids,
     )
 
 def _serializar_grupo(grupo: dict) -> dict:
@@ -356,7 +356,11 @@ def obtener_resumen(actor, tipo, args):
         )
         for clave, condicion in partes:
             filas, total = _dar_forma(
-                tipo, _consultar(replace(filtros, condicion=condicion))
+                tipo,
+                _consultar(
+                    replace(filtros, condicion=condicion),
+                    residentes=clave == "residentes",
+                ),
             )
             desglose[clave] = {"totales": total, "resultados": filas}
         desglose["general"] = {"totales": totales, "resultados": resultados}
