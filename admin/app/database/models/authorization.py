@@ -175,44 +175,6 @@ class Authorization(db.Model):
             db.session.rollback()
             raise
 
-    def revocar_y_rechazar(self, pedido, actor_id: int, motivo: str,
-                           estado_rechazado_id: int, ahora) -> None:
-        """Deja sin efecto una autorización y rechaza el pedido, en una transacción.
-
-        Pasa a no autorizadas las solicitudes que estaban autorizadas (cada una
-        queda en auditoría), guarda el motivo y cambia el pedido a Rechazado.
-        """
-        from app.database.models.history import OperationHistory
-
-        try:
-            for fila in self.detalles:
-                if not fila.autorizada:
-                    continue
-                fila.autorizada = False
-                OperationHistory.registrar(
-                    usuario_id=actor_id,
-                    entidad="solicitud",
-                    entidad_id=fila.pedido_detalle_id,
-                    accion="corregir_autorizacion",
-                    detalle={"pedido_id": pedido.id,
-                             "anterior": True, "nuevo": False},
-                )
-            self.usuario_id = actor_id
-            self.fecha_hora = ahora
-            self.motivo_rechazo = motivo
-            pedido.estado_pedido_id = estado_rechazado_id
-            pedido.fecha_modificacion = ahora
-            OperationHistory.registrar(
-                usuario_id=actor_id,
-                entidad="pedido",
-                entidad_id=pedido.id,
-                accion="rechazar",
-                detalle={"motivo": motivo, "estado_anterior": "Autorizado"},
-            )
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
-            raise
 
     @classmethod
     def agregar_autorizadas(cls, pedido, actor_id: int, detalle_ids: list,

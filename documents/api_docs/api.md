@@ -230,6 +230,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
 | PUT | `/api/requests/{id}` | Jefe de Servicio | Reemplaza las nominaciones de un pedido confirmado. |
 | GET | `/api/authorizations` | Servicio de Alimentación | Lista pedidos para autorizar con filtros, o las fechas con pedidos con `agrupar=fecha`. |
+| GET | /api/authorization-dates | Servicio de Alimentación | Devuelve las fechas del rango que tienen pedidos, con cantidades por estado. |
 | GET | `/api/authorizations/{request_id}` | Servicio de Alimentación | Devuelve el detalle de un pedido para su autorización. |
 | PUT | `/api/authorizations/{request_id}` | Servicio de Alimentación | Autoriza un pedido o corrige su autorización, con control de versión por `fecha_modificacion`. |
 | POST | `/api/authorizations/{request_id}/reject` | Servicio de Alimentación | Rechaza un pedido con motivo obligatorio. |
@@ -1107,7 +1108,7 @@ Crea un cupo. Solo Servicio de Alimentación (permiso `cupo_new`).
 
 | Código | Motivo |
 |---|---|
-| 400 | El body no es un objeto JSON, algún campo falta o es inválido (`detalles` indica el campo), o el sector no existe o está inactivo. |
+| 400 | El body no es un objeto JSON, algún campo falta o es inválido (detalles indica el campo), o el sector no existe, está inactivo o es Residentes. |
 | 401 | Falta el token o no es válido. |
 | 403 | El rol no tiene acceso a la API o no tiene el permiso `cupo_new`. |
 | 409 | Ya existe un cupo para ese sector y esa comida. |
@@ -1126,7 +1127,7 @@ existentes, así que la cantidad puede ser menor a lo ya entregado en el períod
 
 | Código | Motivo |
 |---|---|
-| 400 | El body no es válido, la cantidad no es mayor que cero, o el sector no existe o está inactivo (`detalles` indica el campo). |
+| 400 | El body no es válido, la cantidad no es mayor que cero, o el sector no existe, está inactivo o es Residentes (detalles indica el campo). |
 | 401 | Falta el token o no es válido. |
 | 403 | El rol no tiene acceso a la API o no tiene el permiso `cupo_update`. |
 | 404 | El cupo no existe (se verifica antes de validar el body). |
@@ -1138,19 +1139,25 @@ existentes, así que la cantidad puede ser menor a lo ya entregado en el períod
 
 Rol: Servicio de Alimentación (permiso `pedido_autorizar`; el rechazo usa `pedido_rechazar`). Jefe de Servicio y Sector Comedor reciben 403.
 
-Estados de un pedido: `Confirmado` (pendiente), `Autorizado` y `Rechazado`. Un pedido `Rechazado` es definitivo: no se autoriza ni se corrige. Un pedido `Autorizado` puede corregirse o rechazarse mientras sea de hoy o de una fecha futura y ninguna de sus comidas haya sido entregada. Los pedidos de días anteriores no se autorizan, corrigen ni rechazan. "Hoy" se calcula en la zona horaria de Buenos Aires.
+Estados de un pedido: Confirmado (pendiente), Autorizado y Rechazado. Un pedido Rechazado es definitivo: no se autoriza ni se corrige. Un pedido Autorizado puede corregirse mientras sea de hoy o de una fecha futura y ninguna de sus comidas haya sido entregada. Los pedidos de días anteriores no se autorizan, corrigen ni rechazan. "Hoy" se calcula en la zona horaria de Buenos Aires.
 
 Las cantidades pedidas (solicitudes) no cambian; solo cambia su decisión de autorización.
 
 #### GET /api/authorizations
 
-Filtros (query, opcionales): `fecha_desde`, `fecha_hasta` (AAAA-MM-DD), `sector_id`, `tipo_comida_id`, `tipo_menu_id`, `estado` (`confirmado|autorizado|rechazado`), `pagina`, `por_pagina` (máx. 25), `agrupar=fecha`.
+Filtros (query, opcionales): fecha_desde, fecha_hasta (AAAA-MM-DD), sector_id, tipo_comida_id, tipo_menu_id, estado (confirmado|autorizado|rechazado), pagina, por_pagina (máx. 25), agrupar=fecha.
 
-Con `agrupar=fecha` devuelve solo las fechas del rango que tienen pedidos, con `fecha`, `pedidos`, `pendientes`, `autorizados` y `rechazados`. Exige `fecha_desde` y `fecha_hasta`.
+Con agrupar=fecha devuelve solo las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados y rechazados. Exige fecha_desde y fecha_hasta.
 
-Sin agrupar, la salida es `{items, pagina, por_pagina, total, paginas}`. Cada item tiene `id`, `fecha`, `sector`, `estado` y `totales` (`pedidas`, `autorizadas`, `por_comida_menu`). `autorizadas` es `null` mientras el pedido está pendiente.
+Sin agrupar, la salida es {items, pagina, por_pagina, total, paginas}. Cada item tiene id, fecha, sector, estado y totales (pedidas, autorizadas, por_comida_menu). autorizadas es null mientras el pedido está pendiente.
 
-**Errores**: 400 si los filtros son inválidos o si falta el rango con `agrupar=fecha`.
+Errores: 400 si los filtros son inválidos o si falta el rango con agrupar=fecha.
+
+#### GET /api/authorization-dates
+
+Devuelve todas las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados y rechazados en {items, total}. Exige fecha_desde y fecha_hasta (AAAA-MM-DD) y admite los mismos filtros opcionales de sector, comida, menú y estado que GET /api/authorizations.
+
+Errores: 400 si falta fecha_desde o fecha_hasta o si algún filtro es inválido.
 
 #### GET /api/authorizations/{request_id}
 
@@ -1183,11 +1190,11 @@ Body:
 {"motivo": "texto de hasta 255 caracteres"}
 ```
 
-El motivo es obligatorio. Desde `Confirmado`, el pedido pasa a `Rechazado`. Desde `Autorizado` (de hoy o futuro, sin entregas), además se dejan sin efecto sus autorizaciones y cada cambio queda registrado en auditoría.
+El motivo es obligatorio. Rechaza un pedido pendiente (Confirmado), pasando su estado a Rechazado. Si el pedido ya estaba Autorizado, responde 409 (para dejarlo sin efecto se corrige su autorización con PUT /api/authorizations/{request_id}).
 
-La salida es el pedido en estado `Rechazado`.
+La salida es el pedido en estado Rechazado.
 
-**Errores**: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba `Rechazado`, es de un día anterior o tiene comidas ya entregadas.
+Errores: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba Autorizado o Rechazado, es de un día anterior o tiene comidas ya entregadas.
 
 ### POST /api/resident-lunches
 

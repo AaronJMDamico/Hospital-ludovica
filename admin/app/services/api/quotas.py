@@ -130,9 +130,8 @@ def _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=None):
 
 def crear_cupo(actor, sector_id, tipo_comida_id, cantidad):
     """Crea un cupo con auditoría en la misma transacción."""
-    _exigir_cantidad_positiva(cantidad)   # NUEVO
+    _exigir_cantidad_positiva(cantidad)
     _exigir_sector_admite_cupos(sector_id)
-    _exigir_sector_activo(sector_id)
     _exigir_combinacion_libre(sector_id, tipo_comida_id)
     try:
         cupo = Quota.crear_con_auditoria(
@@ -150,7 +149,7 @@ def actualizar_cupo(actor, cupo, sector_id, tipo_comida_id, cantidad):
 
     Orden de validaciones, de acuerdo con la consigna (Etapa 2):
       - 400 si la cantidad no es mayor que cero.
-      - 400 si el sector no existe o está inactivo.
+      - 400 si el sector no existe, está inactivo o no admite cupos.
       - 404 (cupo inexistente) lo resuelve el controlador antes de llegar acá.
       - 409 si otro cupo ya usa ese sector y tipo de comida.
 
@@ -159,7 +158,7 @@ def actualizar_cupo(actor, cupo, sector_id, tipo_comida_id, cantidad):
     pedidos ni entregas existentes.
     """
     _exigir_cantidad_positiva(cantidad)
-    _exigir_sector_activo(sector_id)
+    _exigir_sector_admite_cupos(sector_id)
     _exigir_combinacion_libre(sector_id, tipo_comida_id, excluir_id=cupo.id)
     try:
         cupo.actualizar_con_auditoria(
