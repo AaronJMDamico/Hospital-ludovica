@@ -230,7 +230,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
 | PUT | `/api/requests/{id}` | Jefe de Servicio | Reemplaza las nominaciones de un pedido confirmado. |
 | GET | `/api/authorizations` | Servicio de Alimentación | Lista pedidos para autorizar con filtros, o las fechas con pedidos con `agrupar=fecha`. |
-| GET | `/api/authorization-dates` | Servicio de Alimentación | Devuelve las fechas del rango que tienen pedidos, con cantidades por estado. |
+| GET | `/api/authorization-dates` | Servicio de Alimentación | Devuelve las fechas del rango que tienen pedidos, con cantidades por estado, y las fechas con pedidos más cercanas a cada lado del rango. |
 | GET | `/api/authorizations/{request_id}` | Servicio de Alimentación | Devuelve el detalle de un pedido para su autorización. |
 | PUT | `/api/authorizations/{request_id}` | Servicio de Alimentación | Autoriza un pedido o corrige su autorización, con control de versión por `fecha_modificacion`. |
 | POST | `/api/authorizations/{request_id}/reject` | Servicio de Alimentación | Rechaza un pedido con motivo obligatorio. |
@@ -1166,9 +1166,9 @@ Errores: 400 si los filtros son inválidos (incluido un valor de condicion fuera
 
 #### GET /api/authorization-dates
 
-Devuelve todas las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados, rechazados y solo_lectura, en {items, total, hoy}. Exige fecha_desde y fecha_hasta (AAAA-MM-DD) y admite los mismos filtros opcionales de sector, comida, menú, condición y estado que GET /api/authorizations, combinados igual que allí.
+Devuelve todas las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados, rechazados y solo_lectura, en {items, total, hoy, anterior, siguiente}. Exige fecha_desde y fecha_hasta (AAAA-MM-DD) y admite los mismos filtros opcionales de sector, comida, menú, condición y estado que GET /api/authorizations, combinados igual que allí.
 
-hoy es la fecha actual del servidor (AAAA-MM-DD, zona horaria de Buenos Aires) y permite al cliente marcar el día actual y distinguir los días anteriores sin depender de su propio reloj. solo_lectura es true para las fechas anteriores a hoy.
+anterior es la fecha con pedidos (según los mismos filtros recibidos) inmediatamente previa a fecha_desde, y siguiente es la fecha con pedidos inmediatamente posterior a fecha_hasta. Ambas tienen formato AAAA-MM-DD, o son null si no existe ninguna. Se usan para saltar entre períodos con datos aunque estén fuera del rango consultado: con el rango de un día o de una semana devuelven los períodos vecinos, y con la grilla de un mes devuelven las fechas con pedidos más cercanas a ese mes. Esta ampliación de la API fue solicitada por el portal para poder navegar a períodos con pedidos cuando el mes visible no tiene ninguno.
 
 Errores: 400 si falta fecha_desde o fecha_hasta o si algún filtro es inválido (incluido un valor de condicion fuera de regular|excepcion).
 
@@ -1196,6 +1196,8 @@ La salida es el pedido actualizado, con el mismo formato que el detalle.
 
 **Errores**: 400 si el body es inválido, falta `fecha_modificacion`, una solicitud no pertenece al pedido o faltan solicitudes; 404 si el pedido no existe; 409 si el pedido está `Rechazado`, es de un día anterior, tiene comidas ya entregadas o `fecha_modificacion` no coincide con la actual del pedido.
 
+**Orden de validación**: 401 por token → 403 por permiso → 400 por body (objeto JSON, `fecha_modificacion` y forma de `solicitudes`) → 404 si el pedido no existe → 409 si está `Rechazado`, es de un día anterior o tiene comidas ya entregadas → 409 si `fecha_modificacion` no coincide → 400 si una solicitud no pertenece al pedido o faltan solicitudes.
+
 #### POST /api/authorizations/{request_id}/reject
 
 Body:
@@ -1208,6 +1210,8 @@ El motivo es obligatorio. Rechaza un pedido pendiente (Confirmado), pasando su e
 La salida es el pedido en estado Rechazado.
 
 Errores: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba Autorizado o Rechazado, es de un día anterior o tiene comidas ya entregadas.
+
+Orden de validación: 401 por token → 403 por permiso → 400 por body y motivo → 404 si el pedido no existe → 409 por estado, día anterior o comidas ya entregadas.
 
 ### POST /api/resident-lunches
 
