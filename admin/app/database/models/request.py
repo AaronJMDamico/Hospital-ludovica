@@ -324,10 +324,7 @@ class Request(db.Model):
         if filtros.get("sector_id"):
             condiciones.append(cls.sector_id == filtros["sector_id"])
         if filtros.get("estado"):
-            nombre = filtros["estado"].capitalize()
-            condiciones.append(
-                cls.estado_pedido.has(RequestState.nombre == nombre)
-            )
+            condiciones.append(cls.estado_pedido.has(RequestState.nombre == filtros["estado"]))
         detalle = []
         if filtros.get("tipo_comida_id"):
             detalle.append(
@@ -337,8 +334,7 @@ class Request(db.Model):
             detalle.append(RequestDetail.tipo_menu_id ==
                            filtros["tipo_menu_id"])
         if filtros.get("condicion"):
-            detalle.append(RequestDetail.condicion.has(
-                nombre=NOMBRE_CONDICION[filtros["condicion"]]))
+            detalle.append(RequestDetail.condicion.has(nombre=filtros["condicion"]))
         if detalle:
             condiciones.append(cls.detalles.any(and_(*detalle)))
         return condiciones
@@ -385,6 +381,28 @@ class Request(db.Model):
         inicio = (pagina - 1) * por_pagina
         return filas[inicio:inicio + por_pagina], len(filas)
 
+    @classmethod
+    def fechas_vecinas_para_autorizacion(cls, filtros: dict, desde, hasta):
+        """Fecha con pedidos inmediatamente anterior a ``desde`` y posterior a ``hasta``.
+
+        Respeta los mismos filtros que el listado, ignorando su rango de fechas.
+        Devuelve ``(anterior, siguiente)``; cada uno es None si no existe.
+        """
+        condiciones = cls._condiciones_autorizacion(
+            {**filtros, "fecha_desde": None, "fecha_hasta": None}
+        )
+        anterior = db.session.scalar(
+            db.select(func.max(cls.fecha)).where(*condiciones, cls.fecha < desde)
+        )
+        siguiente = db.session.scalar(
+            db.select(func.min(cls.fecha)).where(*condiciones, cls.fecha > hasta)
+        )
+        return anterior, siguiente
+
+    @property
+    def esta_pendiente(self) -> bool:
+        """Un pedido Confirmado espera su autorización."""
+        return self.estado_pedido.nombre == RequestState.CONFIRMADO
 
 
 class RequestDetail(db.Model):

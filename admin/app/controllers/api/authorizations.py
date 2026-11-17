@@ -8,7 +8,8 @@ from app.services.api.authorizations import AutorizacionError
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 from app.utils.api.validators.authorization_validators import (
-    POR_PAGINA_MAXIMO,
+    POR_PAGINA_MAXIMO,  # ya no hace falta si se movió a servicio; quitarlo si queda sin uso
+    validar_decisiones,
     validar_fecha_modificacion,
     validar_filtros,
     validar_filtros_fechas,
@@ -77,19 +78,14 @@ def _serializar_resumen(pedido):
     }
 
 
-def _serializar_solicitud(detalle):
+def _serializar_solicitud(detalle, pendiente):
     """Serializa una solicitud nominada con su decisión (None si está pendiente)."""
     persona = detalle.persona
     aut = detalle.autorizacion_detalle
-    pendiente = detalle.pedido.estado_pedido.nombre == servicio.ESTADO_CONFIRMADO
     return {
         "detalle_id": detalle.id,
-        "persona": {
-            "id": persona.id,
-            "dni": persona.dni,
-            "nombre": persona.nombre,
-            "apellido": persona.apellido,
-        },
+        "persona": {"id": persona.id, "dni": persona.dni,
+                    "nombre": persona.nombre, "apellido": persona.apellido},
         "tipo_comida": detalle.tipo_comida.nombre,
         "tipo_menu": detalle.tipo_menu.nombre,
         "condicion": detalle.condicion.nombre if detalle.condicion else None,
@@ -108,7 +104,8 @@ def _serializar_detalle(pedido):
         pedido.detalles,
         key=lambda d: (d.tipo_comida_id, d.persona.apellido, d.persona.nombre),
     )
-    datos["solicitudes"] = [_serializar_solicitud(d) for d in solicitudes]
+    pendiente = pedido.esta_pendiente  # una vez por pedido, no por solicitud
+    datos["solicitudes"] = [_serializar_solicitud(d, pendiente) for d in solicitudes]
     return datos
 
 
@@ -128,7 +125,7 @@ def listar_autorizaciones():
     if errores:
         return api_error(400, "Solicitud inválida", errores)
     pagina = filtros["pagina"]
-    por_pagina = _por_pagina(filtros["por_pagina"])
+    por_pagina = servicio.resolver_por_pagina(filtros["por_pagina"])
     if filtros["agrupar"] == "fecha":
         filas, total = servicio.fechas_con_pedidos(filtros, pagina, por_pagina)
         items = [_serializar_fecha(fila) for fila in filas]
@@ -139,25 +136,26 @@ def listar_autorizaciones():
     return jsonify({"items": items, **_meta(pagina, por_pagina, total)}), 200
 
 
+def _iso_fecha(fecha):
+    """Formatea una fecha AAAA-MM-DD (o None)."""
+    return None if fecha is None else fecha.isoformat()
+
+
 @api_bp.get("/authorization-dates")
 @token_required
 @api_permission_required(PERMISO_ACCESO)
 def fechas_autorizaciones():
-    """Fechas del rango con pedidos, con la cantidad de pendientes, autorizados y rechazados."""
+    """Fechas del rango con pedidos y las fechas vecinas con pedidos."""
     filtros, errores = validar_filtros_fechas(request.args)
     if errores:
         return api_error(400, "Solicitud inválida", errores)
-    # Hay a lo sumo una fila por día: pedir tantas filas como días tiene el
-    # rango devuelve todo el calendario en una sola página.
-    dias = (filtros["fecha_hasta"] - filtros["fecha_desde"]).days + 1
-    filas, total = servicio.fechas_con_pedidos(filtros, 1, dias)
-    items = [_serializar_fecha(fila) for fila in filas]
-    # "hoy" permite al calendario marcar el día actual y bloquear los
-    # anteriores con la fecha del servidor.
+    calendario = servicio.calendario_de_fechas(filtros)
     return jsonify({
-        "items": items,
-        "total": total,
-        "hoy": servicio.fecha_actual().isoformat(),
+        "items": [_serializar_fecha(fila) for fila in calendario["filas"]],
+        "total": calendario["total"],
+        "hoy": calendario["hoy"].isoformat(),
+        "anterior": _iso_fecha(calendario["anterior"]),
+        "siguiente": _iso_fecha(calendario["siguiente"]),
     }), 200
 
 @api_bp.get("/authorizations/<int:request_id>")
@@ -180,17 +178,16 @@ def autorizar_pedido(request_id):
     cuerpo = request.get_json(silent=True)
     if not isinstance(cuerpo, dict):
         return api_error(400, "Solicitud inválida", ["El cuerpo debe ser un objeto JSON."])
-    # La clave debe estar, aunque su valor sea null (pedido nunca modificado).
     if "fecha_modificacion" not in cuerpo:
-        return api_error(400, "Solicitud inválida",
-                         ["'fecha_modificacion' es obligatoria."])
+        return api_error(400, "Solicitud inválida", ["'fecha_modificacion' es obligatoria."])
     version, error_version = validar_fecha_modificacion(cuerpo["fecha_modificacion"])
+    decisiones, errores = validar_decisiones(cuerpo.get("solicitudes"))
     if error_version:
-        return api_error(400, "Solicitud inválida", [error_version])
+        errores = [error_version, *errores]
+    if errores:
+        return api_error(400, "Solicitud inválida", errores)
     try:
-        pedido = servicio.resolver_pedido(
-            g.current_user, request_id, cuerpo.get("solicitudes"), version
-        )
+        pedido = servicio.resolver_pedido(g.current_user, request_id, decisiones, version)
     except AutorizacionError as error:
         return _error_regla(error)
     return jsonify(_serializar_detalle(pedido)), 200
@@ -204,10 +201,11 @@ def rechazar_pedido(request_id):
     cuerpo = request.get_json(silent=True)
     if not isinstance(cuerpo, dict):
         return api_error(400, "Solicitud inválida", ["El cuerpo debe ser un objeto JSON."])
+    motivo, error_motivo = validar_motivo_obligatorio(cuerpo.get("motivo"))
+    if error_motivo:
+        return api_error(400, "Solicitud inválida", [error_motivo])
     try:
-        pedido = servicio.rechazar_pedido(
-            g.current_user, request_id, cuerpo.get("motivo")
-        )
+        pedido = servicio.rechazar_pedido(g.current_user, request_id, motivo)
     except AutorizacionError as error:
         return _error_regla(error)
     return jsonify(_serializar_detalle(pedido)), 200

@@ -69,16 +69,6 @@ export function usePedidosAutorizacion() {
 
   const fechasOrdenadas = computed(() => Object.keys(fechasConPedidos.value).sort())
 
-  /** Día (o semana) anterior con pedidos: la navegación solo salta entre fechas con datos. */
-  const fechaAnterior = computed(() => {
-    if (!rango.value) return null
-    return [...fechasOrdenadas.value].reverse().find((f) => f < rango.value.desde) ?? null
-  })
-  const fechaSiguiente = computed(() => {
-    if (!rango.value) return null
-    return fechasOrdenadas.value.find((f) => f > rango.value.hasta) ?? null
-  })
-
   // --- Consultas ------------------------------------------------------------
 
   async function cargarCatalogos() {
@@ -167,7 +157,7 @@ export function usePedidosAutorizacion() {
     error.value = null
     await cargarCalendario()
     ajustarSeleccion()
-    await cargarPedidos()
+    await cargarPeriodo()
   }
 
   /** Carga inicial: catálogos y calendario en paralelo, y abre en el día más cercano a hoy. */
@@ -183,7 +173,7 @@ export function usePedidosAutorizacion() {
       await cargarCalendario()
     }
     ajustarSeleccion()
-    await cargarPedidos()
+    await cargarPeriodo()
     await catalogosPendientes
   }
 
@@ -204,14 +194,14 @@ export function usePedidosAutorizacion() {
     if (!fechasConPedidos.value[iso]) return // defensa: solo se navega a días con datos
     seleccionada.value = iso
     pagina.value = 1
-    cargarPedidos()
+    cargarPeriodo()
   }
 
   function cambiarModo(nuevoModo) {
     if (nuevoModo === modo.value) return
     modo.value = nuevoModo
     pagina.value = 1
-    cargarPedidos()
+    cargarPeriodo()
   }
 
   /** Cambiar de mes solo recarga el calendario: el listado conserva el día elegido. */
@@ -222,8 +212,54 @@ export function usePedidosAutorizacion() {
     await cargarCalendario()
   }
 
-  const irAnterior = () => fechaAnterior.value && seleccionarFecha(fechaAnterior.value)
-  const irSiguiente = () => fechaSiguiente.value && seleccionarFecha(fechaSiguiente.value)
+// Vecinas del período elegido (las informa el servidor con los mismos filtros).
+const vecinas = ref({ anterior: null, siguiente: null })
+let ticketVecinas = 0
+
+const fechaAnterior = computed(() => vecinas.value.anterior)
+const fechaSiguiente = computed(() => vecinas.value.siguiente)
+
+async function cargarVecinas() {
+  if (!rango.value) {
+    vecinas.value = { anterior: null, siguiente: null }
+    return
+  }
+  const ticket = ++ticketVecinas
+  try {
+    const respuesta = await api.listarFechasConPedidos({
+      ...filtros,
+      fecha_desde: rango.value.desde,
+      fecha_hasta: rango.value.hasta,
+    })
+    if (ticket === ticketVecinas) {
+      vecinas.value = { anterior: respuesta.anterior, siguiente: respuesta.siguiente }
+    }
+  } catch (e) {
+    if (ticket === ticketVecinas) {
+      vecinas.value = { anterior: null, siguiente: null }
+      error.value = normalizarError(e)
+    }
+  }
+}
+
+/** Todo lo que depende del período elegido: listado y fechas vecinas. */
+const cargarPeriodo = () => Promise.all([cargarPedidos(), cargarVecinas()])
+
+/** Va a una fecha con datos aunque esté fuera del mes visible: mueve el calendario. */
+async function irAFecha(iso) {
+  seleccionada.value = iso
+  pagina.value = 1
+  if (!diasDeGrilla(mes.anio, mes.mes).includes(iso)) {
+    const [anio, numeroMes] = iso.split('-').map(Number)
+    mes.anio = anio
+    mes.mes = numeroMes
+    await cargarCalendario()
+  }
+  await cargarPeriodo()
+}
+
+const irAnterior = () => fechaAnterior.value && irAFecha(fechaAnterior.value)
+const irSiguiente = () => fechaSiguiente.value && irAFecha(fechaSiguiente.value)
 
   function irAPagina(numero) {
     pagina.value = numero

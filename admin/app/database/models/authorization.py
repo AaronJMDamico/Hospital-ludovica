@@ -67,113 +67,52 @@ class Authorization(db.Model):
     @classmethod
     def registrar_autorizacion(cls, pedido, actor_id: int, decisiones: dict,
                                estado_autorizado_id: int) -> "Authorization":
-        """Guarda la autorización con sus detalles, actualiza el pedido y audita."""
-        from app.database.models.history import OperationHistory
-
-        try:
-            autorizacion = cls(pedido_id=pedido.id, usuario_id=actor_id)
-            db.session.add(autorizacion)
-            db.session.flush()
-            for detalle_id, autorizada in decisiones.items():
-                db.session.add(AuthorizationDetail(
-                    autorizacion_id=autorizacion.id,
-                    pedido_detalle_id=detalle_id,
-                    autorizada=autorizada,
-                ))
-            pedido.estado_pedido_id = estado_autorizado_id
-            cantidad = sum(1 for valor in decisiones.values() if valor)
-            OperationHistory.registrar(
-                usuario_id=actor_id,
-                entidad="pedido",
-                entidad_id=pedido.id,
-                accion="autorizar",
-                detalle={
-                    "autorizadas": cantidad,
-                    "no_autorizadas": len(decisiones) - cantidad,
-                },
-            )
-            db.session.commit()
-            return autorizacion
-        except Exception:
-            db.session.rollback()
-            raise
+        """Agrega la autorización y sus detalles a la sesión. No confirma."""
+        autorizacion = cls(pedido_id=pedido.id, usuario_id=actor_id)
+        db.session.add(autorizacion)
+        db.session.flush()
+        for detalle_id, autorizada in decisiones.items():
+            db.session.add(AuthorizationDetail(
+                autorizacion_id=autorizacion.id,
+                pedido_detalle_id=detalle_id,
+                autorizada=autorizada,
+            ))
+        pedido.estado_pedido_id = estado_autorizado_id
+        return autorizacion
 
     @classmethod
-    def registrar_rechazo(cls, pedido, actor_id: int, motivo: str | None,
+    def registrar_rechazo(cls, pedido, actor_id: int, motivo: str,
                           estado_rechazado_id: int) -> "Authorization":
-        """Guarda el rechazo del pedido, actualiza su estado y audita."""
-        from app.database.models.history import OperationHistory
-
-        try:
-            autorizacion = cls(
-                pedido_id=pedido.id,
-                usuario_id=actor_id,
-                motivo_rechazo=motivo,
-            )
-            db.session.add(autorizacion)
-            pedido.estado_pedido_id = estado_rechazado_id
-            OperationHistory.registrar(
-                usuario_id=actor_id,
-                entidad="pedido",
-                entidad_id=pedido.id,
-                accion="rechazar",
-                detalle={"motivo": motivo},
-            )
-            db.session.commit()
-            return autorizacion
-        except Exception:
-            db.session.rollback()
-            raise
+        """Agrega el rechazo a la sesión y cambia el estado del pedido. No confirma."""
+        autorizacion = cls(pedido_id=pedido.id, usuario_id=actor_id, motivo_rechazo=motivo)
+        db.session.add(autorizacion)
+        pedido.estado_pedido_id = estado_rechazado_id
+        return autorizacion
 
     # ------------------------------------------------------------------
     # Correcciones de una autorización existente
     # ------------------------------------------------------------------
 
     def corregir(self, pedido, actor_id: int, decisiones: dict, ahora) -> list[dict]:
-        """Aplica nuevas decisiones sobre una autorización ya registrada.
+        """Aplica las decisiones que cambian y devuelve ``[{detalle_id, anterior, nuevo}]``.
 
-        Solo cambia las solicitudes cuyo valor es distinto. Las cantidades
-        pedidas (``RequestDetail``) no se tocan. Por cada solicitud modificada
-        queda un registro de auditoría (usuario y fecha/hora de ``OperationHistory``,
-        más valor anterior y nuevo). Si hubo cambios, quien corrige pasa a ser
-        el responsable de la autorización y se actualiza la versión del pedido.
-
-        Returns:
-            Lista de cambios ``{"detalle_id", "anterior", "nuevo"}``.
+        Las cantidades pedidas no se tocan. No confirma ni audita.
         """
-        from app.database.models.history import OperationHistory
-
-        try:
-            por_detalle = {fila.pedido_detalle_id: fila for fila in self.detalles}
-            cambios = []
-            for detalle_id, nueva in decisiones.items():
-                fila = por_detalle[detalle_id]
-                if fila.autorizada == nueva:
-                    continue
-                anterior = fila.autorizada
-                fila.autorizada = nueva
-                cambios.append(
-                    {"detalle_id": detalle_id, "anterior": anterior, "nuevo": nueva}
-                )
-                OperationHistory.registrar(
-                    usuario_id=actor_id,
-                    entidad="solicitud",
-                    entidad_id=detalle_id,
-                    accion="corregir_autorizacion",
-                    detalle={"pedido_id": pedido.id,
-                             "anterior": anterior, "nuevo": nueva},
-                )
-            if cambios:
-                self.usuario_id = actor_id
-                self.fecha_hora = ahora
-                # Se fija explícitamente: el cambio es en las solicitudes y el
-                # onupdate de Request no se dispara si no cambia la fila del pedido.
-                pedido.fecha_modificacion = ahora
-            db.session.commit()
-            return cambios
-        except Exception:
-            db.session.rollback()
-            raise
+        por_detalle = {fila.pedido_detalle_id: fila for fila in self.detalles}
+        cambios = []
+        for detalle_id, nueva in decisiones.items():
+            fila = por_detalle[detalle_id]
+            if fila.autorizada == nueva:
+                continue
+            cambios.append(
+                {"detalle_id": detalle_id, "anterior": fila.autorizada, "nuevo": nueva}
+            )
+            fila.autorizada = nueva
+        if cambios:
+            self.usuario_id = actor_id
+            self.fecha_hora = ahora
+            pedido.fecha_modificacion = ahora  # el onupdate no se dispara sin cambiar la fila
+        return cambios
 
 
     @classmethod

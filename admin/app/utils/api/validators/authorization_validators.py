@@ -5,10 +5,12 @@ validación, sin tocar la base ni Flask.
 """
 from datetime import date, datetime, timezone
 
-ESTADOS_FILTRO = ("confirmado", "autorizado", "rechazado")
+ESTADOS_FILTRO = {
+    "confirmado": "Confirmado", "autorizado": "Autorizado", "rechazado": "Rechazado",
+}
 # Valores canónicos (sin tilde) del filtro de condición. Omitir el parámetro
 # equivale a "todas", tal como pide la consigna para los filtros.
-CONDICIONES_FILTRO = ("regular", "excepcion")
+CONDICIONES_FILTRO = {"regular": "Regular", "excepcion": "Excepcion"}
 AGRUPACIONES = ("fecha",)
 MAX_MOTIVO = 255
 POR_PAGINA_MAXIMO = 25
@@ -121,22 +123,18 @@ def validar_filtros(args):
     estado = args.get("estado")
     if estado:
         if estado.lower() not in ESTADOS_FILTRO:
-            errores.append(
-                "'estado' debe ser uno de: " + ", ".join(ESTADOS_FILTRO) + "."
-            )
+            errores.append("'estado' debe ser uno de: " + ", ".join(ESTADOS_FILTRO) + ".")
         else:
-            filtros["estado"] = estado.lower()
+            filtros["estado"] = ESTADOS_FILTRO[estado.lower()]
     # Condición: se tolera "excepción" con tilde porque es como la escribe la
     # consigna; internamente se normaliza para comparar siempre igual.
     condicion = args.get("condicion")
     if condicion:
         normalizada = condicion.strip().lower().replace("ó", "o")
         if normalizada not in CONDICIONES_FILTRO:
-            errores.append(
-                "'condicion' debe ser uno de: " + ", ".join(CONDICIONES_FILTRO) + "."
-            )
+            errores.append("'condicion' debe ser uno de: " + ", ".join(CONDICIONES_FILTRO) + ".")
         else:
-            filtros["condicion"] = normalizada
+            filtros["condicion"] = CONDICIONES_FILTRO[normalizada]
     agrupar = args.get("agrupar")
     if agrupar:
         if agrupar not in AGRUPACIONES:

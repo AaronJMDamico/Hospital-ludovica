@@ -54,7 +54,7 @@ function etiqueta({ iso, info }) {
       <h2 id="calendario-titulo" aria-live="polite">{{ tituloMes }}</h2>
       <button type="button" class="calendario__nav" aria-label="Mes siguiente" @click="$emit('cambiar-mes', 1)">›</button>
     </header>
-
+    <p v-if="cargando" class="calendario__cargando" role="status">Actualizando calendario…</p>
     <div class="calendario__grilla">
       <span v-for="d in DIAS_SEMANA" :key="d" class="calendario__dia-semana" aria-hidden="true">{{ d }}</span>
       <!-- Los días sin pedidos están deshabilitados: solo se navega entre fechas con datos. -->
@@ -95,6 +95,7 @@ function etiqueta({ iso, info }) {
 .calendario__cabecera { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
 .calendario__cabecera h2 { margin: 0; font-size: 1.125rem; }
 .calendario__nav { min-width: 2.75rem; min-height: 2.75rem; border: 1px solid #9ca3af; border-radius: 0.5rem; background: #fff; font-size: 1.25rem; cursor: pointer; }
+.calendario__cargando { margin: 0 0 0.5rem; font-size: 0.875rem; color: #1e3a8a; }
 .calendario__grilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
 .calendario__dia-semana { text-align: center; font-size: 0.75rem; font-weight: 700; color: #4b5563; }
 .dia { position: relative; min-height: 2.75rem; border: 1px solid transparent; border-radius: 0.5rem; background: #eff6ff; color: #1e3a8a; font-weight: 700; cursor: pointer; }
