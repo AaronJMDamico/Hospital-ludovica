@@ -13,10 +13,6 @@ from sqlalchemy.exc import IntegrityError
 from app.database.models import Authorization, AuthorizationDetail, Request
 from app.database.models.catalogues import RequestState
 from app.services.users.management import ReglaError
-from app.utils.api.validators.authorization_validators import (
-    validar_decisiones,
-    validar_motivo_obligatorio,
-)
 from app.database.models.configuration import Configuration
 from app.utils.api.validators.authorization_validators import POR_PAGINA_MAXIMO
 

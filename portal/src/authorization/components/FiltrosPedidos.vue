@@ -13,6 +13,12 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'limpiar'])
 
+// Cada cadena va completa para que Tailwind detecte las clases.
+const CLASE_SELECT =
+  'min-h-11 rounded-lg border border-[#6b7280] bg-white px-2 text-[1rem] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#93c5fd]'
+const CLASE_LIMPIAR =
+  'min-h-11 cursor-pointer rounded-lg border border-[#1d4ed8] bg-white font-bold text-[#1d4ed8] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#93c5fd] disabled:cursor-not-allowed disabled:border-[#d1d5db] disabled:text-[#9ca3af]'
+
 const aOpciones = (lista) => lista.map((x) => ({ valor: String(x.id), texto: x.nombre }))
 
 // Una sola definición por filtro: el template recorre la lista y no repite markup.
@@ -42,11 +48,16 @@ function cambiar(clave, valor) {
 </script>
 
 <template>
-  <form class="filtros" aria-label="Filtros de pedidos" @submit.prevent>
-    <div v-for="campo in campos" :key="campo.clave" class="filtros__campo">
-      <label :for="`filtro-${campo.clave}`">{{ campo.etiqueta }}</label>
+  <form
+    class="grid gap-3 rounded-xl bg-white p-4 shadow-[0_2px_8px_rgb(15_23_42/8%)]"
+    aria-label="Filtros de pedidos"
+    @submit.prevent
+  >
+    <div v-for="campo in campos" :key="campo.clave" class="grid gap-1">
+      <label :for="`filtro-${campo.clave}`" class="text-[0.875rem] font-bold text-[#1f2937]">{{ campo.etiqueta }}</label>
       <select
         :id="`filtro-${campo.clave}`"
+        :class="CLASE_SELECT"
         :value="modelValue[campo.clave]"
         @change="cambiar(campo.clave, $event.target.value)"
       >
@@ -54,18 +65,8 @@ function cambiar(clave, valor) {
         <option v-for="op in campo.opciones" :key="op.valor" :value="op.valor">{{ op.texto }}</option>
       </select>
     </div>
-    <button type="button" class="filtros__limpiar" :disabled="activos === 0" @click="$emit('limpiar')">
+    <button type="button" :class="CLASE_LIMPIAR" :disabled="activos === 0" @click="$emit('limpiar')">
       Limpiar filtros<span v-if="activos"> ({{ activos }})</span>
     </button>
   </form>
 </template>
-
-<style scoped>
-.filtros { display: grid; gap: 0.75rem; background: #fff; border-radius: 0.75rem; padding: 1rem; box-shadow: 0 2px 8px rgb(15 23 42 / 8%); }
-.filtros__campo { display: grid; gap: 0.25rem; }
-label { font-size: 0.875rem; font-weight: 700; color: #1f2937; }
-select { min-height: 2.75rem; padding: 0 0.5rem; border: 1px solid #6b7280; border-radius: 0.5rem; background: #fff; font-size: 1rem; }
-.filtros__limpiar { min-height: 2.75rem; border: 1px solid #1d4ed8; border-radius: 0.5rem; background: #fff; color: #1d4ed8; font-weight: 700; cursor: pointer; }
-.filtros__limpiar:disabled { border-color: #d1d5db; color: #9ca3af; cursor: not-allowed; }
-select:focus-visible, .filtros__limpiar:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
-</style>
