@@ -471,6 +471,9 @@ class FoodType(db.Model):
 class RequestState(db.Model):
     """Estado de un pedido: Confirmado, Autorizado o Rechazado."""
 
+    CONFIRMADO = "Confirmado"
+    AUTORIZADO = "Autorizado"
+    RECHAZADO = "Rechazado"
     # ------------------------------------------------------------------
     # Tabla y columnas
     # ------------------------------------------------------------------
