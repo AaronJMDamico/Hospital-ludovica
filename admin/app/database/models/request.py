@@ -551,7 +551,7 @@ class RequestDetail(db.Model):
     def resumen(cls, desde=None, hasta=None, sector_id=None,
                 tipo_comida_id=None, tipo_menu_id=None, agrupar=(),
                 condicion=None, sector_ids=None,
-                excluir_sector_ids=None) -> list:
+                excluir_sector_ids=None, estado=None) -> list:
         """Conteos de comidas pedidas, autorizadas y entregadas, agrupados.
 
         Devuelve una lista de dicts: {"grupo", "pedidas", "autorizadas",
@@ -592,6 +592,8 @@ class RequestDetail(db.Model):
             stmt = stmt.where(Request.fecha >= desde)
         if hasta:
             stmt = stmt.where(Request.fecha <= hasta)
+        if estado:
+            stmt = stmt.where(Request.estado_pedido.has(nombre=estado))
         if sector_id:
             stmt = stmt.where(Request.sector_id == sector_id)
         if tipo_comida_id:

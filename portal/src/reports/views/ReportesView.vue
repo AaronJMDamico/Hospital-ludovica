@@ -14,11 +14,11 @@ import {
 } from 'chart.js'
 import { Bar, Doughnut, Line } from 'vue-chartjs'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
-import { http } from '@/services/httpClient'
 import {
   descargarResumenAutorizaciones,
   descargarResumenEntregas,
   descargarResumenPedidos,
+  obtenerCatalogosReportes,
   obtenerResumenAutorizaciones,
   obtenerResumenEntregas,
   obtenerResumenPedidos,
@@ -41,7 +41,9 @@ const filtros = reactive({
   sector: '',
   comida: '',
   menu: '',
+  estado: '',
   condicion: 'todas',
+  periodo: 'dia',
 })
 const sectores = ref([])
 const menus = ref([])
@@ -59,8 +61,9 @@ const filtrosApi = computed(() => ({
   sector_id: filtros.sector,
   tipo_comida_id: filtros.comida,
   tipo_menu_id: filtros.menu,
+  estado: filtros.estado,
   condicion: filtros.condicion,
-  agrupar: ['dia', 'sector', 'tipo_menu'],
+  agrupar: [filtros.periodo, 'sector', 'tipo_menu'],
 }))
 
 const totales = computed(() => {
@@ -78,18 +81,32 @@ const totales = computed(() => {
 const condicionRows = computed(() => {
   const resumen = reportes.value?.autorizaciones
   const bloques = resumen?.totales_por_condicion
-  if (!bloques) return [{ nombre: filtros.condicion, ...(resumen?.totales ?? {}) }]
+  if (!bloques) return [{ nombre: filtros.condicion, ...resumen?.totales }]
   return [
     ['regular', 'Regular'],
     ['excepcion', 'Excepción'],
     ['residentes', 'Residentes'],
-  ].map(([clave, nombre]) => ({ nombre, ...(bloques[clave]?.totales ?? {}) }))
+  ].map(([clave, nombre]) => ({ nombre, ...bloques[clave]?.totales }))
 })
+
+const kpisCondicion = computed(() => {
+  const bloques = reportes.value?.pedidos?.totales_por_condicion ?? {}
+  return {
+    regular: bloques.regular?.totales?.pedidas ?? 0,
+    excepcion: bloques.excepcion?.totales?.pedidas ?? 0,
+    residentes: bloques.residentes?.totales?.pedidas ?? 0,
+  }
+})
+
+const desvioPedidoAutorizado = computed(
+  () => reportes.value?.autorizaciones?.totales?.diferencia ?? 0,
+)
 
 const graficos = computed(() => reportes.value?.autorizaciones?.graficos ?? {})
 const sectoresChart = computed(() => graficos.value.sector ?? [])
 const menusChart = computed(() => graficos.value.menu ?? [])
 const temporalChart = computed(() => graficos.value.temporal ?? [])
+const dimensionTemporal = computed(() => filtros.periodo)
 
 /** Presenta el nombre de una dimensión agregada devuelta por la API. */
 function nombreGrupo(fila, dimension) {
@@ -97,10 +114,21 @@ function nombreGrupo(fila, dimension) {
   return typeof grupo === 'object' ? grupo.nombre : grupo ?? 'Sin dato'
 }
 
+/** Formatea las etiquetas temporales según el período seleccionado. */
+function nombrePeriodo(fila) {
+  const dimensionesTemporales = ['dia', 'semana', 'mes']
+  const clave = dimensionesTemporales.find((dimension) => fila.grupo?.[dimension] !== undefined)
+  const valor = clave ? nombreGrupo(fila, clave) : 'Sin dato'
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return valor
+  const [anio, mes, dia] = valor.split('-')
+  if (dimensionTemporal.value === 'mes') return `${mes}-${anio}`
+  return `${dia}-${mes}-${anio}`
+}
+
 /** Convierte una serie agregada de la API al formato de Chart.js. */
 function datosPorDimension(filas, dimension) {
   return {
-    labels: filas.map((fila) => nombreGrupo(fila, dimension)),
+    labels: filas.map((fila) => dimension === dimensionTemporal.value ? nombrePeriodo(fila) : nombreGrupo(fila, dimension)),
     datasets: [
       { label: 'Pedidas', data: filas.map((fila) => fila.pedidas ?? 0), backgroundColor: '#2563eb' },
       { label: 'Autorizadas', data: filas.map((fila) => fila.autorizadas ?? 0), backgroundColor: '#059669' },
@@ -131,7 +159,7 @@ const circuitoChart = computed(() => ({
 }))
 const sectoresChartData = computed(() => datosDona(sectoresChart.value, 'sector'))
 const menusChartData = computed(() => datosDona(menusChart.value, 'tipo_menu'))
-const temporalChartData = computed(() => datosPorDimension(temporalChart.value, 'dia'))
+const temporalChartData = computed(() => datosPorDimension(temporalChart.value, dimensionTemporal.value))
 const opcionesBarras = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
 const opcionesDona = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
 const opcionesLinea = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
@@ -147,11 +175,8 @@ function fechaPredeterminada(diasAtras = 0) {
 async function cargarCatalogos() {
   errorCatalogos.value = null
   try {
-    const [sectoresRespuesta, menusRespuesta, comidasRespuesta] = await Promise.all([
-      http.get('sectors'),
-      http.get('menu-types'),
-      http.get('food-types'),
-    ])
+    const [sectoresRespuesta, menusRespuesta, comidasRespuesta] =
+      await obtenerCatalogosReportes()
     sectores.value = sectoresRespuesta.items ?? []
     menus.value = menusRespuesta.items ?? []
     comidas.value = comidasRespuesta.items ?? []
@@ -235,7 +260,9 @@ onMounted(() => {
       <label class="text-sm font-medium text-slate-900">Sector<select v-model="filtros.sector" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todos</option><option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">{{ sector.nombre }}</option></select></label>
       <label class="text-sm font-medium text-slate-900">Comida<select v-model="filtros.comida" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todas</option><option v-for="comida in comidas" :key="comida.id" :value="String(comida.id)">{{ comida.nombre }}</option></select></label>
       <label class="text-sm font-medium text-slate-900">Menú<select v-model="filtros.menu" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todos</option><option v-for="menu in menus" :key="menu.id" :value="String(menu.id)">{{ menu.nombre }}</option></select></label>
+      <label class="text-sm font-medium text-slate-900">Estado<select v-model="filtros.estado" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todos</option><option value="Confirmado">Confirmado</option><option value="Autorizado">Autorizado</option><option value="Rechazado">Rechazado</option></select></label>
       <label class="text-sm font-medium text-slate-900">Condición<select v-model="filtros.condicion" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="todas">Todas</option><option value="regular">Regular</option><option value="excepcion">Excepción</option></select></label>
+      <label class="text-sm font-medium text-slate-900">Agrupar evolución<select v-model="filtros.periodo" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="dia">Día</option><option value="semana">Semana</option><option value="mes">Mes</option></select></label>
       <button class="min-h-11 cursor-pointer rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-60 md:col-span-3 xl:col-span-6" type="submit" :disabled="cargando">{{ cargando ? 'Consultando…' : 'Aplicar filtros' }}</button>
     </form>
 
@@ -243,7 +270,7 @@ onMounted(() => {
 
     <template v-if="reportes">
       <section class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores del período">
-        <article v-for="indicador in [['Pedidas', totales.pedidas, 'text-blue-700'], ['Autorizadas', totales.autorizadas, 'text-emerald-700'], ['Entregadas', totales.entregadas, 'text-violet-700'], ['Pendientes de entrega', totales.pendientes, 'text-amber-700']]" :key="indicador[0]" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="m-0 text-sm text-slate-500">{{ indicador[0] }}</p><p class="mb-0 mt-1 text-2xl font-bold" :class="indicador[2]">{{ indicador[1] }}</p></article>
+        <article v-for="indicador in [['Pedidas', totales.pedidas, 'text-blue-700'], ['Regulares', kpisCondicion.regular, 'text-blue-700'], ['Excepciones', kpisCondicion.excepcion, 'text-orange-700'], ['Residentes', kpisCondicion.residentes, 'text-cyan-700'], ['Autorizadas', totales.autorizadas, 'text-emerald-700'], ['Entregadas', totales.entregadas, 'text-violet-700'], ['Desvío pedido vs. autorizado', desvioPedidoAutorizado, 'text-amber-700'], ['Desvío autorizado vs. entregado', totales.pendientes, 'text-amber-700']]" :key="indicador[0]" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="m-0 text-sm text-slate-500">{{ indicador[0] }}</p><p class="mb-0 mt-1 text-2xl font-bold" :class="indicador[2]">{{ indicador[1] }}</p></article>
       </section>
 
       <section class="mt-5 grid gap-5 lg:grid-cols-2" aria-label="Gráficos de reportes">
@@ -266,15 +293,15 @@ onMounted(() => {
         </article>
 
         <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 class="m-0 text-lg font-bold text-slate-900">Evolución temporal</h2>
+          <h2 class="m-0 text-lg font-bold text-slate-900">Evolución por {{ filtros.periodo === 'dia' ? 'día' : filtros.periodo === 'semana' ? 'semana' : 'mes' }}</h2>
           <div class="mt-4 h-48"><Line :data="temporalChartData" :options="opcionesLinea" /></div>
-          <table class="mt-4 w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">Día</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in temporalChart" :key="`dia-${nombreGrupo(dato, 'dia')}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ nombreGrupo(dato, 'dia') }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
+          <table class="mt-4 w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">{{ filtros.periodo }}</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in temporalChart" :key="`${filtros.periodo}-${nombreGrupo(dato, dimensionTemporal)}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ nombrePeriodo(dato) }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
         </article>
       </section>
 
       <section class="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="m-0 text-lg font-bold text-slate-900">Exportar resultados</h2><div class="flex flex-wrap gap-2"><button v-for="tipo in [['pedidos', 'Pedidos'], ['autorizaciones', 'Autorizaciones'], ['entregas', 'Entregas']]" :key="tipo[0]" class="cursor-pointer rounded-lg border border-blue-700 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-60" type="button" :disabled="Boolean(exportando)" @click="exportar(tipo[0])">{{ exportando === tipo[0] ? 'Preparando…' : `CSV ${tipo[1]}` }}</button></div></div>
-        <p class="mb-0 mt-2 text-sm text-slate-500">La exportación usa exactamente las fechas, sector, comida, menú y condición seleccionados.</p>
+        <p class="mb-0 mt-2 text-sm text-slate-500">La exportación usa exactamente las fechas, sector, comida, menú, estado, condición y agrupamiento seleccionados.</p>
       </section>
     </template>
   </section>

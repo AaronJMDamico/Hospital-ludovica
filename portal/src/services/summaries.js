@@ -1,6 +1,15 @@
 /** Consultas y exportaciones de resúmenes operativos. */
 import { http } from './httpClient'
 
+/** Obtiene los catálogos necesarios para completar los filtros de reportes. */
+export function obtenerCatalogosReportes() {
+  return Promise.all([
+    http.get('sectors', { estado: 'todos' }),
+    http.get('menu-types'),
+    http.get('food-types'),
+  ])
+}
+
 /** Consulta totales de pedidos y autorizaciones con los filtros indicados. */
 export function obtenerResumenAutorizaciones(filtros) {
   return http.get('summaries/authorizations', filtros)
