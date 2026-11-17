@@ -49,14 +49,14 @@ ROL_ADMINISTRADOR = "Administrador"
 ROL_COMEDOR = "Sector Comedor"
 # Qué roles pueden ver cada resumen (según la consigna). El permiso
 # ``resumen_index`` no distingue entre los tres resúmenes, así que esta
-# tabla es la que aplica la diferencia: el Jefe solo ve "pedidos".
+# tabla aplica la restricción exclusiva del módulo de reportes.
 # Se exige AMBAS cosas (permiso + rol): así, aunque el seed le asigne
 # ``resumen_index`` a otro rol (hoy también lo tiene "Sector Comedor"),
 # ese rol no accede a datos que la consigna no le concede.
 ROLES_POR_RESUMEN = {
-    "pedidos": {ROL_ALIMENTACION, ROL_JEFE_SERVICIO, ROL_ADMINISTRADOR},
-    "autorizaciones": {ROL_ALIMENTACION, ROL_ADMINISTRADOR},
-    "entregas": {ROL_ALIMENTACION, ROL_ADMINISTRADOR},
+    "pedidos": {ROL_ALIMENTACION},
+    "autorizaciones": {ROL_ALIMENTACION},
+    "entregas": {ROL_ALIMENTACION},
 }
 
 # Columnas de cada resumen: (clave en el JSON, etiqueta para la vista web).
@@ -72,6 +72,12 @@ METRICAS = {
         ("entregadas", "Entregadas"),
         ("diferencia", "Diferencia"),
     ],
+}
+
+AGRUPAMIENTOS_REPORTE = {
+    "sector": "sector",
+    "menu": "tipo_menu",
+    "temporal": "dia",
 }
 
 
@@ -107,6 +113,7 @@ class Filtros:
     tipo_menu_id: int | None = None
     agrupar: tuple[str, ...] = ()
     condicion: str = "todas"
+    estado: str | None = None
 
     def como_dict(self) -> dict:
         """Versión serializable a JSON (fechas como ISO), para devolver los
@@ -176,6 +183,11 @@ def _parsear_filtros(args) -> Filtros:
     condicion = (args.get("condicion") or "todas").strip().lower()
     if condicion not in {"regular", "excepcion", "todas"}:
         raise ResumenError("'condicion' debe ser regular, excepcion o todas.")
+    estado = (args.get("estado") or "").strip().capitalize() or None
+    if estado is not None and estado not in {"Confirmado", "Autorizado", "Rechazado"}:
+        raise ResumenError(
+            "'estado' debe ser Confirmado, Autorizado o Rechazado."
+        )
     filtros = Filtros(
         desde=desde,
         hasta=hasta,
@@ -184,6 +196,7 @@ def _parsear_filtros(args) -> Filtros:
         tipo_menu_id=_parsear_entero(args, "tipo_menu_id"),
         agrupar=_parsear_agrupar(args),
         condicion=condicion,
+        estado=estado,
     )
     if filtros.desde and filtros.hasta and filtros.desde > filtros.hasta:
         raise ResumenError("'desde' no puede ser posterior a 'hasta'.")
@@ -281,6 +294,7 @@ def _consultar(
         tipo_menu_id=filtros.tipo_menu_id,
         agrupar=filtros.agrupar,
         condicion=filtros.condicion,
+        estado=filtros.estado,
         sector_ids=sector_ids,
     )
 
@@ -314,6 +328,37 @@ def _dar_forma(tipo, filas):
     return resultados, armar(suma)
 
 
+def _dar_graficos_circuito(filtros):
+    """Construye las series agregadas del circuito para el tablero.
+
+    Args:
+        filtros: Filtros validados y con el alcance efectivo aplicado.
+
+    Returns:
+        Diccionario con series por sector, menú y día, con las tres métricas
+        del circuito y sin datos nominales.
+    """
+    periodo = next(
+        (agrupamiento for agrupamiento in filtros.agrupar if agrupamiento in TEMPORALES),
+        "dia",
+    )
+    graficos = {}
+    for clave, agrupamiento in AGRUPAMIENTOS_REPORTE.items():
+        if clave == "temporal":
+            agrupamiento = periodo
+        filas = _consultar(replace(filtros, agrupar=(agrupamiento,)))
+        graficos[clave] = [
+            {
+                "grupo": _serializar_grupo(fila["grupo"]),
+                "pedidas": fila["pedidas"],
+                "autorizadas": fila["autorizadas"],
+                "entregadas": fila["entregadas"],
+            }
+            for fila in filas
+        ]
+    return graficos
+
+
 # --------------------------------------------------------------------------
 # API pública del servicio
 # --------------------------------------------------------------------------
@@ -344,6 +389,7 @@ def obtener_resumen(actor, tipo, args):
         "filtros": filtros.como_dict(),  # los efectivos, ya con el alcance
         "totales": totales,
         "resultados": resultados,
+        "graficos": _dar_graficos_circuito(filtros),
     }
     if filtros.condicion == "todas":
         desglose = {}

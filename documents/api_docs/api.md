@@ -941,7 +941,8 @@ de Alimentacion. Acepta `fecha` (por defecto, el día actual), `sector_id` y
 
 Devuelve el total de comidas solicitadas. Acepta `desde`/`hasta` o
 `fecha_inicio`/`fecha_fin`, `sector_id`, `tipo_comida_id`, `tipo_menu_id`,
-`condicion` (`regular`, `excepcion` o `todas`) y `agrupar` (`dia`, `semana`,
+`estado` (`Confirmado`, `Autorizado` o `Rechazado`), `condicion`
+(`regular`, `excepcion` o `todas`) y `agrupar` (`dia`, `semana`,
 `mes`, `sector`, `comida`, `tipo_menu`, `condicion`).
 
 **Respuesta 200**
@@ -955,6 +956,7 @@ Devuelve el total de comidas solicitadas. Acepta `desde`/`hasta` o
     "sector_id": null,
     "tipo_comida_id": null,
     "tipo_menu_id": null,
+    "estado": null,
     "agrupar": ["condicion"],
     "condicion": "todas"
   },
@@ -973,6 +975,13 @@ Devuelve el total de comidas solicitadas. Acepta `desde`/`hasta` o
 
 Los almuerzos del sector `Residentes` generados por Servicio de Alimentación
 no tienen condición y se informan aparte, pero forman parte de `general`.
+La respuesta también incluye `graficos` con series agregadas por `sector`,
+`menu` y `temporal`. El agrupamiento de `temporal` utiliza el único valor
+temporal indicado en `agrupar`: `dia`, `semana` o `mes` (por defecto, `dia`).
+Cada fila contiene `pedidas`, `autorizadas` y
+`entregadas`; estas series se calculan en el servidor y no contienen datos
+nominales. Los resúmenes de autorizaciones y entregas devuelven la misma
+estructura de gráficos.
 Errores: 400 por filtros o agrupamiento inválidos; 403 sin permiso o jefe sin
 sector. Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`, y el
 rol debe ser Servicio de Alimentacion.
@@ -980,7 +989,7 @@ rol debe ser Servicio de Alimentacion.
 ### GET /api/summaries/authorizations
 
 Devuelve comidas pedidas, autorizadas y su diferencia. Tiene los mismos filtros
-que el resumen de solicitudes y está disponible para Servicio de Alimentacion.
+que el resumen de solicitudes y está disponible exclusivamente para Servicio de Alimentacion.
 La respuesta contiene `pedidas`, `autorizadas` y `diferencia` (= pedidas -
 autorizadas), además de `totales_por_condicion` cuando `condicion=todas`.
 Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`.
@@ -988,7 +997,7 @@ Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`.
 ### GET /api/summaries/deliveries
 
 Devuelve comidas autorizadas, entregadas y su diferencia. Tiene los mismos
-filtros que el resumen de solicitudes y está disponible para Servicio de
+filtros que el resumen de solicitudes y está disponible exclusivamente para Servicio de
 Alimentacion.
 La respuesta contiene `autorizadas`, `entregadas` y `diferencia` (= autorizadas
 - entregadas), además de `totales_por_condicion` cuando `condicion=todas`.
