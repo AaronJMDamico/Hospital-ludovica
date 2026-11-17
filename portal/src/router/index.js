@@ -6,6 +6,7 @@ import AppLayout from '../layouts/AppLayout.vue'
 import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
+import PedidosAutorizacionView from '../authorization/views/PedidosAutorizacionView.vue'
 import QuotasView from '../quotas/views/QuotasView.vue'
 import SummariesView from '../summaries/views/SummariesView.vue'
 import ReportesView from '../reports/views/ReportesView.vue'
@@ -76,13 +77,14 @@ const router = createRouter({
           },
         },
         {
+          // Se conserva el path y el name: obtenerRutaInicialPorRol y el menú ya los usan.
           path: 'autorizaciones/pendientes',
           name: 'alimentacion-pendientes',
-          component: HomeView,
+          component: PedidosAutorizacionView,
           meta: {
-            roles: [roles.servicioAlimentacion],
-            menu: { label: 'Pendientes de autorización', orden: 2 },
-            titulo: 'Pedidos pendientes de autorización del día',
+            roles: [roles.servicioAlimentacion], // el guard bloquea a los demás roles
+            menu: { label: 'Pedidos y autorizaciones', orden: 2 },
+            titulo: 'Pedidos de los sectores',
           },
         },
         {

@@ -65,7 +65,7 @@ Se define con variables de entorno (ver `.env.example`).
 | Variable | Por defecto | Descripción |
 |---|---|---|
 | `API_TOKEN_TTL_HOURS` | `8` | Horas de vigencia de un token. Tiene que ser un número positivo; si no, la aplicación no arranca. |
-| `API_CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos para CORS, separados por coma. Vacía deshabilita CORS. No admite `*`: si se define, la aplicación no arranca. |
+| `API_CORS_ORIGINS` | `http://localhost:5173,https://grupo17.proyecto2026.linti.unlp.edu.ar` | Orígenes permitidos para CORS, separados por coma. Vacía deshabilita CORS. No admite `*`: si se define, la aplicación no arranca. |
 | `GOOGLE_CLIENT_ID` | — | Client ID de OAuth 2.0 de Google Identity Services usado para verificar la audiencia (`aud`) de los ID tokens en `POST /api/auth/google`. |
 
 **CORS**: solo se aplica a las rutas `/api`. Se permiten los métodos `GET`, `POST`, `PUT`, `DELETE` y `OPTIONS`, y los headers `Authorization` y `Content-Type`. Un origen que no está en la lista no recibe los headers de CORS.
@@ -230,7 +230,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
 | PUT | `/api/requests/{id}` | Jefe de Servicio | Reemplaza las nominaciones de un pedido confirmado. |
 | GET | `/api/authorizations` | Servicio de Alimentación | Lista pedidos para autorizar con filtros, o las fechas con pedidos con `agrupar=fecha`. |
-| GET | /api/authorization-dates | Servicio de Alimentación | Devuelve las fechas del rango que tienen pedidos, con cantidades por estado. |
+| GET | `/api/authorization-dates` | Servicio de Alimentación | Devuelve las fechas del rango que tienen pedidos, con cantidades por estado. |
 | GET | `/api/authorizations/{request_id}` | Servicio de Alimentación | Devuelve el detalle de un pedido para su autorización. |
 | PUT | `/api/authorizations/{request_id}` | Servicio de Alimentación | Autoriza un pedido o corrige su autorización, con control de versión por `fecha_modificacion`. |
 | POST | `/api/authorizations/{request_id}/reject` | Servicio de Alimentación | Rechaza un pedido con motivo obligatorio. |
@@ -1154,19 +1154,23 @@ Las cantidades pedidas (solicitudes) no cambian; solo cambia su decisión de aut
 
 #### GET /api/authorizations
 
-Filtros (query, opcionales): fecha_desde, fecha_hasta (AAAA-MM-DD), sector_id, tipo_comida_id, tipo_menu_id, estado (confirmado|autorizado|rechazado), pagina, por_pagina (máx. 25), agrupar=fecha.
+Filtros (query, opcionales): fecha_desde, fecha_hasta (AAAA-MM-DD), sector_id, tipo_comida_id, tipo_menu_id, condicion (regular|excepcion; también se acepta "excepción" con tilde), estado (confirmado|autorizado|rechazado), pagina, por_pagina (máx. 25), agrupar=fecha.
 
-Con agrupar=fecha devuelve solo las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados y rechazados. Exige fecha_desde y fecha_hasta.
+Comida, menú y condición se evalúan sobre la misma solicitud: un pedido coincide si tiene al menos una solicitud que cumple todos esos filtros a la vez. Los almuerzos de residentes generados por el Servicio de Alimentación no tienen condición, por lo que nunca coinciden con el filtro `condicion`.
 
-Sin agrupar, la salida es {items, pagina, por_pagina, total, paginas}. Cada item tiene id, fecha, sector, estado y totales (pedidas, autorizadas, por_comida_menu). autorizadas es null mientras el pedido está pendiente.
+Con agrupar=fecha devuelve solo las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados, rechazados y solo_lectura. Exige fecha_desde y fecha_hasta.
 
-Errores: 400 si los filtros son inválidos o si falta el rango con agrupar=fecha.
+Sin agrupar, la salida es {items, pagina, por_pagina, total, paginas}. Cada item tiene id, fecha, sector, estado, solo_lectura y totales (pedidas, autorizadas, por_comida_menu). autorizadas es null mientras el pedido está pendiente. solo_lectura es true cuando la fecha del pedido es anterior a hoy (zona horaria de Buenos Aires): es informativo para la interfaz y no reemplaza la validación del servidor, que sigue respondiendo 409 al intentar autorizar o rechazar esos pedidos.
+
+Errores: 400 si los filtros son inválidos (incluido un valor de condicion fuera de regular|excepcion) o si falta el rango con agrupar=fecha.
 
 #### GET /api/authorization-dates
 
-Devuelve todas las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados y rechazados en {items, total}. Exige fecha_desde y fecha_hasta (AAAA-MM-DD) y admite los mismos filtros opcionales de sector, comida, menú y estado que GET /api/authorizations.
+Devuelve todas las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados, rechazados y solo_lectura, en {items, total, hoy}. Exige fecha_desde y fecha_hasta (AAAA-MM-DD) y admite los mismos filtros opcionales de sector, comida, menú, condición y estado que GET /api/authorizations, combinados igual que allí.
 
-Errores: 400 si falta fecha_desde o fecha_hasta o si algún filtro es inválido.
+hoy es la fecha actual del servidor (AAAA-MM-DD, zona horaria de Buenos Aires) y permite al cliente marcar el día actual y distinguir los días anteriores sin depender de su propio reloj. solo_lectura es true para las fechas anteriores a hoy.
+
+Errores: 400 si falta fecha_desde o fecha_hasta o si algún filtro es inválido (incluido un valor de condicion fuera de regular|excepcion).
 
 #### GET /api/authorizations/{request_id}
 
