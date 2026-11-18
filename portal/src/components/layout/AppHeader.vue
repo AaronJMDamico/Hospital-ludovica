@@ -197,6 +197,7 @@ async function cerrarSesion() {
   align-items: center;
   gap: 0.65rem;
   color: #0f172a;
+  cursor: pointer;
   text-decoration: none;
 }
 
@@ -401,7 +402,7 @@ async function cerrarSesion() {
 }
 
 .app-header__salir:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.65;
 }
 

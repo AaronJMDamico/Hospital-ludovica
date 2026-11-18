@@ -92,6 +92,7 @@ onUnmounted(() => window.removeEventListener(eventoSesionCambiada, actualizarUsu
   border-radius: 0.4rem;
   padding: 0.5rem 0.75rem 0.5rem 1rem;
   color: #374151;
+  cursor: pointer;
   font-weight: 500;
   text-decoration: none;
 }
