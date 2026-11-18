@@ -42,3 +42,14 @@ export function obtenerPedido(id, signal) {
 export function eliminarPedido(id, signal) {
   return http.delete(`requests/${encodeURIComponent(id)}`, { signal })
 }
+
+/** Reemplaza las solicitudes de un pedido Confirmado.
+ *
+ * @param {number|string} id Identificador del pedido.
+ * @param {{persona_id: number, tipo_comida: string}[]} items Lista completa de solicitudes.
+ * @param {AbortSignal} [signal] Señal para cancelar la solicitud.
+ * @returns {Promise<object>} Pedido actualizado con su detalle completo.
+ */
+export function actualizarPedido(id, items, signal) {
+  return http.put(`requests/${encodeURIComponent(id)}`, { items }, { signal })
+}

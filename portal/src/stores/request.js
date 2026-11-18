@@ -6,12 +6,13 @@ import {
   listarTiposMenu,
   listarTiposPersonal,
 } from '@/services/personnel'
-import { crearPedidos } from '@/services/requests'
+import { actualizarPedido, crearPedidos } from '@/services/requests'
 import { listarTodosLosCupos } from '@/services/quotas'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigurationStore } from '@/stores/configuration'
 import { COMIDAS_PEDIDO } from '@/request/constants'
 import { interpretarConflictoPedido } from '@/request/conflicts'
+import { borradorDesdePedido, cuerpoActualizacion, resumenCambios } from '@/request/edit'
 import { calcularEstimacion, prepararResultadoDefinitivo } from '@/request/quota'
 import {
   esFinDeSemana,
@@ -22,8 +23,6 @@ import {
 } from '@/request/dates'
 import {
   agregarSolicitud,
-  alternarComidaParaTodos,
-  alternarTodasLasComidas,
   crearEstadoSeleccion,
   listarSolicitudesOrdenadas,
   quitarSolicitud,
@@ -74,14 +73,24 @@ export const useRequestStore = defineStore('request', () => {
   const conflictoSolicitud = ref(null)
   const ultimaRespuesta = ref(null)
 
+  const pedidoId = ref(null)
+  const fechaPedido = ref('')
+  const originales = ref(new Map())
+  const pedidoActualizado = ref(null)
+  const personasEdicion = ref(new Map())
+  const modoEdicion = computed(() => pedidoId.value !== null)
   let promesaTiposPersonal = null
   let secuenciaBusqueda = 0
 
   /** Personas del sector primero y residentes en el orden en que se agregaron. */
-  const personasDelBorrador = computed(() => [
-    ...personalSector.value,
-    ...residentesAgregados.value,
-  ])
+  const personasDelBorrador = computed(() => {
+    const personas = [...personalSector.value, ...residentesAgregados.value]
+    if (!modoEdicion.value) return personas
+    return personas.map((persona) => {
+      const original = personasEdicion.value.get(persona.id)
+      return original ? { ...persona, tipo_menu: original.menuGuardado } : persona
+    })
+  })
 
   /** Lista plana de selecciones con la persona y comida ordenadas por incorporación. */
   const solicitudesOrdenadas = computed(() => {
@@ -95,6 +104,33 @@ export const useRequestStore = defineStore('request', () => {
       .filter((solicitud) => solicitud.persona)
   })
 
+  /** Solicitudes activas del borrador expresadas con la clave del modo edición. */
+  const solicitudesActualesEdicion = computed(() => solicitudesOrdenadas.value.map(({ persona, comida, orden }) => ({
+    personaId: persona.id,
+    comida,
+    orden,
+  })))
+  /** Comparación entre las selecciones originales y las actuales del pedido. */
+  const resumenDeCambios = computed(() => resumenCambios(
+    [...originales.value.entries()].map(([clave, ordenOriginal]) => {
+      const separador = clave.indexOf(':')
+      return {
+        personaId: Number(clave.slice(0, separador)),
+        comida: clave.slice(separador + 1),
+        ordenOriginal,
+      }
+    }),
+    solicitudesActualesEdicion.value,
+  ))
+  /** Indica si el borrador de edición contiene al menos una diferencia. */
+  const hayCambios = computed(() => modoEdicion.value && !resumenDeCambios.value.sinCambios)
+  /** Habilita guardar solo si queda alguna solicitud y hay cambios que persistir. */
+  const puedeGuardarEdicion = computed(() => Boolean(
+    modoEdicion.value &&
+    solicitudesOrdenadas.value.length &&
+    hayCambios.value &&
+    !enviandoPedido.value,
+  ))
   /** Estima condiciones y totales mientras la consulta de cupos está disponible. */
   const estimacionCupos = computed(() => {
     if (!cuposCargados.value || errorCupos.value) return null
@@ -280,8 +316,60 @@ export const useRequestStore = defineStore('request', () => {
     limpiarErrorEnvio()
   }
 
+  /** Borra únicamente las referencias que identifican el modo de edición. */
+  function limpiarModoEdicion() {
+    pedidoId.value = null
+    fechaPedido.value = ''
+    originales.value = new Map()
+    personasEdicion.value = new Map()
+  }
+
+  /** Inicializa el borrador de edición respetando datos y órdenes del detalle.
+   *
+   * @param {object} pedido Pedido completo devuelto por el detalle de la API.
+   * @returns {boolean} Indica si el pedido pudo cargarse en el borrador.
+   */
+  function cargarParaEdicion(pedido) {
+    reiniciarBorrador()
+    const idNormalizado = Number(pedido?.id)
+    if (!Number.isSafeInteger(idNormalizado) || idNormalizado <= 0) return false
+
+    const inicial = borradorDesdePedido(pedido)
+    pedidoId.value = idNormalizado
+    fechaPedido.value = pedido?.fecha_pedido ?? ''
+    originales.value = new Map()
+    personasEdicion.value = new Map(inicial.personas.map((persona) => [persona.id, persona]))
+    originales.value = new Map()
+    estadoSeleccion.value = crearEstadoSeleccion(Math.max(0, ...inicial.solicitudes.map(({ ordenOriginal }) => ordenOriginal)) + 1)
+    inicial.solicitudes.forEach(({ personaId, comida, ordenOriginal }) => {
+      const clave = `${personaId}:${comida}`
+      originales.value.set(clave, ordenOriginal)
+      estadoSeleccion.value.solicitudes.set(clave, { personaId, comida, orden: ordenOriginal })
+    })
+
+    const personalIds = new Set(personalSector.value.map((persona) => persona.id))
+    residentesAgregados.value = inicial.personas
+      .filter((persona) => !personalIds.has(persona.id))
+      .map((persona) => ({ ...persona, tipo_menu: persona.menuGuardado }))
+    errorEnvio.value = null
+    conflictoSolicitud.value = null
+    ultimaRespuesta.value = null
+    pedidoActualizado.value = null
+    limpiarBusquedaResidentes()
+    return true
+  }
+
+  /** Sale del modo edición y reinicia todo el borrador asociado. */
+  function salirDeEdicion() {
+    pedidoActualizado.value = null
+    conflictoSolicitud.value = null
+    ultimaRespuesta.value = null
+    reiniciarBorrador()
+  }
   /** Reinicia selecciones, Residentes y período sin descartar el personal cargado. */
   function reiniciarBorrador() {
+    limpiarModoEdicion()
+    pedidoActualizado.value = null
     residentesAgregados.value = []
     estadoSeleccion.value = crearEstadoSeleccion()
     periodicidad.value = 'diaria'
@@ -291,6 +379,37 @@ export const useRequestStore = defineStore('request', () => {
     limpiarBusquedaResidentes()
   }
 
+  /** Guarda los cambios del pedido y conserva el borrador ante cualquier error.
+   *
+   * @returns {Promise<object|null>} Pedido actualizado o null si no pudo guardarse.
+   */
+  async function guardarEdicion() {
+    if (!puedeGuardarEdicion.value) return null
+    enviandoPedido.value = true
+    errorEnvio.value = null
+    conflictoSolicitud.value = null
+    try {
+      const body = cuerpoActualizacion(solicitudesOrdenadas.value.map(({ persona, comida }) => ({
+        personaId: persona.id,
+        comida,
+      })))
+      const respuesta = await actualizarPedido(pedidoId.value, body.items)
+      salirDeEdicion()
+      pedidoActualizado.value = respuesta
+      return respuesta
+    } catch (error) {
+      const conflicto = error?.status === 409 ? interpretarConflictoPedido(error) : null
+      if (conflicto?.tipo === 'residentes') {
+        conflictoSolicitud.value = conflicto
+        errorEnvio.value = null
+      } else {
+        errorEnvio.value = error
+      }
+      return null
+    } finally {
+      enviandoPedido.value = false
+    }
+  }
   /** Crea todos los pedidos del borrador en una única solicitud.
    *
    * @returns {Promise<object|null>} Respuesta completa del servidor o null si falló.
@@ -440,6 +559,7 @@ export const useRequestStore = defineStore('request', () => {
 
   /** Inicia en paralelo la carga del listado fijo y el catálogo de tipos. */
   async function cargarDatosIniciales() {
+    if (modoEdicion.value) salirDeEdicion()
     await Promise.allSettled([cargarPersonalDelSector(), cargarTipoResidente()])
   }
 
@@ -549,35 +669,68 @@ export const useRequestStore = defineStore('request', () => {
     return estadoSeleccion.value.solicitudes.has(`${personaId}:${comida}`)
   }
 
+  /** Agrega una selección respetando el orden original cuando se edita un pedido.
+   *
+   * @param {{solicitudes: Map, siguienteOrden: number}} estado Estado de selección actual.
+   * @param {object} persona Persona asociada a la selección.
+   * @param {string} comida Tipo de comida.
+   * @returns {{solicitudes: Map, siguienteOrden: number}} Estado actualizado.
+   */
+  function agregarSeleccion(estado, persona, comida) {
+    const clave = `${persona.id}:${comida}`
+    if (estado.solicitudes.has(clave)) return estado
+    const ordenOriginal = modoEdicion.value ? originales.value.get(clave) : undefined
+    if (ordenOriginal === undefined) return agregarSolicitud(estado, persona, comida)
+
+    const solicitudes = new Map(estado.solicitudes)
+    solicitudes.set(clave, { personaId: persona.id, comida, orden: ordenOriginal })
+    return { solicitudes, siguienteOrden: estado.siguienteOrden }
+  }
   /** Alterna una comida individual y agrega las nuevas al final del orden. */
   function alternarComida(personaId, comida) {
     const persona = personasDelBorrador.value.find((actual) => actual.id === personaId)
     if (!persona || !COMIDAS_PEDIDO.includes(comida)) return
     estadoSeleccion.value = tieneSeleccion(personaId, comida)
       ? quitarSolicitud(estadoSeleccion.value, personaId, comida)
-      : agregarSolicitud(estadoSeleccion.value, persona, comida)
+      : agregarSeleccion(estadoSeleccion.value, persona, comida)
     limpiarErrorEnvio()
   }
-
   /** Alterna una comida para todo el borrador siguiendo el orden visible de personas. */
   function alternarComidaParaTodosDelBorrador(comida) {
     if (!COMIDAS_PEDIDO.includes(comida)) return
-    estadoSeleccion.value = alternarComidaParaTodos(
-      estadoSeleccion.value,
-      personasDelBorrador.value,
-      comida,
+    const personas = personasDelBorrador.value
+    const todasSeleccionadas = personas.length > 0 && personas.every((persona) =>
+      tieneSeleccion(persona.id, comida),
     )
+    estadoSeleccion.value = todasSeleccionadas
+      ? personas.reduce(
+          (actual, persona) => quitarSolicitud(actual, persona.id, comida),
+          estadoSeleccion.value,
+        )
+      : personas.reduce(
+          (actual, persona) => agregarSeleccion(actual, persona, comida),
+          estadoSeleccion.value,
+        )
     limpiarErrorEnvio()
   }
-
   /** Alterna las cuatro comidas de una persona en el orden del catálogo. */
   function alternarTodasLasComidasDePersona(personaId) {
     const persona = personasDelBorrador.value.find((actual) => actual.id === personaId)
     if (!persona) return
-    estadoSeleccion.value = alternarTodasLasComidas(estadoSeleccion.value, persona)
+    const todasSeleccionadas = COMIDAS_PEDIDO.every((comida) =>
+      tieneSeleccion(personaId, comida),
+    )
+    estadoSeleccion.value = todasSeleccionadas
+      ? COMIDAS_PEDIDO.reduce(
+          (actual, comida) => quitarSolicitud(actual, personaId, comida),
+          estadoSeleccion.value,
+        )
+      : COMIDAS_PEDIDO.reduce(
+          (actual, comida) => agregarSeleccion(actual, persona, comida),
+          estadoSeleccion.value,
+        )
     limpiarErrorEnvio()
   }
-
   /** Limpia las selecciones y conserva el contador para mantenerlo creciente. */
   function limpiarSeleccion() {
     estadoSeleccion.value = crearEstadoSeleccion(estadoSeleccion.value.siguienteOrden)
@@ -598,6 +751,17 @@ export const useRequestStore = defineStore('request', () => {
   }
 
   return {
+    modoEdicion,
+    pedidoId,
+    fechaPedido,
+    originales,
+    pedidoActualizado,
+    resumenDeCambios,
+    hayCambios,
+    puedeGuardarEdicion,
+    cargarParaEdicion,
+    salirDeEdicion,
+    guardarEdicion,
     sectorId,
     COMIDAS_PEDIDO,
     personalSector,
