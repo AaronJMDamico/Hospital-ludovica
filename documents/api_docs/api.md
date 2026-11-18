@@ -944,6 +944,7 @@ Devuelve el total de comidas solicitadas. Acepta `desde`/`hasta` o
 `estado` (`Confirmado`, `Autorizado` o `Rechazado`), `condicion`
 (`regular`, `excepcion` o `todas`) y `agrupar` (`dia`, `semana`,
 `mes`, `sector`, `comida`, `tipo_menu`, `condicion`).
+`tipo_comida` se acepta como alias compatible de `comida`.
 
 **Respuesta 200**
 
@@ -976,7 +977,8 @@ Devuelve el total de comidas solicitadas. Acepta `desde`/`hasta` o
 Los almuerzos del sector `Residentes` generados por Servicio de Alimentación
 no tienen condición y se informan aparte, pero forman parte de `general`.
 La respuesta también incluye `graficos` con series agregadas por `sector`,
-`menu` y `temporal`. El agrupamiento de `temporal` utiliza el único valor
+`menu`, `comida` y `temporal`. El agrupamiento de `comida` usa el nombre
+de cada tipo de comida. El agrupamiento de `temporal` utiliza el único valor
 temporal indicado en `agrupar`: `dia`, `semana` o `mes` (por defecto, `dia`).
 Cada fila contiene `pedidas`, `autorizadas` y
 `entregadas`; estas series se calculan en el servidor y no contienen datos
