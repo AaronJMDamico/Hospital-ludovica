@@ -32,3 +32,13 @@ export function crearPedidos(datos) {
 export function obtenerPedido(id, signal) {
   return http.get(`requests/${encodeURIComponent(id)}`, undefined, { signal })
 }
+
+/** Elimina un pedido del sector y recibe null ante la respuesta 204 vacía.
+ *
+ * @param {number|string} id Identificador del pedido.
+ * @param {AbortSignal} [signal] Señal para cancelar la solicitud.
+ * @returns {Promise<null>} Respuesta vacía de la API.
+ */
+export function eliminarPedido(id, signal) {
+  return http.delete(`requests/${encodeURIComponent(id)}`, { signal })
+}

@@ -111,6 +111,27 @@ export function obtenerLimiteCorte(fechaPedido, horarioCorte) {
   )
 }
 
+/** Evalúa si un pedido confirmado todavía puede modificarse o eliminarse.
+ *
+ * @param {{estado?: string, fecha_pedido?: string}|null} pedido Pedido a evaluar.
+ * @param {Date} [ahora=new Date()] Instante local usado para la evaluación.
+ * @param {string|null} horarioCorte Hora límite configurada en formato HH:MM.
+ * @returns {{permitido: boolean, motivo: null|'estado'|'corte', limite: Date|null}} Resultado y límite inclusivo.
+ */
+export function evaluarModificacionPedido(pedido, ahora = new Date(), horarioCorte) {
+  if (pedido?.estado !== 'Confirmado') {
+    return { permitido: false, motivo: 'estado', limite: null }
+  }
+  if (!horarioCorte) return { permitido: true, motivo: null, limite: null }
+
+  const limite = obtenerLimiteCorte(pedido?.fecha_pedido, horarioCorte)
+  if (!limite || !(ahora instanceof Date) || Number.isNaN(ahora.getTime())) {
+    return { permitido: true, motivo: null, limite }
+  }
+  if (ahora > limite) return { permitido: false, motivo: 'corte', limite }
+  return { permitido: true, motivo: null, limite }
+}
+
 /** Determina si una fecha futura sigue dentro de su horario de corte.
  *
  * @param {string} fechaPedido Fecha del pedido en formato AAAA-MM-DD.

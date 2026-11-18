@@ -156,6 +156,11 @@ export const useRequestHistoryStore = defineStore('requestHistory', () => {
     return cambio ? cargar() : Promise.resolve()
   }
 
+  /** Invalida la consulta almacenada para refrescar el historial en la próxima visita. */
+  function invalidar() {
+    claveCargada = null
+  }
+
   /** Reintenta la consulta actual incluso si su clave coincide con una carga previa.
    *
    * @returns {Promise<void>} Se resuelve al completar el reintento.
@@ -181,5 +186,6 @@ export const useRequestHistoryStore = defineStore('requestHistory', () => {
     cambiarPagina,
     limpiarFiltros,
     reintentar,
+    invalidar,
   }
 })
