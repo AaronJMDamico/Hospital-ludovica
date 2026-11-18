@@ -10,27 +10,41 @@ from pathlib import Path
 from dotenv import load_dotenv, dotenv_values
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+ADMIN_DIR = BASE_DIR.parent
+load_dotenv(ADMIN_DIR / ".env", override=True)
+load_dotenv(BASE_DIR / ".env", override=True)
+load_dotenv(override=True)
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("URL")
+
+DEFAULT_GOOGLE_CLIENT_ID = (
+    "129708112823-jpm8ri4jrj45l3iaq9qehg3h98esdrqo.apps.googleusercontent.com"
+)
+if not os.environ.get("GOOGLE_CLIENT_ID"):
+    os.environ["GOOGLE_CLIENT_ID"] = DEFAULT_GOOGLE_CLIENT_ID
 
 
 class Config:
     """Configuración base de la aplicación privada de administración."""
 
     DEBUG = False
-    values = dotenv_values('.env')
-    SECRET_KEY = values.get("SECRET_KEY") or 'PRODUCTION_SECRET'
+    values = dotenv_values(ADMIN_DIR / ".env") or dotenv_values(".env")
+    SECRET_KEY = os.environ.get("SECRET_KEY") or values.get("SECRET_KEY") or "PRODUCTION_SECRET"
     SQLALCHEMY_DATABASE_URI = os.environ.get(
         "DATABASE_URL",
         "postgresql+psycopg://postgres:postgres@localhost:5432/alimentacion",
     )
-    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
+    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID") or DEFAULT_GOOGLE_CLIENT_ID
 
     # Sesiones del lado del servidor (Flask-Session).
     SESSION_TYPE = "filesystem"
     SESSION_FILE_DIR = str(BASE_DIR / "flask_session")
     SESSION_PERMANENT = True
     PERMANENT_SESSION_LIFETIME = timedelta(hours=2)
+
+    # Evita errores por conexiones cerradas en el pool de PostgreSQL (p. ej. uWSGI).
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+    }
 
     # Cookie de sesión segura. SESSION_COOKIE_SECURE exige HTTPS: dejar en
     # False en desarrollo local y activarlo (=true) en el servidor.

@@ -65,7 +65,7 @@ Se define con variables de entorno (ver `.env.example`).
 | Variable | Por defecto | Descripción |
 |---|---|---|
 | `API_TOKEN_TTL_HOURS` | `8` | Horas de vigencia de un token. Tiene que ser un número positivo; si no, la aplicación no arranca. |
-| `API_CORS_ORIGINS` | `http://localhost:5173` | Orígenes permitidos para CORS, separados por coma. Vacía deshabilita CORS. No admite `*`: si se define, la aplicación no arranca. |
+| `API_CORS_ORIGINS` | `http://localhost:5173,https://grupo17.proyecto2026.linti.unlp.edu.ar` | Orígenes permitidos para CORS, separados por coma. Vacía deshabilita CORS. No admite `*`: si se define, la aplicación no arranca. |
 | `GOOGLE_CLIENT_ID` | — | Client ID de OAuth 2.0 de Google Identity Services usado para verificar la audiencia (`aud`) de los ID tokens en `POST /api/auth/google`. |
 
 **CORS**: solo se aplica a las rutas `/api`. Se permiten los métodos `GET`, `POST`, `PUT`, `DELETE` y `OPTIONS`, y los headers `Authorization` y `Content-Type`. Un origen que no está en la lista no recibe los headers de CORS.
@@ -212,6 +212,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/sectors` | Servicio de Alimentación y Sector Comedor | Lista los sectores. |
 | GET | `/api/sectors/{id}` | Servicio de Alimentación y Sector Comedor | Devuelve un sector. |
 | GET | `/api/menu-types` | Los tres roles | Lista los tipos de menú. |
+| GET | `/api/food-types` | Roles con permiso de consulta de comidas autorizadas | Lista los tipos de comida disponibles para filtros. |
 | GET | `/api/personnel-types` | Los tres roles | Lista los tipos de personal. |
 | GET | `/api/configuration` | Público | Devuelve los ajustes generales necesarios para las interfaces. |
 | GET | `/api/quotas` | Roles autenticados con permiso de consulta | Lista los cupos (el Jefe de Servicio solo ve los de su sector). |
@@ -229,6 +230,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
 | PUT | `/api/requests/{id}` | Jefe de Servicio | Reemplaza las nominaciones de un pedido confirmado. |
 | GET | `/api/authorizations` | Servicio de Alimentación | Lista pedidos para autorizar con filtros, o las fechas con pedidos con `agrupar=fecha`. |
+| GET | `/api/authorization-dates` | Servicio de Alimentación | Devuelve las fechas del rango que tienen pedidos, con cantidades por estado, y las fechas con pedidos más cercanas a cada lado del rango. |
 | GET | `/api/authorizations/{request_id}` | Servicio de Alimentación | Devuelve el detalle de un pedido para su autorización. |
 | PUT | `/api/authorizations/{request_id}` | Servicio de Alimentación | Autoriza un pedido o corrige su autorización, con control de versión por `fecha_modificacion`. |
 | POST | `/api/authorizations/{request_id}/reject` | Servicio de Alimentación | Rechaza un pedido con motivo obligatorio. |
@@ -756,10 +758,12 @@ Lista las comidas autorizadas: solo las solicitudes autorizadas de pedidos en es
 | Parámetro | Valores | Descripción |
 |---|---|---|
 | `fecha` | `AAAA-MM-DD` | Fecha del pedido. |
+| `fecha_inicio`, `fecha_fin` | `AAAA-MM-DD` | Rango inclusivo de fechas; ambos parámetros son obligatorios para CSV. |
 | `dni` | Solo números, hasta 10 | DNI exacto de la persona. |
 | `nombre` | Texto, hasta 80 | Búsqueda parcial en nombre o apellido. |
 | `sector_id` | Entero | Sector del pedido. |
 | `tipo_comida_id` | Entero | Tipo de comida. |
+| `tipo_menu_id` | Entero | Tipo de menú de la solicitud. |
 | `page` | Entero | Número de página. |
 
 **Respuesta 200**
@@ -877,7 +881,9 @@ persona ya tiene esa comida entregada.
 Alimentacion y los parámetros `fecha_inicio` y `fecha_fin`. Devuelven texto
 `text/csv`, sin paginación. Las comidas autorizadas tienen las columnas
 `apellido y nombre`, `DNI`, `sector`, `desayuno`, `almuerzo`, `merienda`,
-`cena` y `tipo de menú`; los resúmenes conservan sus totales y agrupamientos.
+`cena` y `tipo de menú`. En rangos de varios días se genera una fila por
+persona, fecha y sector para no mezclar comidas de días o sectores distintos.
+Los resúmenes conservan sus totales y agrupamientos.
 
 ### GET /api/deliveries
 
@@ -938,19 +944,75 @@ de Alimentacion. Acepta `fecha` (por defecto, el día actual), `sector_id` y
 
 Devuelve el total de comidas solicitadas. Acepta `desde`/`hasta` o
 `fecha_inicio`/`fecha_fin`, `sector_id`, `tipo_comida_id`, `tipo_menu_id`,
-`condicion` (`regular`, `excepcion` o `todas`) y `agrupar` (`dia`, `semana`,
-`mes`, `sector`, `comida`, `tipo_menu`).
+`estado` (`Confirmado`, `Autorizado` o `Rechazado`), `condicion`
+(`regular`, `excepcion` o `todas`) y `agrupar` (`dia`, `semana`,
+`mes`, `sector`, `comida`, `tipo_menu`, `condicion`).
+
+**Respuesta 200**
+
+```json
+{
+  "resumen": "pedidos",
+  "filtros": {
+    "desde": "2026-11-01",
+    "hasta": "2026-11-13",
+    "sector_id": null,
+    "tipo_comida_id": null,
+    "tipo_menu_id": null,
+    "estado": null,
+    "agrupar": ["condicion"],
+    "condicion": "todas"
+  },
+  "totales": {"pedidas": 42},
+  "resultados": [
+    {"grupo": {"condicion": "Regular"}, "pedidas": 30}
+  ],
+  "totales_por_condicion": {
+    "regular": {"totales": {"pedidas": 30}, "resultados": []},
+    "excepcion": {"totales": {"pedidas": 7}, "resultados": []},
+    "residentes": {"totales": {"pedidas": 5}, "resultados": []},
+    "general": {"totales": {"pedidas": 42}, "resultados": []}
+  }
+}
+```
+
+Los almuerzos del sector `Residentes` generados por Servicio de Alimentación
+no tienen condición y se informan aparte, pero forman parte de `general`.
+La respuesta también incluye `graficos` con series agregadas por `sector`,
+`menu` y `temporal`. El agrupamiento de `temporal` utiliza el único valor
+temporal indicado en `agrupar`: `dia`, `semana` o `mes` (por defecto, `dia`).
+Cada fila contiene `pedidas`, `autorizadas` y
+`entregadas`; estas series se calculan en el servidor y no contienen datos
+nominales. Los resúmenes de autorizaciones y entregas devuelven la misma
+estructura de gráficos.
+Errores: 400 por filtros o agrupamiento inválidos; 403 sin permiso o jefe sin
+sector. Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`, y el
+rol debe ser Servicio de Alimentacion.
 
 ### GET /api/summaries/authorizations
 
 Devuelve comidas pedidas, autorizadas y su diferencia. Tiene los mismos filtros
-que el resumen de solicitudes y está disponible para Servicio de Alimentacion.
+que el resumen de solicitudes y está disponible exclusivamente para Servicio de Alimentacion.
+La respuesta contiene `pedidas`, `autorizadas` y `diferencia` (= pedidas -
+autorizadas), además de `totales_por_condicion` cuando `condicion=todas`.
+Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`.
 
 ### GET /api/summaries/deliveries
 
 Devuelve comidas autorizadas, entregadas y su diferencia. Tiene los mismos
-filtros que el resumen de solicitudes y está disponible para Servicio de
+filtros que el resumen de solicitudes y está disponible exclusivamente para Servicio de
 Alimentacion.
+La respuesta contiene `autorizadas`, `entregadas` y `diferencia` (= autorizadas
+- entregadas), además de `totales_por_condicion` cuando `condicion=todas`.
+Con `formato=csv`, se requieren `fecha_inicio` y `fecha_fin`.
+
+**Errores comunes de `GET /api/summaries/*`**
+
+| Código | Motivo |
+|---|---|
+| 400 | Fecha, id, condición, formato o agrupamiento inválido; también si el CSV no recibe `fecha_inicio` y `fecha_fin`. |
+| 401 | Falta el token o no es válido. |
+| 403 | El usuario no tiene `resumen_index`, el rol no puede consultar ese resumen o no corresponde exportar CSV. |
 
 ### Cupos
 
@@ -1058,7 +1120,7 @@ Crea un cupo. Solo Servicio de Alimentación (permiso `cupo_new`).
 
 | Código | Motivo |
 |---|---|
-| 400 | El body no es un objeto JSON, algún campo falta o es inválido (`detalles` indica el campo), o el sector no existe o está inactivo. |
+| 400 | El body no es un objeto JSON, algún campo falta o es inválido (detalles indica el campo), o el sector no existe, está inactivo o es Residentes. |
 | 401 | Falta el token o no es válido. |
 | 403 | El rol no tiene acceso a la API o no tiene el permiso `cupo_new`. |
 | 409 | Ya existe un cupo para ese sector y esa comida. |
@@ -1077,7 +1139,7 @@ existentes, así que la cantidad puede ser menor a lo ya entregado en el períod
 
 | Código | Motivo |
 |---|---|
-| 400 | El body no es válido, la cantidad no es mayor que cero, o el sector no existe o está inactivo (`detalles` indica el campo). |
+| 400 | El body no es válido, la cantidad no es mayor que cero, o el sector no existe, está inactivo o es Residentes (detalles indica el campo). |
 | 401 | Falta el token o no es válido. |
 | 403 | El rol no tiene acceso a la API o no tiene el permiso `cupo_update`. |
 | 404 | El cupo no existe (se verifica antes de validar el body). |
@@ -1089,19 +1151,29 @@ existentes, así que la cantidad puede ser menor a lo ya entregado en el períod
 
 Rol: Servicio de Alimentación (permiso `pedido_autorizar`; el rechazo usa `pedido_rechazar`). Jefe de Servicio y Sector Comedor reciben 403.
 
-Estados de un pedido: `Confirmado` (pendiente), `Autorizado` y `Rechazado`. Un pedido `Rechazado` es definitivo: no se autoriza ni se corrige. Un pedido `Autorizado` puede corregirse o rechazarse mientras sea de hoy o de una fecha futura y ninguna de sus comidas haya sido entregada. Los pedidos de días anteriores no se autorizan, corrigen ni rechazan. "Hoy" se calcula en la zona horaria de Buenos Aires.
+Estados de un pedido: Confirmado (pendiente), Autorizado y Rechazado. Un pedido Rechazado es definitivo: no se autoriza ni se corrige. Un pedido Autorizado puede corregirse mientras sea de hoy o de una fecha futura y ninguna de sus comidas haya sido entregada. Los pedidos de días anteriores no se autorizan, corrigen ni rechazan. "Hoy" se calcula en la zona horaria de Buenos Aires.
 
 Las cantidades pedidas (solicitudes) no cambian; solo cambia su decisión de autorización.
 
 #### GET /api/authorizations
 
-Filtros (query, opcionales): `fecha_desde`, `fecha_hasta` (AAAA-MM-DD), `sector_id`, `tipo_comida_id`, `tipo_menu_id`, `estado` (`confirmado|autorizado|rechazado`), `pagina`, `por_pagina` (máx. 25), `agrupar=fecha`.
+Filtros (query, opcionales): fecha_desde, fecha_hasta (AAAA-MM-DD), sector_id, tipo_comida_id, tipo_menu_id, condicion (regular|excepcion; también se acepta "excepción" con tilde), estado (confirmado|autorizado|rechazado), pagina, por_pagina (máx. 25), agrupar=fecha.
 
-Con `agrupar=fecha` devuelve solo las fechas del rango que tienen pedidos, con `fecha`, `pedidos`, `pendientes`, `autorizados` y `rechazados`. Exige `fecha_desde` y `fecha_hasta`.
+Comida, menú y condición se evalúan sobre la misma solicitud: un pedido coincide si tiene al menos una solicitud que cumple todos esos filtros a la vez. Los almuerzos de residentes generados por el Servicio de Alimentación no tienen condición, por lo que nunca coinciden con el filtro `condicion`.
 
-Sin agrupar, la salida es `{items, pagina, por_pagina, total, paginas}`. Cada item tiene `id`, `fecha`, `sector`, `estado` y `totales` (`pedidas`, `autorizadas`, `por_comida_menu`). `autorizadas` es `null` mientras el pedido está pendiente.
+Con agrupar=fecha devuelve solo las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados, rechazados y solo_lectura. Exige fecha_desde y fecha_hasta.
 
-**Errores**: 400 si los filtros son inválidos o si falta el rango con `agrupar=fecha`.
+Sin agrupar, la salida es {items, pagina, por_pagina, total, paginas}. Cada item tiene id, fecha, sector, estado, solo_lectura y totales (pedidas, autorizadas, por_comida_menu). autorizadas es null mientras el pedido está pendiente. solo_lectura es true cuando la fecha del pedido es anterior a hoy (zona horaria de Buenos Aires): es informativo para la interfaz y no reemplaza la validación del servidor, que sigue respondiendo 409 al intentar autorizar o rechazar esos pedidos.
+
+Errores: 400 si los filtros son inválidos (incluido un valor de condicion fuera de regular|excepcion) o si falta el rango con agrupar=fecha.
+
+#### GET /api/authorization-dates
+
+Devuelve todas las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados, rechazados y solo_lectura, en {items, total, hoy, anterior, siguiente}. Exige fecha_desde y fecha_hasta (AAAA-MM-DD) y admite los mismos filtros opcionales de sector, comida, menú, condición y estado que GET /api/authorizations, combinados igual que allí.
+
+anterior es la fecha con pedidos (según los mismos filtros recibidos) inmediatamente previa a fecha_desde, y siguiente es la fecha con pedidos inmediatamente posterior a fecha_hasta. Ambas tienen formato AAAA-MM-DD, o son null si no existe ninguna. Se usan para saltar entre períodos con datos aunque estén fuera del rango consultado: con el rango de un día o de una semana devuelven los períodos vecinos, y con la grilla de un mes devuelven las fechas con pedidos más cercanas a ese mes. Esta ampliación de la API fue solicitada por el portal para poder navegar a períodos con pedidos cuando el mes visible no tiene ninguno.
+
+Errores: 400 si falta fecha_desde o fecha_hasta o si algún filtro es inválido (incluido un valor de condicion fuera de regular|excepcion).
 
 #### GET /api/authorizations/{request_id}
 
@@ -1127,6 +1199,8 @@ La salida es el pedido actualizado, con el mismo formato que el detalle.
 
 **Errores**: 400 si el body es inválido, falta `fecha_modificacion`, una solicitud no pertenece al pedido o faltan solicitudes; 404 si el pedido no existe; 409 si el pedido está `Rechazado`, es de un día anterior, tiene comidas ya entregadas o `fecha_modificacion` no coincide con la actual del pedido.
 
+**Orden de validación**: 401 por token → 403 por permiso → 400 por body (objeto JSON, `fecha_modificacion` y forma de `solicitudes`) → 404 si el pedido no existe → 409 si está `Rechazado`, es de un día anterior o tiene comidas ya entregadas → 409 si `fecha_modificacion` no coincide → 400 si una solicitud no pertenece al pedido o faltan solicitudes.
+
 #### POST /api/authorizations/{request_id}/reject
 
 Body:
@@ -1134,17 +1208,19 @@ Body:
 {"motivo": "texto de hasta 255 caracteres"}
 ```
 
-El motivo es obligatorio. Desde `Confirmado`, el pedido pasa a `Rechazado`. Desde `Autorizado` (de hoy o futuro, sin entregas), además se dejan sin efecto sus autorizaciones y cada cambio queda registrado en auditoría.
+El motivo es obligatorio. Rechaza un pedido pendiente (Confirmado), pasando su estado a Rechazado. Si el pedido ya estaba Autorizado, responde 409 (para dejarlo sin efecto se corrige su autorización con PUT /api/authorizations/{request_id}).
 
-La salida es el pedido en estado `Rechazado`.
+La salida es el pedido en estado Rechazado.
 
-**Errores**: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba `Rechazado`, es de un día anterior o tiene comidas ya entregadas.
+Errores: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba Autorizado o Rechazado, es de un día anterior o tiene comidas ya entregadas.
+
+Orden de validación: 401 por token → 403 por permiso → 400 por body y motivo → 404 si el pedido no existe → 409 por estado, día anterior o comidas ya entregadas.
 
 ### POST /api/resident-lunches
 
 Genera los almuerzos de los residentes para una fecha o un rango de fechas. Rol: Servicio de Alimentación (permiso `pedido_autorizar`). Jefe de Servicio y Sector Comedor reciben 403.
 
-Por cada residente activo y cada fecha del rango, registra un almuerzo ya autorizado en el pedido del sector Residentes de esa fecha. Si ese pedido ya existe, agrega solo los residentes que faltan. No consume cupos de ningún sector: sus solicitudes quedan como `Excepcion`. Los almuerzos aparecen en `GET /api/authorized-meals` como los de cualquier otro sector.
+Por cada residente activo y cada fecha del rango, registra un almuerzo ya autorizado en el pedido del sector Residentes de esa fecha. Si ese pedido ya existe, agrega solo los residentes que faltan. No consume cupos de ningún sector y sus solicitudes no tienen condición Regular/Excepción. Los almuerzos aparecen en `GET /api/authorized-meals` como los de cualquier otro sector.
 
 El sector Residentes lo crea el Administrador, igual que cualquier otro sector. No tiene Jefes de Servicio ni cupos asociados.
 

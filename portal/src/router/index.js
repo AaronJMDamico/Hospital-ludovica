@@ -6,6 +6,11 @@ import AppLayout from '../layouts/AppLayout.vue'
 import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
+import PedidosAutorizacionView from '../authorization/views/PedidosAutorizacionView.vue'
+import QuotasView from '../quotas/views/QuotasView.vue'
+import SummariesView from '../summaries/views/SummariesView.vue'
+import ReportesView from '../reports/views/ReportesView.vue'
+import ResidentLunchesView from '../resident-lunches/views/ResidentLunchesView.vue'
 import RequestBuilderView from '../request/views/RequestBuilderView.vue'
 import RequestDetailView from '../request/views/RequestDetailView.vue'
 import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
@@ -97,13 +102,54 @@ const router = createRouter({
           },
         },
         {
+          // Se conserva el path y el name: obtenerRutaInicialPorRol y el menú ya los usan.
           path: 'autorizaciones/pendientes',
           name: 'alimentacion-pendientes',
-          component: HomeView,
+          component: PedidosAutorizacionView,
+          meta: {
+            roles: [roles.servicioAlimentacion], // el guard bloquea a los demás roles
+            menu: { label: 'Pedidos y autorizaciones', orden: 2 },
+            titulo: 'Pedidos de los sectores',
+          },
+        },
+        {
+          path: 'cupos',
+          name: 'alimentacion-cupos',
+          component: QuotasView,
           meta: {
             roles: [roles.servicioAlimentacion],
-            menu: { label: 'Pendientes de autorización', orden: 2 },
-            titulo: 'Pedidos pendientes de autorización del día',
+            menu: { label: 'Cupos por sector', orden: 3 },
+            titulo: 'Administración de cupos',
+          },
+        },
+        {
+          path: 'resumenes',
+          name: 'alimentacion-resumenes',
+          component: SummariesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Resúmenes y CSV', orden: 4 },
+            titulo: 'Resúmenes y exportaciones',
+          },
+        },
+        {
+          path: 'reportes',
+          name: 'alimentacion-reportes',
+          component: ReportesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Reportes', orden: 6 },
+            titulo: 'Reportes y estadísticas',
+          },
+        },
+        {
+          path: 'almuerzos-residentes',
+          name: 'alimentacion-almuerzos-residentes',
+          component: ResidentLunchesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Almuerzos de residentes', orden: 5 },
+            titulo: 'Almuerzos de residentes',
           },
         },
       ],

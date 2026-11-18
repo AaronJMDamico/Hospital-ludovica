@@ -3,7 +3,7 @@ from flask import current_app, jsonify, request
 
 from app.controllers.api import api_bp
 from app.database.models import Sector
-from app.database.models.catalogues import MenuType, StaffType
+from app.database.models.catalogues import FoodType, MenuType, StaffType
 from app.services.api.configuration import obtener_configuracion_api
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
@@ -81,6 +81,15 @@ def listar_tipos_menu():
     """Lista el catálogo completo de tipos de menú ordenado por id."""
     tipos = MenuType.listar_por_id()
     items = [_serializar_tipo_menu(tipo) for tipo in tipos]
+    return jsonify({"items": items, "total": len(items)}), 200
+
+
+@api_bp.get("/food-types")
+@token_required
+@api_permission_required("comida_autorizada_index")
+def listar_tipos_comida():
+    """Lista las comidas disponibles para filtrar listados operativos."""
+    items = [{"id": tipo.id, "nombre": tipo.nombre} for tipo in FoodType.listar()]
     return jsonify({"items": items, "total": len(items)}), 200
 
 

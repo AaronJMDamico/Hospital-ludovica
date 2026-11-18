@@ -6,6 +6,8 @@ from flask import request
 from app.utils.api.errors import es_ruta_api
 
 ORIGEN_VITE = "http://localhost:5173"
+ORIGEN_PORTAL_PRODUCCION = "https://grupo17.proyecto2026.linti.unlp.edu.ar"
+ORIGENES_POR_DEFECTO = (ORIGEN_VITE, ORIGEN_PORTAL_PRODUCCION)
 METODOS_PERMITIDOS = "GET, POST, PUT, DELETE, OPTIONS"
 HEADERS_PERMITIDOS = "Authorization, Content-Type"
 MAX_AGE_PREFLIGHT = "600"
@@ -14,14 +16,21 @@ MAX_AGE_PREFLIGHT = "600"
 def leer_origenes_permitidos():
     """Lee los orígenes CORS permitidos desde el entorno.
 
-    Variable ausente: solo el servidor de Vite. Variable vacía o en
-    blanco: lista vacía (CORS deshabilitado). Los valores se separan
-    por coma, se recortan, se ignoran los vacíos y se les quita una
-    "/" final. Un "*" hace fallar el arranque: no se admite el comodín.
+    Variable ausente: el servidor de Vite y el portal de producción.
+    Variable vacía o en blanco: lista vacía (CORS deshabilitado). Los
+    valores se separan por coma, se recortan, se ignoran los vacíos y se
+    les quita una "/" final. Un "*" hace fallar el arranque: no se admite
+    el comodín.
+
+    Returns:
+        Lista de orígenes permitidos sin barra final.
+
+    Raises:
+        ValueError: Si se incluye el comodín ``*``.
     """
     crudo = os.environ.get("API_CORS_ORIGINS")
     if crudo is None:
-        return [ORIGEN_VITE]
+        return list(ORIGENES_POR_DEFECTO)
     origenes = []
     for valor in crudo.split(","):
         limpio = valor.strip()

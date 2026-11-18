@@ -115,7 +115,7 @@ function aApiError(status, cuerpo) {
  */
 export async function request(
   path,
-  { method = 'GET', params, body, headers = {}, auth = true, signal } = {},
+  { method = 'GET', params, body, headers = {}, auth = true, signal, responseType = 'json' } = {},
 ) {
   const finalHeaders = { Accept: 'application/json', ...headers }
   if (body !== undefined) finalHeaders['Content-Type'] = 'application/json'
@@ -154,6 +154,7 @@ export async function request(
     signal?.removeEventListener('abort', cancelarPorSenalExterna)
   }
 
+  if (response.ok && responseType === 'blob') return response.blob()
   const data = await leerJson(response)
   if (response.ok) return data
 
@@ -167,6 +168,13 @@ export async function request(
 
 export const http = {
   get: (path, params, opts) => request(path, { ...opts, method: 'GET', params }),
+  getBlob: (path, params, opts) => request(path, {
+    ...opts,
+    method: 'GET',
+    params,
+    responseType: 'blob',
+    headers: { Accept: 'text/csv', ...opts?.headers },
+  }),
   post: (path, body, opts) => request(path, { ...opts, method: 'POST', body }),
   put: (path, body, opts) => request(path, { ...opts, method: 'PUT', body }),
   delete: (path, opts) => request(path, { ...opts, method: 'DELETE' }),

@@ -1,31 +1,22 @@
-"""Generación de almuerzos de residentes (Servicio de Alimentación).
-
-Por cada residente activo y cada fecha del rango se registra un almuerzo ya
+"""Por cada residente activo y cada fecha del rango se registra un almuerzo ya
 autorizado en el pedido del sector Residentes de esa fecha. No consume cupos:
-sus solicitudes quedan como Excepción, igual que cualquier comida sin cupo.
+sus solicitudes no tienen condición (ni Regular ni Excepción).
 """
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-
-from sqlalchemy.exc import IntegrityError
 
 from app.database.models import (
     Authorization,
     FoodType,
     Request,
-    RequestCondition,
     RequestDetail,
     RequestState,
     Sector,
     Staff,
-    StaffType,
 )
 from app.database.transaction import transaccion
-from app.extensions import db
 
-SECTOR_RESIDENTES = "Residentes"
 COMIDA_ALMUERZO = "Almuerzo"
-CONDICION_EXCEPCION = "Excepcion"
 ESTADO_AUTORIZADO = "Autorizado"
 ESTADO_RECHAZADO = "Rechazado"
 ZONA_NEGOCIO = ZoneInfo("America/Argentina/Buenos_Aires")
@@ -56,11 +47,10 @@ def _ahora():
 def _catalogos():
     """Devuelve los catálogos necesarios; si falta alguno, el seed está incompleto."""
     almuerzo = FoodType.por_nombre(COMIDA_ALMUERZO)
-    condicion = RequestCondition.find_by_name(CONDICION_EXCEPCION)
     estado = RequestState.find_by_name(ESTADO_AUTORIZADO)
-    if almuerzo is None or condicion is None or estado is None:
+    if almuerzo is None or estado is None:
         raise RuntimeError("Faltan catálogos de almuerzo en el seed.")
-    return almuerzo, condicion, estado
+    return almuerzo, estado
 
 
 def _sector_residentes_bloqueado():
@@ -69,11 +59,7 @@ def _sector_residentes_bloqueado():
     El bloqueo hace que dos corridas simultáneas no generen duplicados: la
     segunda espera a que termine la primera y después ve sus pedidos.
     """
-    sector = db.session.scalar(
-        db.select(Sector)
-        .where(Sector.nombre == SECTOR_RESIDENTES)
-        .with_for_update()
-    )
+    sector = Sector.residentes_bloqueado()
     if sector is None or not sector.activo:
         raise ErrorAlmuerzo(
             400,
@@ -83,40 +69,7 @@ def _sector_residentes_bloqueado():
     return sector
 
 
-def _residentes_activos():
-    """Personal activo de tipo Residente, sin sector asignado."""
-    return db.session.scalars(
-        db.select(Staff)
-        .where(
-            Staff.activo.is_(True),
-            Staff.sector_id.is_(None),
-            Staff.tipo_personal.has(nombre=StaffType.RESIDENTE),
-        )
-        .order_by(Staff.apellido, Staff.nombre, Staff.id)
-    ).all()
 
-
-def _almuerzos_existentes(almuerzo_id, fechas, persona_ids):
-    """Devuelve ``{(persona_id, fecha): nombre_del_sector}`` de los almuerzos ya asignados.
-
-    Cuenta todos los pedidos que no estén Rechazados, también los del sector
-    Residentes. Así una corrida repetida omite lo que ya se generó.
-    """
-    if not persona_ids:
-        return {}
-    filas = db.session.execute(
-        db.select(RequestDetail.persona_id, Request.fecha, Sector.nombre)
-        .join(Request, RequestDetail.pedido_id == Request.id)
-        .join(Sector, Request.sector_id == Sector.id)
-        .join(RequestState, Request.estado_pedido_id == RequestState.id)
-        .where(
-            RequestDetail.tipo_comida_id == almuerzo_id,
-            RequestDetail.persona_id.in_(persona_ids),
-            Request.fecha.in_(fechas),
-            RequestState.nombre != ESTADO_RECHAZADO,
-        )
-    ).all()
-    return {(persona_id, fecha): sector for persona_id, fecha, sector in filas}
 
 
 def generar(actor, fecha_inicio, fecha_fin, excluir_ids):
@@ -136,8 +89,8 @@ def generar(actor, fecha_inicio, fecha_fin, excluir_ids):
         fecha_inicio + timedelta(days=offset)
         for offset in range((fecha_fin - fecha_inicio).days + 1)
     ]
-    almuerzo, condicion, estado_autorizado = _catalogos()
-    residentes = _residentes_activos()
+    almuerzo, estado_autorizado = _catalogos()
+    residentes = Staff.residentes_activos()
     ahora = _ahora()
     omitidos = []
     fechas_generadas = []
@@ -145,17 +98,10 @@ def generar(actor, fecha_inicio, fecha_fin, excluir_ids):
 
     with transaccion():
         sector = _sector_residentes_bloqueado()
-        pedidos = {
-            pedido.fecha: pedido
-            for pedido in db.session.scalars(
-                db.select(Request).where(
-                    Request.sector_id == sector.id,
-                    Request.fecha.in_(dias),
-                )
-            ).all()
-        }
-        existentes = _almuerzos_existentes(
-            almuerzo.id, dias, [persona.id for persona in residentes]
+        pedidos = Request.por_sector_y_fechas(sector.id, dias)
+        existentes = RequestDetail.comidas_asignadas(
+            almuerzo.id, dias, [persona.id for persona in residentes],
+            ESTADO_RECHAZADO,
         )
 
         for fecha in dias:
@@ -184,7 +130,8 @@ def generar(actor, fecha_inicio, fecha_fin, excluir_ids):
 
             pedido = pedidos.get(fecha)
             if pedido is None:
-                pedido = Request.crear(fecha, sector.id, estado_autorizado.id, actor.id)
+                pedido = Request.crear(
+                    fecha, sector.id, estado_autorizado.id, actor.id)
             elif pedido.estado_pedido.nombre != ESTADO_AUTORIZADO:
                 raise ErrorAlmuerzo(
                     409,
@@ -193,17 +140,15 @@ def generar(actor, fecha_inicio, fecha_fin, excluir_ids):
             else:
                 pedido.fecha_modificacion = ahora
 
-            nuevos = []
-            for persona in pendientes:
-                detalle = RequestDetail(
-                    persona_id=persona.id,
-                    tipo_comida_id=almuerzo.id,
-                    tipo_menu_id=persona.tipo_menu_id,
-                    condicion_id=condicion.id,
-                )
-                pedido.detalles.append(detalle)
-                nuevos.append(detalle)
-            db.session.flush()
+            nuevos = pedido.agregar_detalles([
+                {
+                    "persona_id": persona.id,
+                    "tipo_comida_id": almuerzo.id,
+                    "tipo_menu_id": persona.tipo_menu_id,
+                    "condicion_id": None,  # sin condición Regular ni Excepción
+                }
+                for persona in pendientes
+            ])
 
             Authorization.agregar_autorizadas(
                 pedido, actor.id, [d.id for d in nuevos], ahora

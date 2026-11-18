@@ -136,28 +136,28 @@ onMounted(cargarCatalogos)
 
 <template>
   <Teleport to="body">
-    <div class="ficha-modal__fondo" @click.self="!guardando && emit('cancelar')">
+    <div class="fixed inset-0 z-60 grid place-items-center overflow-y-auto bg-slate-900/60 p-4" @click.self="!guardando && emit('cancelar')">
       <section
-        class="ficha-modal"
+        class="max-h-[calc(100dvh-2rem)] w-full max-w-136 overflow-y-auto rounded-[.9rem] bg-white p-5 text-slate-900 shadow-[0_20px_50px_rgb(15_23_42/25%)] max-[480px]:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="ficha-modal-titulo"
         @keydown.esc="!guardando && emit('cancelar')"
       >
-        <header class="ficha-modal__cabecera">
-          <h2 id="ficha-modal-titulo">{{ titulo }}</h2>
-          <button type="button" class="ficha-modal__cerrar" aria-label="Cerrar" :disabled="guardando" @click="emit('cancelar')">
+        <header class="flex items-center justify-between gap-4">
+          <h2 id="ficha-modal-titulo" class="m-0 text-[1.3rem]">{{ titulo }}</h2>
+          <button type="button" class="h-10 w-10 rounded-md bg-slate-100 text-2xl text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Cerrar" :disabled="guardando" @click="emit('cancelar')">
             ×
           </button>
         </header>
 
-        <p class="ficha-modal__sector">La ficha quedará asignada a tu sector.</p>
-        <div v-if="errorGeneral" class="ficha-modal__error" role="alert">{{ errorGeneral }}</div>
+        <p class="my-2 mb-4 text-sm text-slate-500">La ficha quedará asignada a tu sector.</p>
+        <div v-if="errorGeneral" class="my-3 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{{ errorGeneral }}</div>
 
-        <div v-if="cargandoCatalogos" class="ficha-modal__cargando">
+        <div v-if="cargandoCatalogos" class="py-4">
           <LoadingSpinner etiqueta="Cargando opciones…" />
         </div>
-        <form v-else class="ficha-modal__formulario" @submit.prevent="guardar">
+        <form v-else class="grid gap-4" @submit.prevent="guardar">
           <BaseInput
             id="personal-dni"
             label="DNI"
@@ -193,10 +193,11 @@ onMounted(cargarCatalogos)
             @blur="validarCampo('apellido', normalizarTexto(datos.apellido))"
           />
 
-          <div class="ficha-modal__campo">
-            <label for="personal-tipo-menu">Tipo de menú</label>
+          <div class="grid gap-1.5">
+            <label class="text-sm font-semibold text-slate-900" for="personal-tipo-menu">Tipo de menú</label>
             <select
               id="personal-tipo-menu"
+              class="min-h-11 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-3 focus:outline-blue-200 disabled:cursor-not-allowed disabled:opacity-55"
               :value="datos.tipo_menu_id"
               required
               :disabled="guardando"
@@ -209,14 +210,14 @@ onMounted(cargarCatalogos)
                 {{ tipo.nombre }}
               </option>
             </select>
-            <p v-if="errores.tipo_menu_id" class="ficha-modal__error-campo">{{ errores.tipo_menu_id }}</p>
+            <p v-if="errores.tipo_menu_id" class="m-0 text-sm text-red-700">{{ errores.tipo_menu_id }}</p>
           </div>
 
-          <footer class="ficha-modal__acciones">
-            <button type="button" class="ficha-modal__cancelar" :disabled="guardando" @click="emit('cancelar')">
+          <footer class="mt-1 flex justify-end gap-2.5 max-[480px]:[&>button]:flex-1">
+            <button type="button" class="min-h-11 rounded-md border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-55" :disabled="guardando" @click="emit('cancelar')">
               Cancelar
             </button>
-            <button type="submit" class="ficha-modal__guardar" :disabled="guardando || !tipoPersonalFijoId">
+            <button type="submit" class="min-h-11 rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-55" :disabled="guardando || !tipoPersonalFijoId">
               {{ guardando ? 'Guardando…' : esEdicion ? 'Guardar cambios' : 'Crear ficha' }}
             </button>
           </footer>
@@ -225,27 +226,3 @@ onMounted(cargarCatalogos)
     </div>
   </Teleport>
 </template>
-
-<style scoped>
-.ficha-modal__fondo { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; overflow-y: auto; background: rgb(15 23 42 / 60%); padding: 1rem; }
-.ficha-modal { width: min(100%, 34rem); max-height: calc(100dvh - 2rem); overflow-y: auto; border-radius: .9rem; background: white; padding: 1.25rem; color: #0f172a; box-shadow: 0 20px 50px rgb(15 23 42 / 25%); }
-.ficha-modal__cabecera { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.ficha-modal__cabecera h2 { margin: 0; font-size: 1.3rem; }
-.ficha-modal__cerrar { width: 2.5rem; height: 2.5rem; border: 0; border-radius: .45rem; background: #f1f5f9; color: #334155; font-size: 1.5rem; cursor: pointer; }
-.ficha-modal__sector { margin: .5rem 0 1rem; color: #64748b; font-size: .9rem; }
-.ficha-modal__formulario { display: grid; gap: 1rem; }
-.ficha-modal__campo { display: grid; gap: .4rem; }
-.ficha-modal__campo label { color: #0f172a; font-size: .875rem; font-weight: 600; }
-.ficha-modal__campo select { min-height: 2.75rem; border: 1px solid #cbd5e1; border-radius: .5rem; background: #f8fafc; padding: .6rem .75rem; color: #0f172a; font: inherit; }
-.ficha-modal__campo select:focus { outline: 3px solid #bfdbfe; border-color: #2563eb; }
-.ficha-modal__error, .ficha-modal__error-campo { color: #b91c1c; font-size: .85rem; }
-.ficha-modal__error { margin: .75rem 0; border-radius: .5rem; background: #fef2f2; padding: .75rem; }
-.ficha-modal__error-campo { margin: 0; }
-.ficha-modal__cargando { padding: 1rem 0; }
-.ficha-modal__acciones { display: flex; justify-content: flex-end; gap: .65rem; margin-top: .25rem; }
-.ficha-modal__acciones button { min-height: 2.75rem; border-radius: .45rem; padding: .55rem .9rem; font: inherit; font-weight: 650; cursor: pointer; }
-.ficha-modal__cancelar { border: 1px solid #cbd5e1; background: white; color: #334155; }
-.ficha-modal__guardar { border: 0; background: #1d4ed8; color: white; }
-button:disabled, select:disabled { cursor: not-allowed; opacity: .55; }
-@media (max-width: 480px) { .ficha-modal { padding: 1rem; } .ficha-modal__acciones button { flex: 1; } }
-</style>

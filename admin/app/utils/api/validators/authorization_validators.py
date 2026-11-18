@@ -5,7 +5,12 @@ validación, sin tocar la base ni Flask.
 """
 from datetime import date, datetime, timezone
 
-ESTADOS_FILTRO = ("confirmado", "autorizado", "rechazado")
+ESTADOS_FILTRO = {
+    "confirmado": "Confirmado", "autorizado": "Autorizado", "rechazado": "Rechazado",
+}
+# Valores canónicos (sin tilde) del filtro de condición. Omitir el parámetro
+# equivale a "todas", tal como pide la consigna para los filtros.
+CONDICIONES_FILTRO = {"regular": "Regular", "excepcion": "Excepcion"}
 AGRUPACIONES = ("fecha",)
 MAX_MOTIVO = 255
 POR_PAGINA_MAXIMO = 25
@@ -112,16 +117,24 @@ def validar_filtros(args):
         "pagina": _entero_positivo(args, "pagina", errores) or 1,
         "por_pagina": _entero_positivo(args, "por_pagina", errores),
         "estado": None,
+        "condicion": None,
         "agrupar": None,
     }
     estado = args.get("estado")
     if estado:
         if estado.lower() not in ESTADOS_FILTRO:
-            errores.append(
-                "'estado' debe ser uno de: " + ", ".join(ESTADOS_FILTRO) + "."
-            )
+            errores.append("'estado' debe ser uno de: " + ", ".join(ESTADOS_FILTRO) + ".")
         else:
-            filtros["estado"] = estado.lower()
+            filtros["estado"] = ESTADOS_FILTRO[estado.lower()]
+    # Condición: se tolera "excepción" con tilde porque es como la escribe la
+    # consigna; internamente se normaliza para comparar siempre igual.
+    condicion = args.get("condicion")
+    if condicion:
+        normalizada = condicion.strip().lower().replace("ó", "o")
+        if normalizada not in CONDICIONES_FILTRO:
+            errores.append("'condicion' debe ser uno de: " + ", ".join(CONDICIONES_FILTRO) + ".")
+        else:
+            filtros["condicion"] = CONDICIONES_FILTRO[normalizada]
     agrupar = args.get("agrupar")
     if agrupar:
         if agrupar not in AGRUPACIONES:
@@ -176,3 +189,10 @@ def validar_fecha_modificacion(valor):
     if fecha.tzinfo is None:
         return None, "'fecha_modificacion' debe indicar zona horaria (terminar en Z)."
     return fecha.astimezone(timezone.utc).replace(tzinfo=None), None
+
+def validar_filtros_fechas(args):
+    """Valida los filtros de ``/authorization-dates``: el rango es obligatorio."""
+    filtros, errores = validar_filtros(args)
+    if filtros["fecha_desde"] is None or filtros["fecha_hasta"] is None:
+        errores.append("'fecha_desde' y 'fecha_hasta' son obligatorios.")
+    return filtros, errores

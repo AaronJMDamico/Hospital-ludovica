@@ -7,7 +7,7 @@ Autenticación, permisos, validación y consultas viven en
 
 from flask import Response, g, jsonify, request
 from app.controllers.api import api_bp
-from app.services.summaries import (
+from app.services.api.summaries import (
     PERMISO_RESUMEN,
     ResumenError,
     ResumenPermisoError,
@@ -16,21 +16,17 @@ from app.services.summaries import (
 )
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
+from app.utils.api.validators.exports import validar_exportacion_csv
 
 
 def _responder(tipo):
     """Resuelve un resumen y mapea los errores del servicio a códigos HTTP."""
     try:
-        formato = request.args.get("formato", "").lower()
-        if formato not in {"", "csv"}:
-            return api_error(400, "El formato debe ser csv.")
-        es_csv = formato == "csv"
-        if es_csv and g.current_user.rol.nombre != "Servicio de Alimentacion":
-            return api_error(403, "La exportación CSV está reservada a Servicio de Alimentacion.")
-        if es_csv and (
-            not request.args.get("fecha_inicio") or not request.args.get("fecha_fin")
-        ):
-            return api_error(400, "fecha_inicio y fecha_fin son obligatorias para CSV.")
+        es_csv, codigo, mensaje = validar_exportacion_csv(
+            request.args, g.current_user
+        )
+        if codigo:
+            return api_error(codigo, mensaje)
         datos = obtener_resumen(g.current_user, tipo, request.args)
         if not es_csv:
             return jsonify(datos), 200
@@ -51,7 +47,7 @@ def _responder(tipo):
 def requests_summary():
     """Resumen de pedidos: comidas pedidas según el agrupamiento.
 
-    Roles: Servicio de Alimentación; Jefe de Servicio (solo su sector).
+    Rol: Servicio de Alimentación.
     """
     return _responder("pedidos")
 

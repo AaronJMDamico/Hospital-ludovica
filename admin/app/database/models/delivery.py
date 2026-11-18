@@ -1,7 +1,8 @@
 """Modelos de entregas de comidas y su detalle nominado."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from sqlalchemy.orm import selectinload
 from app.extensions import db
+from app.utils.business_time import rango_utc_del_dia
 
 
 class Delivery(db.Model):
@@ -51,7 +52,8 @@ class Delivery(db.Model):
 
     @classmethod
     def crear_con_detalles(cls, usuario_id: int, responsable_id: int | None,
-                           autorizacion_detalles, responsable_tercero=None) -> "Delivery":
+                           autorizacion_detalles, responsable_tercero=None,
+                           confirmar=True) -> "Delivery":
         """Crea la entrega con todos sus detalles en una única transacción.
 
         Args:
@@ -59,6 +61,7 @@ class Delivery(db.Model):
             responsable_id: Personal registrado que retira la comida, si aplica.
             autorizacion_detalles: Detalles autorizados que se entregan.
             responsable_tercero: Datos del responsable no registrado, si aplica.
+            confirmar: Indica si el modelo debe confirmar la transacción.
 
         Returns:
             La entrega persistida.
@@ -77,7 +80,8 @@ class Delivery(db.Model):
                     autorizacion_detalle_id=detalle.id,
                     tipo_menu_id=detalle.pedido_detalle.tipo_menu_id,
                 ))
-            db.session.commit()
+            if confirmar:
+                db.session.commit()
             return entrega
         except Exception:
             db.session.rollback()
@@ -116,9 +120,8 @@ class Delivery(db.Model):
             .order_by(cls.fecha_hora.desc(), cls.id.desc())
         )
         if "fecha" in filtros:
-            inicio = datetime.combine(filtros["fecha"], datetime.min.time())
-            stmt = stmt.where(cls.fecha_hora >= inicio,
-                              cls.fecha_hora < inicio + timedelta(days=1))
+            inicio, fin = rango_utc_del_dia(filtros["fecha"])
+            stmt = stmt.where(cls.fecha_hora >= inicio, cls.fecha_hora < fin)
         if "sector_id" in filtros or "tipo_comida_id" in filtros:
             comidas = (
                 db.select(DeliveryDetail.id)

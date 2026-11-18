@@ -28,10 +28,10 @@ from datetime import date
 
 from app.database.models.catalogues import FoodType, MenuType
 from app.database.models.request import (
-    AGRUPAMIENTOS, TEMPORALES, RequestDetail,
+    AGRUPAMIENTOS, SIN_CONDICION, TEMPORALES, RequestDetail,
 )
 from app.database.models.sector import Sector
-from app.database.models.staff import Staff
+from app.utils.business_time import fecha_actual_del_negocio
 from dataclasses import asdict, dataclass, replace
 from app.services.users.management import ReglaError
 # --------------------------------------------------------------------------
@@ -49,14 +49,14 @@ ROL_ADMINISTRADOR = "Administrador"
 ROL_COMEDOR = "Sector Comedor"
 # Qué roles pueden ver cada resumen (según la consigna). El permiso
 # ``resumen_index`` no distingue entre los tres resúmenes, así que esta
-# tabla es la que aplica la diferencia: el Jefe solo ve "pedidos".
+# tabla aplica la restricción exclusiva del módulo de reportes.
 # Se exige AMBAS cosas (permiso + rol): así, aunque el seed le asigne
 # ``resumen_index`` a otro rol (hoy también lo tiene "Sector Comedor"),
 # ese rol no accede a datos que la consigna no le concede.
 ROLES_POR_RESUMEN = {
-    "pedidos": {ROL_ALIMENTACION, ROL_JEFE_SERVICIO, ROL_ADMINISTRADOR},
-    "autorizaciones": {ROL_ALIMENTACION, ROL_ADMINISTRADOR},
-    "entregas": {ROL_ALIMENTACION, ROL_ADMINISTRADOR},
+    "pedidos": {ROL_ALIMENTACION},
+    "autorizaciones": {ROL_ALIMENTACION},
+    "entregas": {ROL_ALIMENTACION},
 }
 
 # Columnas de cada resumen: (clave en el JSON, etiqueta para la vista web).
@@ -72,6 +72,12 @@ METRICAS = {
         ("entregadas", "Entregadas"),
         ("diferencia", "Diferencia"),
     ],
+}
+
+AGRUPAMIENTOS_REPORTE = {
+    "sector": "sector",
+    "menu": "tipo_menu",
+    "temporal": "dia",
 }
 
 
@@ -107,6 +113,7 @@ class Filtros:
     tipo_menu_id: int | None = None
     agrupar: tuple[str, ...] = ()
     condicion: str = "todas"
+    estado: str | None = None
 
     def como_dict(self) -> dict:
         """Versión serializable a JSON (fechas como ISO), para devolver los
@@ -176,6 +183,11 @@ def _parsear_filtros(args) -> Filtros:
     condicion = (args.get("condicion") or "todas").strip().lower()
     if condicion not in {"regular", "excepcion", "todas"}:
         raise ResumenError("'condicion' debe ser regular, excepcion o todas.")
+    estado = (args.get("estado") or "").strip().capitalize() or None
+    if estado is not None and estado not in {"Confirmado", "Autorizado", "Rechazado"}:
+        raise ResumenError(
+            "'estado' debe ser Confirmado, Autorizado o Rechazado."
+        )
     filtros = Filtros(
         desde=desde,
         hasta=hasta,
@@ -184,6 +196,7 @@ def _parsear_filtros(args) -> Filtros:
         tipo_menu_id=_parsear_entero(args, "tipo_menu_id"),
         agrupar=_parsear_agrupar(args),
         condicion=condicion,
+        estado=estado,
     )
     if filtros.desde and filtros.hasta and filtros.desde > filtros.hasta:
         raise ResumenError("'desde' no puede ser posterior a 'hasta'.")
@@ -257,22 +270,21 @@ def puede_ver_resumenes(actor) -> bool:
 def _consultar(
     filtros: Filtros,
     *,
-    residentes=False,
-    excluir_residentes=False,
+    residentes: bool = False,
 ) -> list[dict]:
     """Traduce los filtros validados a la consulta del modelo."""
-    residentes_ids = Staff.ids_por_tipo("residente")
-    persona_ids = None
-    excluir_persona_ids = residentes_ids if excluir_residentes else None
+    sector_residentes = Sector.find_by_name("Residentes")
+    if sector_residentes is None:
+        raise ResumenError("No existe el sector Residentes.")
+    sector_ids = {sector_residentes.id} if residentes else None
     tipo_comida_id = filtros.tipo_comida_id
     if residentes:
         almuerzo = FoodType.por_nombre("Almuerzo")
         if almuerzo is None:
             raise ResumenError("No existe el tipo de comida Almuerzo.")
         if tipo_comida_id is not None and tipo_comida_id != almuerzo.id:
-            persona_ids = set()
+            sector_ids = set()
         else:
-            persona_ids = residentes_ids
             tipo_comida_id = almuerzo.id
     return RequestDetail.resumen(
         desde=filtros.desde,
@@ -282,8 +294,8 @@ def _consultar(
         tipo_menu_id=filtros.tipo_menu_id,
         agrupar=filtros.agrupar,
         condicion=filtros.condicion,
-        persona_ids=persona_ids,
-        excluir_persona_ids=excluir_persona_ids,
+        estado=filtros.estado,
+        sector_ids=sector_ids,
     )
 
 def _serializar_grupo(grupo: dict) -> dict:
@@ -316,6 +328,37 @@ def _dar_forma(tipo, filas):
     return resultados, armar(suma)
 
 
+def _dar_graficos_circuito(filtros):
+    """Construye las series agregadas del circuito para el tablero.
+
+    Args:
+        filtros: Filtros validados y con el alcance efectivo aplicado.
+
+    Returns:
+        Diccionario con series por sector, menú y día, con las tres métricas
+        del circuito y sin datos nominales.
+    """
+    periodo = next(
+        (agrupamiento for agrupamiento in filtros.agrupar if agrupamiento in TEMPORALES),
+        "dia",
+    )
+    graficos = {}
+    for clave, agrupamiento in AGRUPAMIENTOS_REPORTE.items():
+        if clave == "temporal":
+            agrupamiento = periodo
+        filas = _consultar(replace(filtros, agrupar=(agrupamiento,)))
+        graficos[clave] = [
+            {
+                "grupo": _serializar_grupo(fila["grupo"]),
+                "pedidas": fila["pedidas"],
+                "autorizadas": fila["autorizadas"],
+                "entregadas": fila["entregadas"],
+            }
+            for fila in filas
+        ]
+    return graficos
+
+
 # --------------------------------------------------------------------------
 # API pública del servicio
 # --------------------------------------------------------------------------
@@ -339,26 +382,33 @@ def obtener_resumen(actor, tipo, args):
     _verificar_permiso(actor, tipo)
     filtros = _aplicar_alcance(actor, _parsear_filtros(args))
     resultados, totales = _dar_forma(
-        tipo, _consultar(filtros, excluir_residentes=True)
+        tipo, _consultar(filtros)
     )
     respuesta = {
         "resumen": tipo,
         "filtros": filtros.como_dict(),  # los efectivos, ya con el alcance
         "totales": totales,
         "resultados": resultados,
+        "graficos": _dar_graficos_circuito(filtros),
     }
     if filtros.condicion == "todas":
         desglose = {}
-        for nombre in ("regular", "excepcion"):
-            parte = replace(filtros, condicion=nombre)
-            filas, total = _dar_forma(
-                tipo, _consultar(parte, excluir_residentes=True)
-            )
-            desglose[nombre] = {"totales": total, "resultados": filas}
-        filas, total = _dar_forma(
-            tipo, _consultar(filtros, residentes=True)
+        # Los almuerzos de residentes generados por Alimentación no tienen
+        # condición: se informan aparte de Regular y Excepción.
+        partes = (
+            ("regular", "regular"),
+            ("excepcion", "excepcion"),
+            ("residentes", SIN_CONDICION),
         )
-        desglose["residentes"] = {"totales": total, "resultados": filas}
+        for clave, condicion in partes:
+            filas, total = _dar_forma(
+                tipo,
+                _consultar(
+                    replace(filtros, condicion=condicion),
+                    residentes=clave == "residentes",
+                ),
+            )
+            desglose[clave] = {"totales": total, "resultados": filas}
         desglose["general"] = {"totales": totales, "resultados": resultados}
         respuesta["totales_por_condicion"] = desglose
     return respuesta
@@ -385,7 +435,7 @@ def obtener_resumen_entregas_diarias(actor, args):
             "No tiene permiso para ver el resumen de entregas."
         )
 
-    fecha = _parsear_fecha(args, "fecha") or date.today()
+    fecha = _parsear_fecha(args, "fecha") or fecha_actual_del_negocio()
     sector_id = _parsear_entero(args, "sector_id")
     tipo_comida_id = _parsear_entero(args, "tipo_comida_id")
 
@@ -427,6 +477,7 @@ def exportar_resumen_csv(datos: dict) -> str:
         grupos = [
             (condicion, fila)
             for condicion, bloque in bloques.items()
+            if condicion != "general"
             for fila in bloque["resultados"]
         ]
     else:

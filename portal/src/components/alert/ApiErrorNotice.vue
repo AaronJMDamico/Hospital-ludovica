@@ -8,6 +8,7 @@ const props = defineProps({
   error: { type: Object, default: null },
   accionReintentar: { type: Function, default: null },
   siempreReintentar: { type: Boolean, default: false },
+  tituloConflicto: { type: String, default: 'No se pudo completar por un conflicto' },
 })
 
 const emit = defineEmits(['reintentar'])
@@ -17,7 +18,7 @@ const titulo = computed(() => {
     400: 'Revisá los datos ingresados',
     403: 'Acceso denegado',
     404: 'No se encontró el recurso',
-    409: 'No se pudo completar por un conflicto',
+    409: props.tituloConflicto,
     500: 'Error del servidor',
     0: 'Problema de conexión',
   }
