@@ -100,6 +100,11 @@ export function usePedidosAutorizacion() {
       if (ticket !== ticketCalendario) return
       hoy.value = respuesta.hoy
       fechasConPedidos.value = Object.fromEntries(respuesta.items.map((i) => [i.fecha, i]))
+      vecinasMes.value = {
+        anterior: respuesta.anterior ?? null,
+        siguiente: respuesta.siguiente ?? null,
+      }
+      if (!rango.value) aplicarVecinasDelMes()
     } catch (e) {
       if (ticket === ticketCalendario) error.value = normalizarError(e)
     } finally {
@@ -186,6 +191,10 @@ export function usePedidosAutorizacion() {
     recargar()
   })
 
+  function aplicarVecinasDelMes() {
+  vecinas.value = { anterior: vecinasMes.value.anterior, siguiente: vecinasMes.value.siguiente }
+  }
+
   function limpiarFiltros() {
     Object.assign(filtros, filtrosIniciales())
   }
@@ -214,17 +223,18 @@ export function usePedidosAutorizacion() {
 
 // Vecinas del período elegido (las informa el servidor con los mismos filtros).
 const vecinas = ref({ anterior: null, siguiente: null })
+  const vecinasMes = ref({ anterior: null, siguiente: null })
 let ticketVecinas = 0
 
 const fechaAnterior = computed(() => vecinas.value.anterior)
 const fechaSiguiente = computed(() => vecinas.value.siguiente)
 
 async function cargarVecinas() {
+  const ticket = ++ticketVecinas        // ANTES del early return (ver abajo)
   if (!rango.value) {
-    vecinas.value = { anterior: null, siguiente: null }
+    aplicarVecinasDelMes()
     return
   }
-  const ticket = ++ticketVecinas
   try {
     const respuesta = await api.listarFechasConPedidos({
       ...filtros,

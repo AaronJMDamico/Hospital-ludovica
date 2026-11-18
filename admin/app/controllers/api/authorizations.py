@@ -8,7 +8,6 @@ from app.services.api.authorizations import AutorizacionError
 from app.utils.api.decorators import api_permission_required, token_required
 from app.utils.api.errors import api_error
 from app.utils.api.validators.authorization_validators import (
-    POR_PAGINA_MAXIMO,  # ya no hace falta si se movió a servicio; quitarlo si queda sin uso
     validar_decisiones,
     validar_fecha_modificacion,
     validar_filtros,
@@ -43,14 +42,6 @@ def _serializar_fecha(fila):
         "fecha": fila["fecha"].isoformat(),
         "solo_lectura": servicio.es_dia_anterior(fila["fecha"]),
     }
-
-def _por_pagina(solicitado):
-    """Resuelve el tamaño de página: el pedido, o el ajuste del sistema, con tope de 25."""
-    if solicitado:
-        return solicitado
-    config = Configuration.obtener()
-    base = config.items_por_pagina if config is not None else POR_PAGINA_MAXIMO
-    return min(base, POR_PAGINA_MAXIMO)
 
 
 def _serializar_resolucion(pedido):

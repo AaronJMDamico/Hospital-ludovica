@@ -12,6 +12,13 @@ import TarjetaPedido from '../components/TarjetaPedido.vue'
 import { MODOS, usePedidosAutorizacion } from '../composables/usePedidosAutorizacion'
 import { desdeIso, formatearFecha } from '../utils/fechas'
 
+// Clases repetidas: cada cadena va completa para que Tailwind las detecte.
+// aria-pressed:* reemplaza al selector [aria-pressed='true'] del CSS anterior.
+const BOTON_MODO =
+  'min-h-11 cursor-pointer border-0 bg-white px-5 font-bold text-[#1d4ed8] aria-pressed:bg-[#1d4ed8] aria-pressed:text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#93c5fd]'
+const BOTON_PAGINADO =
+  'min-h-11 cursor-pointer rounded-lg border border-[#1d4ed8] bg-white px-4 font-bold text-[#1d4ed8] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#93c5fd] disabled:cursor-not-allowed disabled:border-[#d1d5db] disabled:text-[#9ca3af]'
+
 const {
   modo, hoy, mes, fechasConPedidos, seleccionada, filtros, catalogos, pedidos, meta,
   cargandoCalendario, cargandoPedidos, error, rango, periodoSoloLectura,
@@ -43,19 +50,20 @@ const sinCargas = computed(() => !cargandoPedidos.value && !cargandoCalendario.v
 </script>
 
 <template>
-  <section class="autorizaciones" aria-labelledby="titulo-autorizaciones">
-    <header class="autorizaciones__cabecera">
-      <h1 id="titulo-autorizaciones">Pedidos de los sectores</h1>
-      <div class="modo" role="group" aria-label="Vista">
-        <button type="button" :aria-pressed="!esSemana" @click="cambiarModo(MODOS.DIA)">Diaria</button>
-        <button type="button" :aria-pressed="esSemana" @click="cambiarModo(MODOS.SEMANA)">Semanal</button>
+  <section class="grid gap-4" aria-labelledby="titulo-autorizaciones">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <h1 id="titulo-autorizaciones" class="m-0 text-[length:clamp(1.5rem,4vw,2rem)]">Pedidos de los sectores</h1>
+      <div class="inline-flex overflow-hidden rounded-lg border border-[#1d4ed8]" role="group" aria-label="Vista">
+        <button type="button" :class="BOTON_MODO" :aria-pressed="!esSemana" @click="cambiarModo(MODOS.DIA)">Diaria</button>
+        <button type="button" :class="BOTON_MODO" :aria-pressed="esSemana" @click="cambiarModo(MODOS.SEMANA)">Semanal</button>
       </div>
     </header>
 
     <ApiErrorNotice :error="error" :accion-reintentar="recargar" siempre-reintentar />
 
-    <div class="autorizaciones__cuerpo">
-      <aside class="autorizaciones__lateral">
+    <!-- Mobile first: una columna; en lg (1025px) calendario/filtros a la izquierda y pedidos a la derecha. -->
+    <div class="grid gap-4 lg:grid-cols-[22rem_1fr]">
+      <aside class="grid content-start gap-4">
         <CalendarioPedidos
           :anio="mes.anio"
           :mes="mes.mes"
@@ -77,71 +85,45 @@ const sinCargas = computed(() => !cargandoPedidos.value && !cargandoCalendario.v
         />
       </aside>
 
-      <div class="autorizaciones__principal">
-        <nav class="periodo" aria-label="Navegación entre períodos con pedidos">
-          <button type="button" :disabled="!fechaAnterior" @click="irAnterior">
+      <div class="grid content-start gap-4">
+        <nav class="grid grid-cols-2 items-center gap-2 md:grid-cols-[auto_1fr_auto]" aria-label="Navegación entre períodos con pedidos">
+          <button type="button" :class="BOTON_PAGINADO" :disabled="!fechaAnterior" @click="irAnterior">
             ‹ {{ esSemana ? 'Semana' : 'Día' }} anterior
           </button>
-          <p class="periodo__texto" aria-live="polite">{{ textoPeriodo }}</p>
-          <button type="button" :disabled="!fechaSiguiente" @click="irSiguiente">
+          <p
+            class="col-span-full row-start-1 m-0 text-[1.125rem] font-bold capitalize md:col-auto md:row-auto md:text-center"
+            aria-live="polite"
+          >{{ textoPeriodo }}</p>
+          <button type="button" :class="BOTON_PAGINADO" :disabled="!fechaSiguiente" @click="irSiguiente">
             {{ esSemana ? 'Semana' : 'Día' }} siguiente ›
           </button>
         </nav>
 
-        <p v-if="periodoSoloLectura" class="aviso-lectura" role="note">
+        <p v-if="periodoSoloLectura" class="m-0 rounded-lg bg-[#e5e7eb] px-4 py-3 text-[#1f2937]" role="note">
           Período anterior: se muestra en modo solo lectura. No se pueden autorizar ni rechazar estos pedidos.
         </p>
 
-        <p v-if="cargandoPedidos" class="estado" role="status">Cargando pedidos…</p>
+        <p v-if="cargandoPedidos" class="m-0 rounded-xl bg-white p-6 text-center text-[#374151]" role="status">Cargando pedidos…</p>
 
-        <p v-else-if="sinCargas && !seleccionada" class="estado" role="status">
+        <p v-else-if="sinCargas && !seleccionada" class="m-0 rounded-xl bg-white p-6 text-center text-[#374151]" role="status">
           No hay pedidos registrados para los filtros elegidos en el mes visible. Probá con otro mes o limpiá los filtros.
         </p>
-        <p v-else-if="sinCargas && !hayPedidos" class="estado" role="status">
+        <p v-else-if="sinCargas && !hayPedidos" class="m-0 rounded-xl bg-white p-6 text-center text-[#374151]" role="status">
           No hay pedidos para este período con los filtros elegidos.
         </p>
 
-        <ul v-else-if="hayPedidos" class="lista">
+        <ul v-else-if="hayPedidos" class="m-0 grid list-none gap-3 p-0">
           <li v-for="pedido in pedidos" :key="pedido.id">
             <TarjetaPedido :pedido="pedido" />
           </li>
         </ul>
 
-        <nav v-if="meta.paginas > 1" class="paginacion" aria-label="Paginación de pedidos">
-          <button type="button" :disabled="meta.pagina <= 1 || cargandoPedidos" @click="irAPagina(meta.pagina - 1)">‹ Anterior</button>
+        <nav v-if="meta.paginas > 1" class="flex flex-wrap items-center justify-between gap-3" aria-label="Paginación de pedidos">
+          <button type="button" :class="BOTON_PAGINADO" :disabled="meta.pagina <= 1 || cargandoPedidos" @click="irAPagina(meta.pagina - 1)">‹ Anterior</button>
           <span>Página {{ meta.pagina }} de {{ meta.paginas }} ({{ meta.total }} pedidos)</span>
-          <button type="button" :disabled="meta.pagina >= meta.paginas || cargandoPedidos" @click="irAPagina(meta.pagina + 1)">Siguiente ›</button>
+          <button type="button" :class="BOTON_PAGINADO" :disabled="meta.pagina >= meta.paginas || cargandoPedidos" @click="irAPagina(meta.pagina + 1)">Siguiente ›</button>
         </nav>
       </div>
     </div>
   </section>
 </template>
-
-<style scoped>
-.autorizaciones { display: grid; gap: 1rem; }
-.autorizaciones__cabecera { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
-h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); }
-.modo { display: inline-flex; border: 1px solid #1d4ed8; border-radius: 0.5rem; overflow: hidden; }
-.modo button { min-height: 2.75rem; padding: 0 1.25rem; border: 0; background: #fff; color: #1d4ed8; font-weight: 700; cursor: pointer; }
-.modo button[aria-pressed='true'] { background: #1d4ed8; color: #fff; }
-/* Mobile first: una columna; calendario y filtros arriba. */
-.autorizaciones__cuerpo { display: grid; gap: 1rem; }
-.autorizaciones__lateral, .autorizaciones__principal { display: grid; gap: 1rem; align-content: start; }
-.periodo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: center; }
-.periodo__texto { grid-column: 1 / -1; grid-row: 1; margin: 0; font-size: 1.125rem; font-weight: 700; text-transform: capitalize; }
-.periodo button, .paginacion button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid #1d4ed8; border-radius: 0.5rem; background: #fff; color: #1d4ed8; font-weight: 700; cursor: pointer; }
-.periodo button:disabled, .paginacion button:disabled { border-color: #d1d5db; color: #9ca3af; cursor: not-allowed; }
-.aviso-lectura { margin: 0; padding: 0.75rem 1rem; border-radius: 0.5rem; background: #e5e7eb; color: #1f2937; }
-.estado { margin: 0; padding: 1.5rem; border-radius: 0.75rem; background: #fff; text-align: center; color: #374151; }
-.lista { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
-.paginacion { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
-/* Tablet y escritorio: calendario/filtros a la izquierda, pedidos a la derecha. */
-@media (min-width: 768px) {
-  .periodo { grid-template-columns: auto 1fr auto; }
-  .periodo__texto { grid-column: auto; grid-row: auto; text-align: center; }
-}
-@media (min-width: 1025px) {
-  .autorizaciones__cuerpo { grid-template-columns: 22rem 1fr; }
-}
-</style>

@@ -13,7 +13,12 @@
 
 ### Formato de error
 
-Todos los errores tienen la misma forma. `detalles` es opcional y solo aparece cuando hay errores por campo.
+Todos los errores tienen la misma forma. `detalles` es opcional y su estructura depende del endpoint:
+
+- **Objeto**: errores por campo (`{"email": "El email es obligatorio."}`) o por dominio (`detalles.fechas`, `detalles.personas`, `detalles.residentes`).
+- **Lista de textos**: un mensaje por cada problema del body. Es lo que devuelven los 400 de `/api/authorizations/*`.
+
+Los clientes deben aceptar ambas formas.
 
 ```json
 {
@@ -21,6 +26,18 @@ Todos los errores tienen la misma forma. `detalles` es opcional y solo aparece c
     "codigo": 400,
     "mensaje": "Solicitud inválida",
     "detalles": {"email": "El email es obligatorio."}
+  }
+}
+```
+
+Ejemplo con lista de textos:
+
+```json
+{
+  "error": {
+    "codigo": 400,
+    "mensaje": "Solicitud inválida",
+    "detalles": ["'fecha_modificacion' es obligatoria."]
   }
 }
 ```
@@ -36,7 +53,7 @@ Todos los errores tienen la misma forma. `detalles` es opcional y solo aparece c
 | 403 | El usuario está autenticado pero su rol no tiene acceso a la API o no tiene el permiso necesario.                                              |
 | 404 | El recurso no existe.                                                                                                                          |
 | 405 | El método HTTP no está permitido para esa ruta.                                                                                                |
-| 409 | La operación entra en conflicto con el estado actual (por ejemplo, un cupo repetido o una comida ya entregada).                                                       |
+| 409 | La operación entra en conflicto con el estado actual (por ejemplo, un cupo repetido, una comida ya entregada o un pedido modificado, rechazado o de un día anterior mientras se revisaba). |
 | 500 | Error interno del servidor. No incluye detalles internos.                                                                                      |
 | 503 | El modo mantenimiento está activo para la API; también puede indicar que un servicio externo necesario no está disponible.                     |
 
@@ -230,7 +247,7 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | GET | `/api/requests/{id}` | Jefe de Servicio | Devuelve un pedido del sector con sus nominaciones. |
 | PUT | `/api/requests/{id}` | Jefe de Servicio | Reemplaza las nominaciones de un pedido confirmado. |
 | GET | `/api/authorizations` | Servicio de Alimentación | Lista pedidos para autorizar con filtros, o las fechas con pedidos con `agrupar=fecha`. |
-| GET | `/api/authorization-dates` | Servicio de Alimentación | Devuelve las fechas del rango que tienen pedidos, con cantidades por estado. |
+| GET | `/api/authorization-dates` | Servicio de Alimentación | Devuelve las fechas del rango que tienen pedidos, con cantidades por estado, y las fechas con pedidos más cercanas a cada lado del rango. |
 | GET | `/api/authorizations/{request_id}` | Servicio de Alimentación | Devuelve el detalle de un pedido para su autorización. |
 | PUT | `/api/authorizations/{request_id}` | Servicio de Alimentación | Autoriza un pedido o corrige su autorización, con control de versión por `fecha_modificacion`. |
 | POST | `/api/authorizations/{request_id}/reject` | Servicio de Alimentación | Rechaza un pedido con motivo obligatorio. |
@@ -1168,15 +1185,65 @@ Errores: 400 si los filtros son inválidos (incluido un valor de condicion fuera
 
 #### GET /api/authorization-dates
 
-Devuelve todas las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados, rechazados y solo_lectura, en {items, total, hoy}. Exige fecha_desde y fecha_hasta (AAAA-MM-DD) y admite los mismos filtros opcionales de sector, comida, menú, condición y estado que GET /api/authorizations, combinados igual que allí.
+Devuelve todas las fechas del rango que tienen pedidos, con fecha, pedidos, pendientes, autorizados, rechazados y solo_lectura, en {items, total, hoy, anterior, siguiente}. Exige fecha_desde y fecha_hasta (AAAA-MM-DD) y admite los mismos filtros opcionales de sector, comida, menú, condición y estado que GET /api/authorizations, combinados igual que allí.
 
-hoy es la fecha actual del servidor (AAAA-MM-DD, zona horaria de Buenos Aires) y permite al cliente marcar el día actual y distinguir los días anteriores sin depender de su propio reloj. solo_lectura es true para las fechas anteriores a hoy.
+anterior es la fecha con pedidos (según los mismos filtros recibidos) inmediatamente previa a fecha_desde, y siguiente es la fecha con pedidos inmediatamente posterior a fecha_hasta. Ambas tienen formato AAAA-MM-DD, o son null si no existe ninguna. Se usan para saltar entre períodos con datos aunque estén fuera del rango consultado: con el rango de un día o de una semana devuelven los períodos vecinos, y con la grilla de un mes devuelven las fechas con pedidos más cercanas a ese mes. Esta ampliación de la API fue solicitada por el portal para poder navegar a períodos con pedidos cuando el mes visible no tiene ninguno.
 
 Errores: 400 si falta fecha_desde o fecha_hasta o si algún filtro es inválido (incluido un valor de condicion fuera de regular|excepcion).
 
 #### GET /api/authorizations/{request_id}
 
-Detalle del pedido: lo mismo que el listado, más `fecha_modificacion` (ISO 8601 con `Z`, o `null` si el pedido nunca se modificó), `solicitudes` (`detalle_id`, `persona`, `tipo_comida`, `tipo_menu`, `condicion` y `autorizada`, que es `null` si está pendiente) y `resolucion` (`usuario_id`, `fecha_hora`, `motivo_rechazo`; `null` si está pendiente).
+Detalle del pedido: lo mismo que el listado, más:
+
+- `creado_por_id`: id del usuario que creó el pedido.
+- `fecha_modificacion`: ISO 8601 con `Z`, o `null` si el pedido nunca se modificó. Es la versión que hay que devolver en el PUT.
+- `resolucion`: `usuario_id`, `fecha_hora` y `motivo_rechazo`. Es `null` si el pedido está pendiente; `motivo_rechazo` solo tiene valor en pedidos rechazados.
+- `solicitudes`: una por persona y comida, ordenadas por tipo de comida, apellido y nombre. Cada una tiene:
+  - `detalle_id`: id que se usa en el PUT.
+  - `persona`: `id`, `dni`, `nombre` y `apellido`.
+  - `tipo_comida` y `tipo_menu`: nombres en texto.
+  - `condicion`: `"Regular"` o `"Excepcion"` (sin tilde). Es `null` en los almuerzos de residentes generados por el Servicio de Alimentación, que no tienen condición.
+  - `autorizada`: `null` mientras el pedido está pendiente. En pedidos autorizados o rechazados es `true` o `false`; en un pedido rechazado todas son `false`.
+
+`totales.por_comida_menu` es una lista de `{tipo_comida, tipo_menu, pedidas, autorizadas}`. Las cantidades pedidas y autorizadas se informan por separado y las autorizadas son `null` mientras el pedido está pendiente.
+
+```json
+{
+  "id": 21,
+  "fecha": "2026-11-20",
+  "sector": {"id": 5, "nombre": "Quirofano"},
+  "estado": "Confirmado",
+  "solo_lectura": false,
+  "totales": {
+    "pedidas": 2,
+    "autorizadas": null,
+    "por_comida_menu": [
+      {"tipo_comida": "Almuerzo", "tipo_menu": "general", "pedidas": 2, "autorizadas": null}
+    ]
+  },
+  "creado_por_id": 3,
+  "resolucion": null,
+  "fecha_modificacion": "2026-11-18T14:05:11.123456Z",
+  "solicitudes": [
+    {
+      "detalle_id": 45,
+      "persona": {"id": 11, "dni": "99110001", "nombre": "Ana", "apellido": "Pérez"},
+      "tipo_comida": "Almuerzo",
+      "tipo_menu": "general",
+      "condicion": "Regular",
+      "autorizada": null
+    },
+    {
+      "detalle_id": 46,
+      "persona": {"id": 12, "dni": "99110002", "nombre": "Beto", "apellido": "Alonso"},
+      "tipo_comida": "Almuerzo",
+      "tipo_menu": "general",
+      "condicion": "Excepcion",
+      "autorizada": null
+    }
+  ]
+}
+```
 
 **Errores**: 404 si el pedido no existe.
 
@@ -1190,13 +1257,17 @@ Body:
 }
 ```
 
-`fecha_modificacion` es obligatoria y debe enviarse tal como la devuelve el GET. Si el pedido nunca se modificó, el valor es `null`. `solicitudes` debe incluir todas las solicitudes del pedido. Las cantidades autorizadas se calculan en el servidor. La operación es todo o nada.
+`fecha_modificacion` es obligatoria y debe enviarse tal como la devuelve el GET. Si el pedido nunca se modificó, el valor es `null`: la clave debe enviarse igual, y su ausencia es un 400. Debe ser texto ISO 8601 con zona horaria (terminado en `Z`) o `null`.
+
+`solicitudes` debe ser una lista no vacía de objetos `{"detalle_id": <entero positivo>, "autorizada": <true|false>}`, sin `detalle_id` repetidos. `autorizada` debe ser un booleano real (no `0`, `1` ni texto). Debe incluir todas las solicitudes del pedido: tanto las que se autorizan como las que no (`false`), porque el servidor recibe el estado final completo y no un cambio parcial. Las cantidades autorizadas se calculan en el servidor. La operación es todo o nada.
 
 Si el pedido se modificó después de abrirlo (por ejemplo, porque el Jefe agregó o quitó personas), la operación se rechaza para que se revise la versión actual.
 
 La salida es el pedido actualizado, con el mismo formato que el detalle.
 
 **Errores**: 400 si el body es inválido, falta `fecha_modificacion`, una solicitud no pertenece al pedido o faltan solicitudes; 404 si el pedido no existe; 409 si el pedido está `Rechazado`, es de un día anterior, tiene comidas ya entregadas o `fecha_modificacion` no coincide con la actual del pedido.
+
+**Orden de validación**: 401 por token → 403 por permiso → 400 por body (objeto JSON, `fecha_modificacion` y forma de `solicitudes`) → 404 si el pedido no existe → 409 si está `Rechazado`, es de un día anterior o tiene comidas ya entregadas → 409 si `fecha_modificacion` no coincide → 400 si una solicitud no pertenece al pedido o faltan solicitudes.
 
 #### POST /api/authorizations/{request_id}/reject
 
@@ -1207,9 +1278,22 @@ Body:
 
 El motivo es obligatorio. Rechaza un pedido pendiente (Confirmado), pasando su estado a Rechazado. Si el pedido ya estaba Autorizado, responde 409 (para dejarlo sin efecto se corrige su autorización con PUT /api/authorizations/{request_id}).
 
-La salida es el pedido en estado Rechazado.
+La salida es el pedido en estado Rechazado, con el mismo formato que el detalle (`GET /api/authorizations/{request_id}`): el motivo queda en `resolucion.motivo_rechazo` y todas las solicitudes figuran como `autorizada: false`. El rechazo no puede deshacerse.
 
-Errores: 400 si falta el motivo o es inválido; 404 si el pedido no existe; 409 si el pedido ya estaba Autorizado o Rechazado, es de un día anterior o tiene comidas ya entregadas.
+Errores: 400 si el body no es un objeto JSON o si el motivo falta, no es texto, queda vacío tras quitar espacios o supera los 255 caracteres; 404 si el pedido no existe; 409 si el pedido ya estaba Autorizado o Rechazado, es de un día anterior o tiene comidas ya entregadas.
+
+Orden de validación: 401 por token → 403 por permiso → 400 por body y motivo → 404 si el pedido no existe → 409 por estado, día anterior o comidas ya entregadas.
+
+#### Uso desde el portal (pantalla de revisión de un pedido)
+
+| Acción del usuario | Endpoint | Manejo en la interfaz |
+|---|---|---|
+| Abrir el pedido | `GET /api/authorizations/{id}` | Muestra el detalle nominado. Con `solo_lectura: true` o estado `Rechazado` no ofrece acciones. |
+| Autorizar o corregir | `PUT /api/authorizations/{id}` | Envía todas las solicitudes y la `fecha_modificacion` que vio el usuario. Reemplaza la pantalla por la respuesta. |
+| Rechazar | `POST /api/authorizations/{id}/reject` | Solo en pedidos pendientes de fecha vigente. Exige motivo antes de enviar. |
+| Cualquier `409` | — | Informa el conflicto, descarta los cambios sin guardar y recarga el pedido con `GET`. |
+
+Que el pedido tenga comidas ya entregadas no figura en el detalle: el portal solo lo conoce cuando la API responde 409 al intentar corregirlo.
 
 ### POST /api/resident-lunches
 
