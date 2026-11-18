@@ -1,6 +1,7 @@
 <script setup>
 /** Un pedido con su estado y sus cantidades pedidas y autorizadas, por separado. */
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import { formatearFecha } from '../utils/fechas'
 
 const props = defineProps({ pedido: { type: Object, required: true } })
@@ -61,9 +62,24 @@ const CLASE_CELDA = 'border-b border-[#e5e7eb] px-2 py-1.5 text-left whitespace-
       </div>
       <div>
         <dt class="text-[0.8125rem] text-[#4b5563]">Autorizadas</dt>
-        <dd class="m-0 text-[1.5rem] font-bold">{{ mostrar(pedido.totales.autorizadas) }}</dd>
+                <dd class="m-0 text-[1.5rem] font-bold">{{ mostrar(pedido.totales.autorizadas) }}</dd>
       </div>
     </dl>
+
+    <!-- Punto de entrada al detalle nominado. El texto depende del estado, y el
+         pedido de un día anterior se abre igual, pero en solo lectura. -->
+    <RouterLink
+      :to="{ name: 'alimentacion-pedido', params: { id: pedido.id } }"
+      class="mb-2 inline-flex min-h-11 items-center rounded-lg border border-[#1d4ed8] px-4 font-bold text-[#1d4ed8] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#93c5fd]"
+    >
+      {{
+        pedido.solo_lectura || pedido.estado === 'Rechazado'
+          ? 'Ver detalle'
+          : pedido.estado === 'Confirmado'
+            ? 'Revisar y autorizar'
+            : 'Ver y corregir'
+      }}
+    </RouterLink>
 
     <details>
       <summary class="flex min-h-11 cursor-pointer items-center font-bold text-[#1d4ed8]">Detalle por comida y menú</summary>

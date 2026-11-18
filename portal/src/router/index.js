@@ -7,6 +7,7 @@ import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
 import PedidosAutorizacionView from '../authorization/views/PedidosAutorizacionView.vue'
+import AutorizacionPedidoView from '../authorization/views/AutorizacionPedidoView.vue'
 import QuotasView from '../quotas/views/QuotasView.vue'
 import SummariesView from '../summaries/views/SummariesView.vue'
 import ReportesView from '../reports/views/ReportesView.vue'
@@ -109,6 +110,19 @@ const router = createRouter({
             roles: [roles.servicioAlimentacion], // el guard bloquea a los demás roles
             menu: { label: 'Pedidos y autorizaciones', orden: 2 },
             titulo: 'Pedidos de los sectores',
+          },
+        },
+        {
+          // Detalle de un pedido. Sin `meta.menu`: no es una sección del menú, se llega
+          // desde la tarjeta del pedido. La consigna exige declarar los roles por ruta.
+          // (\\d+) restringe a números y evita chocar con 'autorizaciones/pendientes'.
+          path: 'autorizaciones/:id(\\d+)',
+          name: 'alimentacion-pedido',
+          component: AutorizacionPedidoView,
+          props: (route) => ({ id: Number(route.params.id) }), // la vista recibe un Number
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            titulo: 'Revisión de pedido',
           },
         },
         {

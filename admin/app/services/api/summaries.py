@@ -77,6 +77,7 @@ METRICAS = {
 AGRUPAMIENTOS_REPORTE = {
     "sector": "sector",
     "menu": "tipo_menu",
+    "comida": "comida",
     "temporal": "dia",
 }
 
@@ -156,12 +157,14 @@ def _parsear_agrupar(args):
 
     Se aceptan ambas formas porque el formulario HTML envía el parámetro
     repetido (checkboxes) y un cliente de la API suele preferir la coma.
+    ``tipo_comida`` se normaliza a ``comida`` como alias compatible.
     Se conserva el orden pedido porque define el orden de las columnas.
     """
     pedidos = []
     for valor in args.getlist("agrupar"):
         pedidos += [p.strip().lower() for p in valor.split(",") if p.strip()]
 
+    pedidos = ["comida" if pedido == "tipo_comida" else pedido for pedido in pedidos]
     agrupar = tuple(dict.fromkeys(pedidos))  # sin repetidos, mantiene orden
 
     invalidos = [a for a in agrupar if a not in AGRUPAMIENTOS]
@@ -335,8 +338,8 @@ def _dar_graficos_circuito(filtros):
         filtros: Filtros validados y con el alcance efectivo aplicado.
 
     Returns:
-        Diccionario con series por sector, menú y día, con las tres métricas
-        del circuito y sin datos nominales.
+        Diccionario con series por sector, menú, tipo de comida y período,
+        con las tres métricas del circuito y sin datos nominales.
     """
     periodo = next(
         (agrupamiento for agrupamiento in filtros.agrupar if agrupamiento in TEMPORALES),
@@ -489,7 +492,11 @@ def exportar_resumen_csv(datos: dict) -> str:
     for condicion, fila in grupos:
         writer.writerow(
             [condicion]
-            + [fila["grupo"].get(clave, "") for clave in nombres_grupo]
+            + [
+                valor["nombre"] if isinstance(valor := fila["grupo"].get(clave, ""), dict)
+                else valor
+                for clave in nombres_grupo
+            ]
             + [fila.get(clave, "") for clave in metricas]
         )
     return salida.getvalue()
