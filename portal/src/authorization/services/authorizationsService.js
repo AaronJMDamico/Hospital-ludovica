@@ -7,6 +7,8 @@ import { http } from '@/services/httpClient'
  */
 
 /** Lista pedidos con filtros (GET /api/authorizations). */
+export const listarPedidos = (params) => http.get('authorizations', params)
+
 /** Fechas con pedidos para marcar el calendario (GET /api/authorization-dates). */
 export const listarFechasConPedidos = (params) => http.get('authorization-dates', params)
 
