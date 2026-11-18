@@ -11,7 +11,7 @@ import {
  *
  * @param {number|(() => number)} idPedido Id del pedido (o getter reactivo).
  */
-export function usePedidoAutorizacion(idPedido) {
+export function useAutorizacionPedido(idPedido) {
   const pedido = ref(null)
   const decisiones = ref({}) // { detalle_id: boolean }: copia editable
   const filtroComida = ref('') // solo afecta lo que se ve y las acciones rápidas
