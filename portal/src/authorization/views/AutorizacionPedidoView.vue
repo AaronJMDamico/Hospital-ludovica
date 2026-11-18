@@ -1,18 +1,18 @@
 <script setup>
 /**
  * VISTA de revisión de un pedido. Solo compone: el estado y las reglas viven
- * en usePedidoAutorizacion (controlador) y utils/autorizacion (modelo).
+ * en useAutorizacionPedido (controlador) y utils/autorizacion (modelo).
  */
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import BaseAlert from '@/components/alert/BaseAlert.vue'
 import BaseButton from '@/components/buttons/BaseButton.vue'
-import BaseModal from '@/components/modal/BaseModal.vue' // ← ruta asumida, verificar
+import BaseModal from '@/components/modal/BaseModal.vue'
 import ModalRechazo from '../components/ModalRechazo.vue'
 import ResumenTotales from '../components/ResumenTotales.vue'
 import TablaSolicitudes from '../components/TablaSolicitudes.vue'
-import { usePedidoAutorizacion } from '../composables/usePedidoAutorizacion'
+import { useAutorizacionPedido } from '../composables/useAutorizacionPedido.js'
 import { ACCION, ESTADO, MODO } from '../utils/autorizacion'
 import { formatearFecha } from '../utils/fechas'
 
@@ -23,7 +23,7 @@ const {
   pedido, decisiones, filtroComida, cargando, enviando, error, exito,
   modo, editable, comidas, visibles, cambios, totalesVista, puedeConfirmar, puedeRechazar,
   cargar, alternar, aplicarAccion, guardarAutorizacion, rechazar,
-} = usePedidoAutorizacion(() => props.id)
+} = useAutorizacionPedido(() => props.id)
 
 // `immediate` reemplaza a onMounted y además recarga si cambia el :id de la ruta.
 watch(() => props.id, cargar, { immediate: true })

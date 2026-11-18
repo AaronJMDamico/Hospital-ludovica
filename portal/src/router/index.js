@@ -7,7 +7,7 @@ import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
 import PedidosAutorizacionView from '../authorization/views/PedidosAutorizacionView.vue'
-import PedidoAutorizacionView from '../authorization/views/PedidoAutorizacionView.vue'
+import AutorizacionPedidoView from '../authorization/views/AutorizacionPedidoView.vue'
 import QuotasView from '../quotas/views/QuotasView.vue'
 import SummariesView from '../summaries/views/SummariesView.vue'
 import ReportesView from '../reports/views/ReportesView.vue'
@@ -94,7 +94,7 @@ const router = createRouter({
           // (\\d+) restringe a números y evita chocar con 'autorizaciones/pendientes'.
           path: 'autorizaciones/:id(\\d+)',
           name: 'alimentacion-pedido',
-          component: PedidoAutorizacionView,
+          component: AutorizacionPedidoView,
           props: (route) => ({ id: Number(route.params.id) }), // la vista recibe un Number
           meta: {
             roles: [roles.servicioAlimentacion],

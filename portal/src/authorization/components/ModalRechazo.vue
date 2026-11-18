@@ -6,7 +6,7 @@
  */
 import { ref, watch } from 'vue'
 import BaseButton from '@/components/buttons/BaseButton.vue'
-import BaseModal from '@/components/modal/BaseModal.vue' // ← ruta asumida, verificar
+import BaseModal from '@/components/modal/BaseModal.vue'
 import { requerido, validar } from '@/services/validators'
 
 const MAX_MOTIVO = 255 // mismo límite que MAX_MOTIVO del backend
