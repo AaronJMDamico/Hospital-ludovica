@@ -8,6 +8,7 @@ import {
 } from '@/services/personnel'
 import { actualizarPedido, crearPedidos } from '@/services/requests'
 import { listarTodosLosCupos } from '@/services/quotas'
+import { normalizarDni, normalizarTexto } from '@/services/validators'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigurationStore } from '@/stores/configuration'
 import { COMIDAS_PEDIDO } from '@/request/constants'
@@ -584,15 +585,17 @@ export const useRequestStore = defineStore('request', () => {
    * @param {number} [pagina=1] Página solicitada.
    */
   async function buscarResidentes(texto, pagina = 1) {
-    const consulta = String(texto ?? '').trim()
+    const consultaOriginal = String(texto ?? '')
+    const consulta = normalizarTexto(consultaOriginal)
+    const dniNormalizado = normalizarDni(consulta)
     textoBusquedaResidentes.value = consulta
     if (!consulta) {
       limpiarBusquedaResidentes()
       return
     }
 
-    const esDni = /^\d+$/.test(consulta)
-    if (esDni && consulta.length > 10) {
+    const esDni = /^[\d.\s]+$/.test(consultaOriginal) && /^\d+$/.test(dniNormalizado)
+    if (esDni && dniNormalizado.length > 10) {
       secuenciaBusqueda += 1
       residentesEncontrados.value = []
       paginaResidentes.value = 1
@@ -624,7 +627,7 @@ export const useRequestStore = defineStore('request', () => {
       const filtros = {
         tipo_personal: tipoResidenteId.value,
         page: pagina,
-        ...(esDni ? { dni: consulta } : { q: consulta }),
+        ...(esDni ? { dni: dniNormalizado } : { q: consulta }),
       }
       const respuesta = await buscarPersonal(filtros)
       if (idBusqueda !== secuenciaBusqueda) return
