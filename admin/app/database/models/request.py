@@ -5,6 +5,7 @@ from sqlalchemy import Date, and_, case, cast, func
 from sqlalchemy.orm import selectinload
 
 from app.database.models.catalogues import FoodType, MenuType, RequestState
+from app.database.models.history import OperationHistory
 from app.database.models.sector import Sector
 from app.extensions import db
 
@@ -103,6 +104,43 @@ class Request(db.Model):
     def remover(self) -> None:
         """Marca el pedido para borrarse. No confirma: lo decide quien abre la transacción."""
         db.session.delete(self)
+
+    def quitar_detalles(self, detalles: list["RequestDetail"]) -> None:
+        """Quita del pedido los detalles indicados y hace flush sin confirmar.
+
+        Args:
+            detalles: Filas de detalle que deben dejar de pertenecer al pedido.
+
+        Returns:
+            None.
+        """
+        for detalle in detalles:
+            if detalle in self.detalles:
+                self.detalles.remove(detalle)
+        db.session.flush()
+
+    def registrar_operacion(self, usuario_id: int, accion: str,
+                            detalle: dict | None = None) -> None:
+        """Agrega al historial una operación realizada sobre este pedido.
+
+        El registro queda en la sesión actual para confirmarse o revertirse
+        junto con la transacción que abrió el service.
+
+        Args:
+            usuario_id: Identificador del usuario que realizó la operación.
+            accion: Acción de auditoría, por ejemplo ``crear`` o ``eliminar``.
+            detalle: Información complementaria serializable de la operación.
+
+        Returns:
+            None.
+        """
+        OperationHistory.registrar(
+            usuario_id=usuario_id,
+            entidad="pedido",
+            entidad_id=self.id,
+            accion=accion,
+            detalle=detalle,
+        )
 
     # ------------------------------------------------------------------
     # Búsquedas por clave (un solo pedido)
@@ -487,25 +525,6 @@ class RequestDetail(db.Model):
     # ------------------------------------------------------------------
     # Consultas para clasificar por cupo (Regular / Excepción)
     # ------------------------------------------------------------------
-
-    @classmethod
-    def contar_con_condicion(cls, sector_id: int, fecha, tipo_comida_id: int,
-                             condicion: str,
-                             excluir_pedido_id: int | None = None) -> int:
-        """Cuenta los detalles del sector, fecha y comida con esa condición."""
-        stmt = (
-            db.select(db.func.count(cls.id))
-            .join(Request, Request.id == cls.pedido_id)
-            .where(
-                Request.sector_id == sector_id,
-                Request.fecha == fecha,
-                cls.tipo_comida_id == tipo_comida_id,
-                cls.condicion.has(nombre=condicion),
-            )
-        )
-        if excluir_pedido_id is not None:
-            stmt = stmt.where(Request.id != excluir_pedido_id)
-        return int(db.session.scalar(stmt) or 0)
 
     @classmethod
     def comidas_asignadas(cls, tipo_comida_id: int, fechas, persona_ids,

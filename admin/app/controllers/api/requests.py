@@ -324,10 +324,6 @@ def borrar_pedido(request_id):
     if error is not None:
         return error
     try:
-        servicio.exigir_pedido_modificable(sector_id, request_id)
-    except ErrorPedido as error:
-        return _traducir_error(error)
-    try:
         servicio.eliminar_pedido(g.current_user, sector_id, request_id)
     except ErrorPedido as error:
         return _traducir_error(error)

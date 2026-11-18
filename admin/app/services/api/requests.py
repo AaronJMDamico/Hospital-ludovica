@@ -15,7 +15,6 @@ from app.database.models import (
     Staff,
 )
 from app.database.transaction import transaccion
-from app.services.audit import registrar_operacion
 from app.services.api.authorizations import ZONA_NEGOCIO
 from app.services.settings.configuration import obtener_ajustes
 from app.utils.api.decorators import MENSAJE_PERMISO
@@ -283,13 +282,21 @@ def _expandir_fechas(periodicidad, fecha_inicio, fecha_fin):
     ]
 
 
-def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None,
-                    menus_guardados=None):
+def _crear_detalles(pedido, items, personal, comidas):
     """Crea los detalles con condición según el cupo vigente ya bloqueado.
 
     Por cada tipo de comida, las primeras personas hasta cubrir el cupo
     quedan Regular y el resto Excepción. El menú se toma de la ficha de
-    la persona (o del detalle anterior al editar).
+    la persona, ya que esta función solo se usa para pedidos nuevos.
+
+    Args:
+        pedido: Pedido que recibirá los detalles.
+        items: Nominaciones solicitadas.
+        personal: Personal validado indexado por identificador.
+        comidas: Tipos de comida validados indexados por nombre.
+
+    Returns:
+        None. Delega la persistencia de los detalles al modelo ``Request``.
     """
     condiciones = {
         CONDICION_REGULAR: _condicion(CONDICION_REGULAR),
@@ -297,32 +304,23 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None,
     }
     capacidades = _capacidades_bloqueadas(pedido.sector_id, comidas)
     usados_por_comida = {}
+    solicitudes = []
     for item in items:
         persona = personal[item["persona_id"]]
         comida = comidas[item["tipo_comida"]]
-        if comida.id not in usados_por_comida:
-            usados_por_comida[comida.id] = RequestDetail.contar_con_condicion(
-                pedido.sector_id, pedido.fecha, comida.id,
-                CONDICION_REGULAR, excluye_pedido_id,
-            )
+        usados_por_comida.setdefault(comida.id, 0)
 
         regular = usados_por_comida[comida.id] < capacidades[comida.id]
         condicion = condiciones[CONDICION_REGULAR if regular else CONDICION_EXCEPCION]
-        tipo_menu_id = (
-            menus_guardados.get((persona.id, comida.id), persona.tipo_menu_id)
-            if menus_guardados is not None
-            else persona.tipo_menu_id
-        )
-        pedido.detalles.append(
-            RequestDetail(
-                persona_id=persona.id,
-                tipo_comida_id=comida.id,
-                tipo_menu_id=tipo_menu_id,
-                condicion_id=condicion.id,
-            )
-        )
+        solicitudes.append({
+            "persona_id": persona.id,
+            "tipo_comida_id": comida.id,
+            "tipo_menu_id": persona.tipo_menu_id,
+            "condicion_id": condicion.id,
+        })
         if regular:
             usados_por_comida[comida.id] += 1
+    pedido.agregar_detalles(solicitudes)
 
 
 def _recalcular_condiciones(pedido, detalles_ordenados, comidas):
@@ -520,8 +518,8 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
                 pedido = Request.crear(fecha, sector_id, estado.id, actor.id)
                 _crear_detalles(pedido, items, personal, comidas)
                 pedidos.append(pedido)
-                registrar_operacion(
-                    actor.id, "pedido", pedido.id, "crear",
+                pedido.registrar_operacion(
+                    actor.id, "crear",
                     {"fecha": fecha.isoformat(), "cantidad_detalles": len(items)},
                 )
     except IntegrityError as exc:
@@ -565,26 +563,6 @@ def _pedido_bloqueado_del_sector(sector_id, pedido_id):
         raise ErrorPedido(404, "El pedido no existe.")
     if pedido.sector_id != sector_id:
         raise ErrorPedido(403, MENSAJE_PERMISO)
-    return pedido
-
-
-def exigir_pedido_modificable(sector_id, pedido_id):
-    """Exige que el pedido exista, sea del sector y esté Confirmado.
-
-    Args:
-        sector_id: Identificador del sector autenticado.
-        pedido_id: Identificador del pedido que se valida.
-
-    Returns:
-        El pedido bloqueado que puede modificarse o eliminarse.
-
-    Raises:
-        ErrorPedido: Si no existe (404), es de otro sector (403) o su estado
-            no permite modificarlo (409).
-    """
-    pedido = _pedido_bloqueado_del_sector(sector_id, pedido_id)
-    if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
-        raise ErrorPedido(409, "El pedido ya fue autorizado o rechazado.")
     return pedido
 
 
@@ -651,24 +629,25 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
         if (detalle.persona_id, detalle.tipo_comida_id) in claves_deseadas
     ]
     nuevos = []
+    detalles_a_quitar = [
+        detalle for detalle in detalles_existentes
+        if (detalle.persona_id, detalle.tipo_comida_id) not in claves_deseadas
+    ]
     try:
         with transaccion():
-            for detalle in detalles_existentes:
-                clave = (detalle.persona_id, detalle.tipo_comida_id)
-                if clave not in claves_deseadas:
-                    pedido.detalles.remove(detalle)
+            pedido.quitar_detalles(detalles_a_quitar)
+            solicitudes_nuevas = []
             for item in items:
                 persona_id = item["persona_id"]
                 comida_id = comidas[item["tipo_comida"]].id
                 if (persona_id, comida_id) in por_clave:
                     continue
-                detalle = RequestDetail(
-                    persona_id=persona_id,
-                    tipo_comida_id=comida_id,
-                    tipo_menu_id=personal[persona_id].tipo_menu_id,
-                )
-                pedido.detalles.append(detalle)
-                nuevos.append(detalle)
+                solicitudes_nuevas.append({
+                    "persona_id": persona_id,
+                    "tipo_comida_id": comida_id,
+                    "tipo_menu_id": personal[persona_id].tipo_menu_id,
+                })
+            nuevos = pedido.agregar_detalles(solicitudes_nuevas)
             _recalcular_condiciones(
                 pedido,
                 [*conservados, *nuevos],
@@ -680,12 +659,12 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
                 .astimezone(timezone.utc)
                 .replace(tzinfo=None)
             )
-            registrar_operacion(
-                actor.id, "pedido", pedido.id, "actualizar",
+            pedido.registrar_operacion(
+                actor.id, "actualizar",
                 {
                     "fecha": pedido.fecha.isoformat(),
                     "detalles_anteriores": anteriores,
-                    "cantidad_detalles_nuevos": len(items),
+                    "cantidad_detalles_nuevos": len(nuevos),
                 },
             )
     except IntegrityError as exc:
@@ -696,10 +675,21 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
 
 
 def eliminar_pedido(actor, sector_id, pedido_id):
-    """Elimina un pedido confirmado de forma transaccional y auditada."""
-    pedido = Request.find_by_id_locked(pedido_id, sector_id)
-    if pedido is None:
-        raise ErrorPedido(404, "El pedido no existe.")
+    """Elimina un pedido confirmado de forma transaccional y auditada.
+
+    Args:
+        actor: Usuario autenticado que elimina el pedido.
+        sector_id: Sector obtenido del usuario autenticado.
+        pedido_id: Identificador del pedido que se elimina.
+
+    Returns:
+        None.
+
+    Raises:
+        ErrorPedido: Si el pedido falta, pertenece a otro sector, no está
+            Confirmado o venció su fecha de corte.
+    """
+    pedido = _pedido_bloqueado_del_sector(sector_id, pedido_id)
     if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
         raise ErrorPedido(
             409, "Solo se pueden eliminar pedidos en estado Confirmado."
@@ -707,8 +697,8 @@ def eliminar_pedido(actor, sector_id, pedido_id):
     _validar_fechas_habilitadas([pedido.fecha])
     fecha = pedido.fecha.isoformat()
     with transaccion():
-        registrar_operacion(
-            actor.id, "pedido", pedido.id, "eliminar",
+        pedido.registrar_operacion(
+            actor.id, "eliminar",
             {
                 "sector_id": pedido.sector_id,
                 "fecha": fecha,
