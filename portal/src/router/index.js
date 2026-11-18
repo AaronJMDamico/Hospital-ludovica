@@ -13,7 +13,6 @@ import ReportesView from '../reports/views/ReportesView.vue'
 import ResidentLunchesView from '../resident-lunches/views/ResidentLunchesView.vue'
 import RequestBuilderView from '../request/views/RequestBuilderView.vue'
 import RequestDetailView from '../request/views/RequestDetailView.vue'
-import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
 import RequestHistoryView from '../request/views/RequestHistoryView.vue'
 import {
   RUTA_DETALLE_PEDIDO,
@@ -76,7 +75,7 @@ const router = createRouter({
         {
           path: RUTA_EDICION_PEDIDO.path,
           name: RUTA_EDICION_PEDIDO.nombre,
-          component: RequestEditPlaceholderView,
+          component: RequestBuilderView,
           meta: {
             roles: [roles.jefeServicio],
             titulo: 'Editar pedido',

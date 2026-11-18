@@ -1,20 +1,69 @@
 <script setup>
 /** Presenta el borrador de comidas del sector y permite incorporar Residentes. */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import EmptyState from '@/components/alert/EmptyState.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
+import RequestStatusBadge from '@/request/components/RequestStatusBadge.vue'
 import { COMIDAS_PEDIDO } from '@/request/constants'
-import { rutaEdicionPedido } from '@/request/routes'
-import { crearFechaLocal, formatearFecha, obtenerDiaSemanaCorto } from '@/request/dates'
+import { esIdPedidoValido } from '@/request/detail'
+import { rutaDetallePedido, rutaEdicionPedido, rutaHistorialPedidos } from '@/request/routes'
+import {
+  crearFechaLocal,
+  evaluarModificacionPedido,
+  formatearFecha,
+  formatearFechaHora,
+  obtenerDiaSemanaCorto,
+} from '@/request/dates'
 import { useAuthStore } from '@/stores/auth'
 import { useConfigurationStore } from '@/stores/configuration'
+import { useRequestDetailStore } from '@/stores/requestDetail'
 import { useRequestStore } from '@/stores/request'
 
+const route = useRoute()
+const router = useRouter()
 const requestStore = useRequestStore()
+const detailStore = useRequestDetailStore()
 const authStore = useAuthStore()
 const configurationStore = useConfigurationStore()
+const modoEdicion = computed(() => route.name === 'request-edit')
+const idPedidoValido = computed(() => esIdPedidoValido(route.params.id))
+const idEdicionInicializado = ref(null)
+const ahoraEdicion = ref(new Date())
+const edicionPermitidaAlEntrar = ref(false)
+const cargandoEdicion = ref(false)
+const errorCargaEdicion = computed(() =>
+  detailStore.error || requestStore.errorPersonal || requestStore.errorCupos,
+)
+const pedidoNoEncontrado = computed(() =>
+  modoEdicion.value && (!idPedidoValido.value || detailStore.error?.status === 404),
+)
+const pedidoProhibido = computed(() => modoEdicion.value && detailStore.error?.status === 403)
+const pedidoElegibilidad = computed(() => evaluarModificacionPedido(
+  detailStore.pedido,
+  ahoraEdicion.value,
+  configurationStore.configuracion ? configurationStore.horarioCorte : undefined,
+))
+const fechaLimiteEdicion = computed(() => pedidoElegibilidad.value.limite
+  ? formatearFechaHora(pedidoElegibilidad.value.limite.toISOString())
+  : '')
+const mensajePedidoNoEditable = computed(() => {
+  if (pedidoElegibilidad.value.motivo === 'estado') {
+    return 'Solo se pueden modificar pedidos confirmados.'
+  }
+  if (pedidoElegibilidad.value.motivo === 'corte') {
+    return `El horario de corte venció el ${fechaLimiteEdicion.value}.`
+  }
+  return ''
+})
+const bloqueoInicialEdicion = computed(() =>
+  modoEdicion.value &&
+  idEdicionInicializado.value === Number(route.params.id) &&
+  !pedidoElegibilidad.value.permitido &&
+  !edicionPermitidaAlEntrar.value,
+)
+let secuenciaCargaEdicion = 0
 const comidas = COMIDAS_PEDIDO
 const textoBusqueda = ref('')
 const tituloResultadoRef = ref(null)
@@ -167,6 +216,8 @@ const detallesErrorApi = computed(() =>
     : presentarDetallesApi(null),
 )
 
+const resumenCambiosEdicion = computed(() => requestStore.resumenDeCambios)
+
 /** Devuelve el nombre que se muestra en filas y etiquetas de controles. */
 function nombreCompleto(persona) {
   return `${persona.apellido}, ${persona.nombre}`
@@ -218,10 +269,34 @@ function cambiarPaginaResidentes(pagina) {
   return requestStore.buscarResidentes(textoBusqueda.value, pagina)
 }
 
-/** Confirma la carga y borra el texto local de búsqueda si tuvo éxito. */
+/** Confirma la carga o guarda la edición y borra la búsqueda al registrar. */
 async function confirmarPedido() {
+  if (modoEdicion.value) return guardarCambiosEdicion()
   const respuesta = await requestStore.confirmarPedido()
   if (respuesta) textoBusqueda.value = ''
+}
+
+/** Guarda los cambios y actualiza el detalle antes de navegar a su ficha. */
+async function guardarCambiosEdicion() {
+  if (!requestStore.puedeGuardarEdicion || !pedidoElegibilidad.value.permitido) return
+  const id = requestStore.pedidoId
+  const respuesta = await requestStore.guardarEdicion()
+  if (respuesta) {
+    await detailStore.cargar(id, { forzar: true })
+    authStore.mostrarAviso('Pedido actualizado.', 'success')
+    await router.push(rutaDetallePedido(id))
+    return
+  }
+
+  const error = requestStore.errorEnvio
+  if (error?.status === 409 && requestStore.conflictoSolicitud?.tipo !== 'residentes') {
+    requestStore.salirDeEdicion()
+    await detailStore.cargar(id, { forzar: true })
+    authStore.mostrarAviso(error.message, 'error')
+    await router.push(rutaDetallePedido(id))
+  } else if (requestStore.conflictoSolicitud?.tipo === 'residentes') {
+    await detailStore.cargar(id, { forzar: true })
+  }
 }
 
 /** Lleva el foco al resultado recién registrado para anunciarlo a quien confirmó.
@@ -260,15 +335,95 @@ watch(textoBusqueda, (valor) => {
   }, debounceMs)
 })
 
-onMounted(() => {
-  requestStore.actualizarAhora()
+/** Carga el detalle y los catálogos antes de sembrar el borrador de edición.
+ *
+ * @param {{forzar?: boolean}} [opciones] Fuerza una recarga del pedido ante un reintento.
+ * @returns {Promise<void>} Se resuelve al preparar la vista o registrar un error.
+ */
+async function prepararEdicion({ forzar = false } = {}) {
+  if (!modoEdicion.value) return
+  if (!idPedidoValido.value) {
+    secuenciaCargaEdicion += 1
+    idEdicionInicializado.value = null
+    cargandoEdicion.value = false
+    detailStore.limpiar()
+    requestStore.salirDeEdicion()
+    return
+  }
+
+  const id = Number(route.params.id)
+  if (!forzar && idEdicionInicializado.value === id) return
+  const secuencia = ++secuenciaCargaEdicion
+  idEdicionInicializado.value = null
+  requestStore.salirDeEdicion()
+  cargandoEdicion.value = true
+
+  try {
+    await Promise.all([
+      detailStore.cargar(id, { forzar }),
+      requestStore.cargarDatosIniciales(),
+      requestStore.cargarCupos(),
+      requestStore.cargarTiposMenu(),
+    ])
+    if (secuencia !== secuenciaCargaEdicion || route.name !== 'request-edit') return
+    if (
+      detailStore.pedido?.id === id &&
+      !detailStore.error &&
+      !requestStore.errorPersonal &&
+      !requestStore.errorCupos
+    ) {
+      requestStore.cargarParaEdicion(detailStore.pedido)
+      edicionPermitidaAlEntrar.value = pedidoElegibilidad.value.permitido
+      idEdicionInicializado.value = id
+    }
+  } finally {
+    if (secuencia === secuenciaCargaEdicion) cargandoEdicion.value = false
+  }
+}
+
+/** Reintenta la carga del pedido, del personal y de los cupos.
+ *
+ * @returns {Promise<void>} Se resuelve al finalizar el reintento.
+ */
+function reintentarCargaEdicion() {
+  return prepararEdicion({ forzar: true })
+}
+
+/** Inicia las consultas originales del modo de carga sin alterar su flujo.
+ *
+ * @returns {void} No devuelve ningún valor.
+ */
+function iniciarModoCarga() {
+  if (requestStore.modoEdicion) requestStore.salirDeEdicion()
   void requestStore.cargarDatosIniciales()
   void requestStore.cargarCupos()
   void requestStore.cargarTiposMenu()
-  temporizadorReloj = setInterval(() => requestStore.actualizarAhora(), 45000)
+}
+
+watch(
+  () => [route.name, route.params.id],
+  ([nombreRuta], [nombreAnterior]) => {
+    if (nombreAnterior === 'request-edit' && nombreRuta !== 'request-edit') {
+      secuenciaCargaEdicion += 1
+      idEdicionInicializado.value = null
+      requestStore.salirDeEdicion()
+    }
+    if (nombreRuta === 'request-edit') void prepararEdicion()
+    else if (nombreRuta === 'jefe-pedidos' && nombreAnterior !== 'jefe-pedidos') iniciarModoCarga()
+  },
+)
+onMounted(() => {
+  requestStore.actualizarAhora()
+  if (modoEdicion.value) void prepararEdicion()
+  else iniciarModoCarga()
+  temporizadorReloj = setInterval(() => {
+    requestStore.actualizarAhora()
+    ahoraEdicion.value = new Date()
+  }, 45000)
 })
 
 onUnmounted(() => {
+  if (requestStore.modoEdicion) requestStore.salirDeEdicion()
   if (temporizadorBusqueda) clearTimeout(temporizadorBusqueda)
   if (temporizadorReloj) clearInterval(temporizadorReloj)
   requestStore.limpiarBusquedaResidentes()
@@ -280,7 +435,38 @@ onUnmounted(() => {
     class="mx-auto grid w-full max-w-360 gap-5 sm:gap-6"
     aria-labelledby="titulo-carga-pedidos"
   >
-    <header class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+    <section v-if="modoEdicion && (cargandoEdicion || (idPedidoValido && !errorCargaEdicion && idEdicionInicializado !== Number(route.params.id)))" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-live="polite">
+      <LoadingSpinner etiqueta="Cargando el pedido y los datos del sector…" />
+    </section>
+    <section v-else-if="pedidoNoEncontrado" class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" role="status" aria-labelledby="titulo-edicion-no-encontrada">
+      <div class="grid gap-2">
+        <h2 id="titulo-edicion-no-encontrada" class="m-0 text-xl font-bold text-slate-950">El pedido no existe</h2>
+        <p class="m-0 text-sm text-slate-700">{{ idPedidoValido ? 'Puede que se haya eliminado o que el enlace no sea correcto.' : 'El identificador del pedido no es válido.' }}</p>
+      </div>
+      <RouterLink :to="rutaHistorialPedidos()" class="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Volver al historial</RouterLink>
+    </section>
+    <section v-else-if="pedidoProhibido" class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" role="alert" aria-labelledby="titulo-edicion-prohibida">
+      <div class="grid gap-2">
+        <h2 id="titulo-edicion-prohibida" class="m-0 text-xl font-bold text-slate-950">Acceso denegado</h2>
+        <p class="m-0 text-sm text-slate-700">{{ detailStore.error?.message || 'No tenés permiso para consultar este pedido.' }}</p>
+      </div>
+      <RouterLink :to="rutaHistorialPedidos()" class="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Volver al historial</RouterLink>
+    </section>
+    <section v-else-if="modoEdicion && errorCargaEdicion" class="grid gap-3">
+      <ApiErrorNotice :error="errorCargaEdicion" :accion-reintentar="reintentarCargaEdicion" siempre-reintentar />
+      <RouterLink :to="rutaHistorialPedidos()" class="inline-flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold text-blue-800 underline">Volver al historial</RouterLink>
+    </section>
+    <template v-if="!modoEdicion || idEdicionInicializado === Number(route.params.id)">
+    <section
+      v-if="bloqueoInicialEdicion"
+      class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+      role="status"
+      aria-live="polite"
+    >
+      <p class="m-0 text-sm font-medium text-slate-800">{{ mensajePedidoNoEditable }}</p>
+      <RouterLink :to="rutaDetallePedido(requestStore.pedidoId)" class="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Volver al pedido</RouterLink>
+    </section>
+    <header v-if="!modoEdicion || !bloqueoInicialEdicion" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
       <div
         class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"
       >
@@ -289,9 +475,9 @@ onUnmounted(() => {
             Jefe de Servicio
           </p>
           <h1 id="titulo-carga-pedidos" class="text-2xl font-bold text-slate-950 sm:text-3xl">
-            Carga de pedidos
+            {{ modoEdicion ? `Editar pedido del ${obtenerDiaSemanaCorto(requestStore.fechaPedido)} ${formatearFecha(requestStore.fechaPedido)}` : 'Carga de pedidos' }}
           </h1>
-          <p class="mt-2 text-sm text-slate-600">
+          <p v-if="!modoEdicion" class="mt-2 text-sm text-slate-600">
             Seleccioná las comidas de cada persona del sector. El sector se toma de tu sesión.
           </p>
         </div>
@@ -301,11 +487,17 @@ onUnmounted(() => {
         >
           Sector: {{ sectorNombre }}
         </span>
+        <div v-if="modoEdicion" class="mt-3 flex flex-wrap items-center gap-3">
+          <RequestStatusBadge :estado="detailStore.pedido?.estado" />
+          <p v-if="pedidoElegibilidad.permitido && fechaLimiteEdicion" class="m-0 text-sm font-medium text-slate-700">
+            Podés modificarlo hasta el {{ fechaLimiteEdicion }}.
+          </p>
+        </div>
       </div>
     </header>
 
     <section
-      v-if="requestStore.conflictoSolicitud"
+      v-if="requestStore.conflictoSolicitud && (!modoEdicion || requestStore.conflictoSolicitud.tipo === 'residentes')"
       class="grid gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800 shadow-sm sm:p-5"
       role="alert"
       aria-live="polite"
@@ -370,12 +562,12 @@ onUnmounted(() => {
             {{ formatearFecha(fila.fecha) }} ya está asignada en {{ fila.sector.nombre }}.
           </li>
         </ul>
-        <p class="text-sm text-red-900">Quitá esas comidas de la selección y confirmá de nuevo.</p>
+        <p class="text-sm text-red-900">{{ modoEdicion ? 'Quitá esas comidas del pedido y guardá de nuevo.' : 'Quitá esas comidas de la selección y confirmá de nuevo.' }}</p>
       </template>
     </section>
 
     <section
-      v-if="requestStore.resultadoDefinitivo"
+      v-if="!modoEdicion && requestStore.resultadoDefinitivo"
       class="grid gap-4 rounded-2xl border border-blue-200 bg-white p-5 shadow-sm sm:p-6"
       role="status"
       aria-live="polite"
@@ -472,7 +664,7 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <div class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(19rem,0.9fr)] xl:items-start">
+    <div v-if="(!modoEdicion || idEdicionInicializado === Number(route.params.id)) && (!modoEdicion || !bloqueoInicialEdicion)" class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(19rem,0.9fr)] xl:items-start">
       <aside
         class="contents xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:row-span-2 xl:flex xl:max-h-[calc(100vh-2rem)] xl:flex-col xl:self-start xl:overflow-hidden xl:rounded-2xl xl:border xl:border-slate-200 xl:bg-white xl:p-4 xl:shadow-sm"
       >
@@ -480,13 +672,13 @@ onUnmounted(() => {
           class="order-1 min-w-0 xl:order-0 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overflow-x-hidden"
           tabindex="0"
           role="region"
-          aria-label="Período, cupo y días del pedido; área desplazable"
+          :aria-label="modoEdicion ? 'Cupo del pedido; área desplazable' : 'Período, cupo y días del pedido; área desplazable'"
         >
           <div class="grid min-w-0 content-start gap-4">
             <div
               class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
             >
-              <section class="grid gap-4 xl:order-1" aria-labelledby="titulo-periodo">
+              <section v-if="!modoEdicion" class="grid gap-4 xl:order-1" aria-labelledby="titulo-periodo">
                 <div>
                   <h2 id="titulo-periodo" class="text-xl font-bold text-slate-950">
                     Período del pedido
@@ -617,7 +809,7 @@ onUnmounted(() => {
               </section>
 
               <section
-                v-if="requestStore.periodicidad !== 'diaria' && requestStore.fechasPeriodo.length"
+                v-if="!modoEdicion && requestStore.periodicidad !== 'diaria' && requestStore.fechasPeriodo.length"
                 class="grid min-w-0 content-start gap-4 border-t border-slate-200 pt-4"
                 aria-labelledby="titulo-dias-periodo"
               >
@@ -738,11 +930,11 @@ onUnmounted(() => {
             >
               <div>
                 <h2 id="titulo-cupos-totales" class="text-base font-bold text-slate-950">
-                  Cupo y totales por día
+                  {{ modoEdicion ? 'Cupo y totales del pedido' : 'Cupo y totales por día' }}
                 </h2>
-                <p class="mt-1 text-sm text-slate-700">
-                  Estimación con el cupo actual. La condición definitiva la calcula el sistema al
-                  registrar el pedido. Sin cupo asignado, las solicitudes quedan como Excepción.
+          <p class="mt-1 text-sm text-slate-700">
+            {{ modoEdicion ? 'Estimación con el cupo vigente. La condición definitiva la calcula el sistema al guardar.' : 'Estimación con el cupo actual. La condición definitiva la calcula el sistema al registrar el pedido.' }}
+            Sin cupo asignado, las solicitudes quedan como Excepción.
                 </p>
               </div>
               <div v-if="requestStore.cargandoCupos" class="py-2">
@@ -860,13 +1052,13 @@ onUnmounted(() => {
         <form
           class="order-4 grid shrink-0 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:order-0 xl:rounded-none xl:border-0 xl:border-t xl:border-slate-200 xl:bg-white xl:px-0 xl:pb-0 xl:pt-4 xl:shadow-none"
           novalidate
-          aria-label="Confirmación del pedido"
+            :aria-label="modoEdicion ? 'Guardar cambios del pedido' : 'Confirmación del pedido'"
           @submit.prevent="confirmarPedido"
         >
-          <div class="grid gap-3 border-b border-slate-200 pb-4" aria-label="Resumen del pedido">
-            <h2 class="text-base font-bold text-slate-950">Resumen del pedido</h2>
+          <div class="grid gap-3 border-b border-slate-200 pb-4" :aria-label="modoEdicion ? 'Resumen de cambios' : 'Resumen del pedido'">
+            <h2 class="text-base font-bold text-slate-950">{{ modoEdicion ? 'Resumen de cambios' : 'Resumen del pedido' }}</h2>
             <dl class="grid gap-2 text-sm text-slate-700">
-              <div class="flex items-center justify-between gap-3">
+              <div v-if="!modoEdicion" class="flex items-center justify-between gap-3">
                 <dt>Días a registrar</dt>
                 <dd class="font-semibold text-slate-950">
                   {{ requestStore.fechasParaCrear.length }}
@@ -875,20 +1067,26 @@ onUnmounted(() => {
               <div class="flex items-center justify-between gap-3">
                 <dt>Solicitudes en total</dt>
                 <dd class="font-semibold text-slate-950">
-                  {{
-                    requestStore.fechasParaCrear.length * requestStore.solicitudesOrdenadas.length
-                  }}
+                  {{ modoEdicion ? requestStore.solicitudesOrdenadas.length : requestStore.fechasParaCrear.length * requestStore.solicitudesOrdenadas.length }}
                 </dd>
+              </div>
+              <div v-if="modoEdicion" class="flex items-center justify-between gap-3">
+                <dt>Cambios</dt>
+                <dd class="font-semibold text-slate-950">{{ resumenCambiosEdicion.agregadas.length }} agregadas · {{ resumenCambiosEdicion.quitadas.length }} quitadas</dd>
               </div>
             </dl>
             <button
               type="submit"
               class="min-h-12 w-full cursor-pointer rounded-xl bg-blue-800 px-5 py-3 text-base font-semibold text-white transition-colors duration-150 hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-slate-400 md:w-fit xl:w-full"
-              :disabled="!requestStore.puedeConfirmar"
+              :disabled="modoEdicion ? (!requestStore.puedeGuardarEdicion || !pedidoElegibilidad.permitido) : !requestStore.puedeConfirmar"
               :aria-busy="requestStore.enviandoPedido"
             >
-              {{ requestStore.enviandoPedido ? 'Enviando pedido…' : 'Confirmar pedido' }}
+              {{ requestStore.enviandoPedido ? (modoEdicion ? 'Guardando cambios…' : 'Enviando pedido…') : (modoEdicion ? 'Guardar cambios' : 'Confirmar pedido') }}
             </button>
+            <p v-if="modoEdicion && !pedidoElegibilidad.permitido" class="text-sm text-slate-700" role="status">{{ mensajePedidoNoEditable }}</p>
+            <p v-else-if="modoEdicion && !requestStore.solicitudesOrdenadas.length" class="text-sm text-slate-700" role="status">Para quitar todas las comidas, eliminá el pedido</p>
+            <p v-else-if="modoEdicion && !requestStore.hayCambios" class="text-sm text-slate-700" role="status">No hay cambios para guardar</p>
+            <RouterLink v-if="modoEdicion" :to="rutaDetallePedido(requestStore.pedidoId)" class="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100">Cancelar</RouterLink>
             <p
               v-if="
                 requestStore.motivoBloqueoConfirmacion &&
@@ -900,11 +1098,16 @@ onUnmounted(() => {
               {{ requestStore.motivoBloqueoConfirmacion }}
             </p>
           </div>
+          <div v-if="modoEdicion && [403, 404].includes(requestStore.errorEnvio?.status)" class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4" role="alert">
+            <p class="m-0 text-sm text-slate-800">{{ requestStore.errorEnvio.message }}</p>
+            <RouterLink :to="rutaHistorialPedidos()" class="inline-flex min-h-11 w-fit cursor-pointer items-center text-sm font-semibold text-blue-800 underline">Volver al historial</RouterLink>
+          </div>
           <ApiErrorNotice
-            v-if="requestStore.errorEnvio"
+            v-else-if="requestStore.errorEnvio"
             :error="requestStore.errorEnvio"
-            :accion-reintentar="requestStore.confirmarPedido"
+            :accion-reintentar="modoEdicion ? guardarCambiosEdicion : requestStore.confirmarPedido"
           />
+          <ul v-if="modoEdicion && detallesErrorApi.fechas.length" class="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-800" aria-label="Fechas informadas por la API"><li v-for="(fecha, indice) in detallesErrorApi.fechas" :key="`fecha-api-${indice}`">{{ fecha }}</li></ul>
           <ul
             v-if="detallesErrorApi.avisos.length"
             class="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-800"
@@ -1077,7 +1280,7 @@ onUnmounted(() => {
           <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex flex-wrap items-center gap-3">
               <h2 id="titulo-borrador" class="text-xl font-bold text-slate-950">
-                Personas del pedido en construcción
+                {{ modoEdicion ? 'Personas del pedido' : 'Personas del pedido en construcción' }}
               </h2>
               <span
                 class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-700"
@@ -1193,7 +1396,8 @@ onUnmounted(() => {
                     >
                       <th scope="row" class="px-3 py-3 font-semibold text-slate-950">
                         <span class="block wrap-break-word">{{ nombreCompleto(persona) }}</span>
-                        <span class="mt-1 block wrap-break-word text-[13px] font-normal text-slate-600"
+                        <span v-if="modoEdicion && !persona.activo" class="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-sm font-medium text-slate-700">Persona inactiva</span>
+                        <span class="mt-1 block wrap-break-word text-sm font-normal text-slate-600"
                           >DNI {{ persona.dni }} ·
                           {{ nombreTipoPersonal(persona.tipo_personal?.nombre) }}</span
                         >
@@ -1292,6 +1496,7 @@ onUnmounted(() => {
                 >
                   <div>
                     <h3 class="font-semibold text-slate-950">{{ nombreCompleto(persona) }}</h3>
+                    <span v-if="modoEdicion && !persona.activo" class="mt-1 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-sm font-medium text-slate-700">Persona inactiva</span>
                     <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
                       <p>DNI: {{ persona.dni }}</p>
                       <p>
@@ -1378,6 +1583,7 @@ onUnmounted(() => {
       </section>
 
       <section
+        v-if="!modoEdicion"
         class="order-3 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-start-1 xl:row-start-2"
         aria-labelledby="titulo-vista-previa"
       >
@@ -1484,5 +1690,6 @@ onUnmounted(() => {
         </template>
       </section>
     </div>
+    </template>
   </section>
 </template>
