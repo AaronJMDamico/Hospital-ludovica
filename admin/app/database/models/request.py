@@ -5,6 +5,7 @@ from sqlalchemy import Date, and_, case, cast, func
 from sqlalchemy.orm import selectinload
 
 from app.database.models.catalogues import FoodType, MenuType, RequestState
+from app.database.models.history import OperationHistory
 from app.database.models.sector import Sector
 from app.extensions import db
 
@@ -103,6 +104,43 @@ class Request(db.Model):
     def remover(self) -> None:
         """Marca el pedido para borrarse. No confirma: lo decide quien abre la transacción."""
         db.session.delete(self)
+
+    def quitar_detalles(self, detalles: list["RequestDetail"]) -> None:
+        """Quita del pedido los detalles indicados y hace flush sin confirmar.
+
+        Args:
+            detalles: Filas de detalle que deben dejar de pertenecer al pedido.
+
+        Returns:
+            None.
+        """
+        for detalle in detalles:
+            if detalle in self.detalles:
+                self.detalles.remove(detalle)
+        db.session.flush()
+
+    def registrar_operacion(self, usuario_id: int, accion: str,
+                            detalle: dict | None = None) -> None:
+        """Agrega al historial una operación realizada sobre este pedido.
+
+        El registro queda en la sesión actual para confirmarse o revertirse
+        junto con la transacción que abrió el service.
+
+        Args:
+            usuario_id: Identificador del usuario que realizó la operación.
+            accion: Acción de auditoría, por ejemplo ``crear`` o ``eliminar``.
+            detalle: Información complementaria serializable de la operación.
+
+        Returns:
+            None.
+        """
+        OperationHistory.registrar(
+            usuario_id=usuario_id,
+            entidad="pedido",
+            entidad_id=self.id,
+            accion=accion,
+            detalle=detalle,
+        )
 
     # ------------------------------------------------------------------
     # Búsquedas por clave (un solo pedido)
@@ -253,7 +291,21 @@ class Request(db.Model):
 
     @classmethod
     def condiciones_filtro(cls, sector_id: int, filtros: dict) -> list:
-        """Condiciones WHERE comunes al listado y al resumen de pedidos."""
+        """Construye condiciones comunes al listado y al resumen de pedidos.
+
+        Los filtros de comida y menú se aplican a un único detalle para que
+        un pedido solo coincida cuando una misma solicitud satisface ambos.
+
+        Args:
+            sector_id: Sector autenticado que delimita los pedidos.
+            filtros: Filtros normalizados de fecha, comida, menú y estado.
+
+        Returns:
+            Lista de expresiones SQLAlchemy para la cláusula WHERE.
+
+        Raises:
+            No lanza excepciones.
+        """
         condiciones = [cls.sector_id == sector_id]
         if filtros.get("fecha_inicio") is not None:
             condiciones.append(cls.fecha >= filtros["fecha_inicio"])
@@ -261,12 +313,17 @@ class Request(db.Model):
             condiciones.append(cls.fecha <= filtros["fecha_fin"])
         if filtros.get("estado") is not None:
             condiciones.append(cls.estado_pedido.has(nombre=filtros["estado"]))
+        filtros_detalle = []
         if filtros.get("tipo_comida") is not None:
-            condiciones.append(cls.detalles.any(
-                RequestDetail.tipo_comida.has(nombre=filtros["tipo_comida"])))
+            filtros_detalle.append(
+                RequestDetail.tipo_comida.has(nombre=filtros["tipo_comida"])
+            )
         if filtros.get("tipo_menu") is not None:
-            condiciones.append(cls.detalles.any(
-                RequestDetail.tipo_menu.has(nombre=filtros["tipo_menu"])))
+            filtros_detalle.append(
+                RequestDetail.tipo_menu.has(nombre=filtros["tipo_menu"])
+            )
+        if filtros_detalle:
+            condiciones.append(cls.detalles.any(and_(*filtros_detalle)))
         return condiciones
 
     @classmethod
@@ -470,25 +527,6 @@ class RequestDetail(db.Model):
     # ------------------------------------------------------------------
 
     @classmethod
-    def contar_con_condicion(cls, sector_id: int, fecha, tipo_comida_id: int,
-                             condicion: str,
-                             excluir_pedido_id: int | None = None) -> int:
-        """Cuenta los detalles del sector, fecha y comida con esa condición."""
-        stmt = (
-            db.select(db.func.count(cls.id))
-            .join(Request, Request.id == cls.pedido_id)
-            .where(
-                Request.sector_id == sector_id,
-                Request.fecha == fecha,
-                cls.tipo_comida_id == tipo_comida_id,
-                cls.condicion.has(nombre=condicion),
-            )
-        )
-        if excluir_pedido_id is not None:
-            stmt = stmt.where(Request.id != excluir_pedido_id)
-        return int(db.session.scalar(stmt) or 0)
-
-    @classmethod
     def comidas_asignadas(cls, tipo_comida_id: int, fechas, persona_ids,
                           excluir_estado: str) -> dict:
         """``{(persona_id, fecha): nombre_del_sector}`` de comidas ya asignadas.
@@ -518,7 +556,18 @@ class RequestDetail(db.Model):
 
     @classmethod
     def conteo_por_comida(cls, sector_id: int, filtros: dict) -> list:
-        """Filas (comida, cantidad de solicitudes) dentro del filtro."""
+        """Cuenta nominaciones por comida que cumplen los filtros de detalle.
+
+        Args:
+            sector_id: Sector autenticado que delimita los pedidos.
+            filtros: Filtros normalizados aplicados al listado.
+
+        Returns:
+            Filas con el nombre de comida y la cantidad de solicitudes.
+
+        Raises:
+            No lanza excepciones.
+        """
         stmt = (
             db.select(FoodType.nombre, db.func.count(cls.id))
             .join(cls, cls.tipo_comida_id == FoodType.id)
@@ -528,6 +577,10 @@ class RequestDetail(db.Model):
         )
         if filtros.get("tipo_comida") is not None:
             stmt = stmt.where(FoodType.nombre == filtros["tipo_comida"])
+        if filtros.get("tipo_menu") is not None:
+            stmt = stmt.where(
+                cls.tipo_menu.has(nombre=filtros["tipo_menu"])
+            )
         return db.session.execute(stmt).all()
 
     # ------------------------------------------------------------------

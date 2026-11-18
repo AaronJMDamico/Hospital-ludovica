@@ -13,8 +13,13 @@ import SummariesView from '../summaries/views/SummariesView.vue'
 import ReportesView from '../reports/views/ReportesView.vue'
 import ResidentLunchesView from '../resident-lunches/views/ResidentLunchesView.vue'
 import RequestBuilderView from '../request/views/RequestBuilderView.vue'
-import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
-import { RUTA_EDICION_PEDIDO } from '../request/routes'
+import RequestDetailView from '../request/views/RequestDetailView.vue'
+import RequestHistoryView from '../request/views/RequestHistoryView.vue'
+import {
+  RUTA_DETALLE_PEDIDO,
+  RUTA_EDICION_PEDIDO,
+  RUTA_HISTORIAL_PEDIDOS,
+} from '../request/routes'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -59,9 +64,19 @@ const router = createRouter({
           },
         },
         {
+          path: RUTA_HISTORIAL_PEDIDOS.path,
+          name: RUTA_HISTORIAL_PEDIDOS.nombre,
+          component: RequestHistoryView,
+          meta: {
+            roles: [roles.jefeServicio],
+            menu: { label: 'Historial de pedidos', orden: 3 },
+            titulo: 'Historial de pedidos',
+          },
+        },
+        {
           path: RUTA_EDICION_PEDIDO.path,
           name: RUTA_EDICION_PEDIDO.nombre,
-          component: RequestEditPlaceholderView,
+          component: RequestBuilderView,
           meta: {
             roles: [roles.jefeServicio],
             titulo: 'Editar pedido',
@@ -73,8 +88,17 @@ const router = createRouter({
           component: SectorPersonnelView,
           meta: {
             roles: [roles.jefeServicio],
-            menu: { label: 'Personal del sector', orden: 3 },
+            menu: { label: 'Personal del sector', orden: 4 },
             titulo: 'Personal del sector',
+          },
+        },
+        {
+          path: RUTA_DETALLE_PEDIDO.path,
+          name: RUTA_DETALLE_PEDIDO.nombre,
+          component: RequestDetailView,
+          meta: {
+            roles: [roles.jefeServicio],
+            titulo: 'Detalle del pedido',
           },
         },
         {

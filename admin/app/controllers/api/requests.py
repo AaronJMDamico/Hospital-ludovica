@@ -179,11 +179,27 @@ def _sector_jefe():
 @token_required
 @api_permission_required("pedido_index")
 def listar_pedidos():
-    """Lista solo los pedidos del sector asociado al Jefe autenticado."""
+    """Lista los pedidos filtrados del sector del Jefe autenticado.
+
+    Args:
+        No recibe argumentos; obtiene los filtros del request actual.
+
+    Returns:
+        Respuesta JSON paginada con su resumen, o un error de API.
+
+    Raises:
+        No propaga errores de dominio.
+    """
     sector_id, error = _sector_jefe()
     if error is not None:
         return error
     filtros, errores = validar_filtros_pedidos(request.args)
+    if not errores and filtros["tipo_menu"] is not None:
+        nombre_menu = servicio.resolver_tipo_menu_filtro(filtros["tipo_menu"])
+        if nombre_menu is None:
+            errores["tipo_menu"] = "El tipo de menú indicado no existe."
+        else:
+            filtros["tipo_menu"] = nombre_menu
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
 
@@ -307,10 +323,6 @@ def borrar_pedido(request_id):
     sector_id, error = _sector_jefe()
     if error is not None:
         return error
-    try:
-        servicio.exigir_pedido_modificable(sector_id, request_id)
-    except ErrorPedido as error:
-        return _traducir_error(error)
     try:
         servicio.eliminar_pedido(g.current_user, sector_id, request_id)
     except ErrorPedido as error:

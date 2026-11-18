@@ -115,7 +115,7 @@ function aApiError(status, cuerpo) {
  */
 export async function request(
   path,
-  { method = 'GET', params, body, headers = {}, auth = true, responseType = 'json' } = {},
+  { method = 'GET', params, body, headers = {}, auth = true, signal, responseType = 'json' } = {},
 ) {
   const finalHeaders = { Accept: 'application/json', ...headers }
   if (body !== undefined) finalHeaders['Content-Type'] = 'application/json'
@@ -123,6 +123,12 @@ export async function request(
   if (token) finalHeaders.Authorization = `Bearer ${token}`
 
   const controller = new AbortController()
+  const cancelarPorSenalExterna = () => controller.abort()
+  if (signal?.aborted) {
+    controller.abort()
+  } else {
+    signal?.addEventListener('abort', cancelarPorSenalExterna, { once: true })
+  }
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
 
   let response
@@ -134,6 +140,7 @@ export async function request(
       signal: controller.signal,
     })
   } catch (e) {
+    if (signal?.aborted) throw e
     throw new ApiError({
       status: 0,
       tipo: 'red',
@@ -144,6 +151,7 @@ export async function request(
     })
   } finally {
     clearTimeout(timer)
+    signal?.removeEventListener('abort', cancelarPorSenalExterna)
   }
 
   if (response.ok && responseType === 'blob') return response.blob()

@@ -1,5 +1,32 @@
 /** Reglas de validación de entrada reutilizables en formularios del portal. */
 
+/** Normaliza espacios y puntos de un DNI antes de validarlo o buscarlo.
+ *
+ * @param {unknown} valor DNI o valor ingresado.
+ * @returns {string} DNI normalizado.
+ */
+export function normalizarDni(valor) {
+  return String(valor ?? '').trim().replace(/\s+/g, ' ').replaceAll('.', '')
+}
+
+/** Quita espacios laterales y colapsa espacios repetidos de un texto.
+ *
+ * @param {unknown} valor Texto ingresado.
+ * @returns {string} Texto normalizado.
+ */
+export function normalizarTexto(valor) {
+  return String(valor ?? '').trim().replace(/\s+/g, ' ')
+}
+
+/** Comprueba el formato común de un DNI argentino normalizado.
+ *
+ * @param {unknown} valor DNI normalizado.
+ * @returns {boolean} True si contiene siete u ocho dígitos.
+ */
+export function esDniValido(valor) {
+  return /^\d{7,8}$/.test(String(valor ?? '').trim())
+}
+
 /** Indica si un valor está presente después de quitar espacios. */
 export function requerido(valor) {
   return String(valor ?? '').trim() ? '' : 'Este campo es obligatorio.'
@@ -8,7 +35,38 @@ export function requerido(valor) {
 /** Valida un DNI argentino con entre siete y ocho dígitos. */
 export function validarDni(valor) {
   if (!String(valor ?? '').trim()) return ''
-  return /^\d{7,8}$/.test(String(valor).trim()) ? '' : 'Ingresá un DNI de 7 u 8 dígitos.'
+  return esDniValido(valor) ? '' : 'Ingresá un DNI de 7 u 8 dígitos.'
+}
+
+/** Valida el DNI obligatorio de una ficha de personal con su mensaje de formulario.
+ *
+ * @param {unknown} valor DNI ingresado.
+ * @returns {string} Mensaje de error o cadena vacía si es válido.
+ */
+export function validarDniPersonal(valor) {
+  const dni = normalizarDni(valor)
+  if (!dni) return 'El DNI es obligatorio.'
+  return esDniValido(dni)
+    ? ''
+    : 'El DNI debe contener solo números (7 u 8 dígitos).'
+}
+
+/** Valida nombre o apellido según las reglas compartidas del backend.
+ *
+ * @param {unknown} valor Nombre ingresado.
+ * @param {string} campo Nombre visible del campo.
+ * @returns {string} Mensaje de error o cadena vacía si es válido.
+ */
+export function validarNombre(valor, campo) {
+  const nombre = normalizarTexto(valor)
+  if (!nombre) return `El ${campo} es obligatorio.`
+  const longitud = [...nombre].length
+  if (longitud < 2 || longitud > 80) {
+    return `El ${campo} debe tener entre 2 y 80 caracteres.`
+  }
+  return /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u.test(nombre)
+    ? ''
+    : `El ${campo} solo puede contener letras, espacios, guiones y apóstrofes.`
 }
 
 /** Valida una fecha real en formato dd/mm/aaaa. */
