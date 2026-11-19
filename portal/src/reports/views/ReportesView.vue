@@ -1,20 +1,13 @@
 <script setup>
 /** Presenta indicadores y gráficos agregados para el Servicio de Alimentación. */
 import { computed, onMounted, reactive, ref } from 'vue'
-import {
-  BarElement,
-  CategoryScale,
-  Chart as ChartJS,
-  Legend,
-  LineElement,
-  LinearScale,
-  PointElement,
-  ArcElement,
-  Tooltip,
-} from 'chart.js'
-import { Bar, Doughnut, Line } from 'vue-chartjs'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import { descargarBlob } from '@/services/download'
+import ChartTableCard from '@/reports/components/ChartTableCard.vue'
+import ExportPanel from '@/reports/components/ExportPanel.vue'
+import KpiCards from '@/reports/components/KpiCards.vue'
+import LoadingState from '@/reports/components/LoadingState.vue'
+import ReportFilters from '@/reports/components/ReportFilters.vue'
 import {
   descargarResumenAutorizaciones,
   descargarResumenEntregas,
@@ -24,17 +17,6 @@ import {
   obtenerResumenEntregas,
   obtenerResumenPedidos,
 } from '@/services/summaries'
-
-ChartJS.register(
-  ArcElement,
-  BarElement,
-  CategoryScale,
-  Legend,
-  LineElement,
-  LinearScale,
-  PointElement,
-  Tooltip,
-)
 
 const filtros = reactive({
   fechaInicio: '',
@@ -109,6 +91,27 @@ const menusChart = computed(() => graficos.value.menu ?? [])
 const comidasChart = computed(() => graficos.value.comida ?? [])
 const temporalChart = computed(() => graficos.value.temporal ?? [])
 const dimensionTemporal = computed(() => filtros.periodo)
+
+const sectoresRows = computed(() => sectoresChart.value.map((fila) => ({
+  label: nombreGrupo(fila, 'sector'),
+  pedidas: fila.pedidas ?? 0,
+  entregadas: fila.entregadas ?? 0,
+})))
+const menusRows = computed(() => menusChart.value.map((fila) => ({
+  label: nombreGrupo(fila, 'tipo_menu'),
+  pedidas: fila.pedidas ?? 0,
+  entregadas: fila.entregadas ?? 0,
+})))
+const comidasRows = computed(() => comidasChart.value.map((fila) => ({
+  label: nombreGrupo(fila, 'comida'),
+  pedidas: fila.pedidas ?? 0,
+  entregadas: fila.entregadas ?? 0,
+})))
+const temporalRows = computed(() => temporalChart.value.map((fila) => ({
+  label: nombrePeriodo(fila),
+  pedidas: fila.pedidas ?? 0,
+  entregadas: fila.entregadas ?? 0,
+})))
 
 const kpis = computed(() => [
   ['Pedidas', totales.value.pedidas, 'text-blue-700'],
@@ -217,6 +220,15 @@ async function cargarCatalogos() {
   }
 }
 
+/** Sincroniza los cambios emitidos por el componente de filtros.
+ *
+ * @param {object} valores Nuevos valores del formulario.
+ * @returns {void}
+ */
+function actualizarFiltros(valores) {
+  Object.assign(filtros, valores)
+}
+
 /** Consulta únicamente resúmenes agregados; nunca descarga el detalle nominal. */
 async function cargarReportes() {
   errorCarga.value = null
@@ -279,79 +291,92 @@ onMounted(() => {
     <ApiErrorNotice :error="errorCatalogos" :accion-reintentar="cargarCatalogos" siempre-reintentar />
     <ApiErrorNotice :error="errorDescarga" />
 
-    <form class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3 lg:grid-cols-6" @submit.prevent="cargarReportes">
-      <label class="text-sm font-medium text-slate-900">Desde<input v-model="filtros.fechaInicio" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5" type="date" required></label>
-      <label class="text-sm font-medium text-slate-900">Hasta<input v-model="filtros.fechaFin" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5" type="date" required></label>
-      <label class="text-sm font-medium text-slate-900">Sector<select v-model="filtros.sector" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todos</option><option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">{{ sector.nombre }}</option></select></label>
-      <label class="text-sm font-medium text-slate-900">Comida<select v-model="filtros.comida" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todas</option><option v-for="comida in comidas" :key="comida.id" :value="String(comida.id)">{{ comida.nombre }}</option></select></label>
-      <label class="text-sm font-medium text-slate-900">Menú<select v-model="filtros.menu" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todos</option><option v-for="menu in menus" :key="menu.id" :value="String(menu.id)">{{ menu.nombre }}</option></select></label>
-      <label class="text-sm font-medium text-slate-900">Estado<select v-model="filtros.estado" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="">Todos</option><option value="Confirmado">Confirmado</option><option value="Autorizado">Autorizado</option><option value="Rechazado">Rechazado</option></select></label>
-      <label class="text-sm font-medium text-slate-900">Condición<select v-model="filtros.condicion" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="todas">Todas</option><option value="regular">Regular</option><option value="excepcion">Excepción</option></select></label>
-      <label class="text-sm font-medium text-slate-900">Agrupar evolución<select v-model="filtros.periodo" class="mt-1.5 w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5"><option value="dia">Día</option><option value="semana">Semana</option><option value="mes">Mes</option></select></label>
-      <button class="min-h-11 cursor-pointer rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-60 md:col-span-3 lg:col-span-6" type="submit" :disabled="cargando">{{ cargando ? 'Consultando…' : 'Aplicar filtros' }}</button>
-    </form>
+    <ReportFilters
+      :model-value="filtros"
+      :sectores="sectores"
+      :tipos-comida="comidas"
+      :tipos-menu="menus"
+      :cargando="cargando"
+      @update:model-value="actualizarFiltros"
+      @submit="cargarReportes"
+    />
 
     <ApiErrorNotice class="mt-4" :error="errorCarga" :accion-reintentar="cargarReportes" siempre-reintentar />
 
-    <div v-if="cargando" class="mt-5 flex min-h-28 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-800" role="status" aria-live="polite">
-      <span class="inline-flex items-center gap-2 font-semibold"><span class="h-5 w-5 animate-spin rounded-full border-2 border-blue-700 border-t-transparent" aria-hidden="true"></span>Cargando reportes…</span>
-    </div>
+    <LoadingState v-if="cargando" />
 
     <template v-if="reportes">
-      <section class="mt-5 grid gap-3 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-4" aria-label="Indicadores del período">
-        <article v-for="indicador in kpis" :key="indicador[0]" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="m-0 text-sm text-slate-500">{{ indicador[0] }}</p><p class="mb-0 mt-1 text-2xl font-bold" :class="indicador[2]">{{ indicador[1] }}</p></article>
-      </section>
+      <KpiCards :indicadores="kpis" />
 
       <section class="mt-5 grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2" aria-label="Gráficos de reportes">
-        <article class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:p-5">
-          <h2 class="m-0 text-lg font-bold text-slate-900">Comparativo del circuito</h2>
-          <div class="mt-5 h-44 min-w-0 max-w-full overflow-hidden md:h-48"><Bar :data="circuitoChart" :options="opcionesBarras" /></div>
-          <div class="mt-5 overflow-x-auto">
-            <table class="min-w-[28rem] w-full text-sm"><tbody><tr v-for="fila in condicionRows" :key="fila.nombre" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ fila.nombre }}</th><td class="py-2 text-right">{{ fila.pedidas ?? 0 }} pedidas · {{ fila.autorizadas ?? 0 }} autorizadas · {{ fila.entregadas ?? 0 }} entregadas</td></tr></tbody></table>
-          </div>
-        </article>
+        <ChartTableCard
+          titulo="Comparativo del circuito"
+          tipo-grafico="bar"
+          :chart-data="circuitoChart"
+          :chart-options="opcionesBarras"
+          :rows="condicionRows.map(fila => ({ label: fila.nombre, pedidas: fila.pedidas ?? 0, autorizadas: fila.autorizadas ?? 0, entregadas: fila.entregadas ?? 0 }))"
+          chart-height-class="h-44 md:h-48"
+          table-min-width-class="min-w-[28rem]"
+        >
+          <template #table>
+            <div class="mt-5 overflow-x-auto">
+              <table class="min-w-[28rem] w-full text-sm">
+                <tbody>
+                  <tr v-for="fila in condicionRows" :key="fila.nombre" class="border-t border-slate-100">
+                    <th class="py-2 text-left font-medium">{{ fila.nombre }}</th>
+                    <td class="py-2 text-right">
+                      {{ fila.pedidas ?? 0 }} pedidas · {{ fila.autorizadas ?? 0 }} autorizadas · {{ fila.entregadas ?? 0 }} entregadas
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+        </ChartTableCard>
 
-        <article class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:p-5">
-          <h2 class="m-0 text-lg font-bold text-slate-900">Distribución por sector</h2>
-          <div v-if="sectoresChart.length" class="mt-4 h-48 min-w-0 max-w-full overflow-hidden md:h-56"><Doughnut :data="sectoresChartData" :options="opcionesDona" /></div>
-          <p v-else class="mt-4 rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">No hay datos por sector para los filtros seleccionados.</p>
-          <div class="mt-4 overflow-x-auto">
-            <table v-if="sectoresChart.length" class="min-w-[24rem] w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">Sector</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in sectoresChart" :key="`sector-${nombreGrupo(dato, 'sector')}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ nombreGrupo(dato, 'sector') }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
-          </div>
-        </article>
+        <ChartTableCard
+          titulo="Distribución por sector"
+          tipo-grafico="doughnut"
+          :chart-data="sectoresChartData"
+          :chart-options="opcionesDona"
+          :rows="sectoresRows"
+          :columns="[{ key: 'label', label: 'Sector' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          empty-message="No hay datos por sector para los filtros seleccionados."
+        />
 
-        <article class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:p-5">
-          <h2 class="m-0 text-lg font-bold text-slate-900">Distribución por tipo de menú</h2>
-          <div v-if="menusChart.length" class="mt-4 h-48 min-w-0 max-w-full overflow-hidden md:h-56"><Doughnut :data="menusChartData" :options="opcionesDona" /></div>
-          <p v-else class="mt-4 rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">No hay datos por tipo de menú para los filtros seleccionados.</p>
-          <div class="mt-4 overflow-x-auto">
-            <table v-if="menusChart.length" class="min-w-[24rem] w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">Menú</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in menusChart" :key="`menu-${nombreGrupo(dato, 'tipo_menu')}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ nombreGrupo(dato, 'tipo_menu') }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
-          </div>
-        </article>
+        <ChartTableCard
+          titulo="Distribución por tipo de menú"
+          tipo-grafico="doughnut"
+          :chart-data="menusChartData"
+          :chart-options="opcionesDona"
+          :rows="menusRows"
+          :columns="[{ key: 'label', label: 'Menú' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          empty-message="No hay datos por tipo de menú para los filtros seleccionados."
+        />
 
-        <article class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:p-5">
-          <h2 class="m-0 text-lg font-bold text-slate-900">Distribución por tipo de comida</h2>
-          <div v-if="comidasChart.length" class="mt-4 h-48 min-w-0 max-w-full overflow-hidden md:h-56"><Doughnut :data="comidasChartData" :options="opcionesDona" /></div>
-          <p v-else class="mt-4 rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">No hay datos por tipo de comida para los filtros seleccionados.</p>
-          <div class="mt-4 overflow-x-auto">
-            <table v-if="comidasChart.length" class="min-w-[24rem] w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">Tipo de comida</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in comidasChart" :key="`comida-${nombreGrupo(dato, 'comida')}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ nombreGrupo(dato, 'comida') }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
-          </div>
-        </article>
+        <ChartTableCard
+          titulo="Distribución por tipo de comida"
+          tipo-grafico="doughnut"
+          :chart-data="comidasChartData"
+          :chart-options="opcionesDona"
+          :rows="comidasRows"
+          :columns="[{ key: 'label', label: 'Tipo de comida' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          empty-message="No hay datos por tipo de comida para los filtros seleccionados."
+        />
 
-        <article class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:p-5">
-          <h2 class="m-0 text-lg font-bold text-slate-900">Evolución por {{ filtros.periodo === 'dia' ? 'día' : filtros.periodo === 'semana' ? 'semana' : 'mes' }}</h2>
-          <div v-if="temporalChart.length" class="mt-4 h-44 min-w-0 max-w-full overflow-hidden md:h-48"><Line :data="temporalChartData" :options="opcionesLinea" /></div>
-          <p v-else class="mt-4 rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">No hay datos temporales para los filtros seleccionados.</p>
-          <div class="mt-4 overflow-x-auto">
-            <table v-if="temporalChart.length" class="min-w-[24rem] w-full text-sm"><thead><tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500"><th class="py-2">{{ filtros.periodo }}</th><th class="py-2 text-right">Pedidas</th><th class="py-2 text-right">Entregadas</th></tr></thead><tbody><tr v-for="dato in temporalChart" :key="`${filtros.periodo}-${nombreGrupo(dato, dimensionTemporal)}`" class="border-t border-slate-100"><th class="py-2 text-left font-medium">{{ nombrePeriodo(dato) }}</th><td class="py-2 text-right">{{ dato.pedidas }}</td><td class="py-2 text-right">{{ dato.entregadas }}</td></tr></tbody></table>
-          </div>
-        </article>
+        <ChartTableCard
+          :titulo="`Evolución por ${filtros.periodo === 'dia' ? 'día' : filtros.periodo === 'semana' ? 'semana' : 'mes'}`"
+          tipo-grafico="line"
+          :chart-data="temporalChartData"
+          :chart-options="opcionesLinea"
+          :rows="temporalRows"
+          :columns="[{ key: 'label', label: filtros.periodo }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          empty-message="No hay datos temporales para los filtros seleccionados."
+          chart-height-class="h-44 md:h-48"
+        />
       </section>
 
-      <section class="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="m-0 text-lg font-bold text-slate-900">Exportar resultados</h2><div class="flex flex-wrap gap-2"><button v-for="tipo in [['pedidos', 'Pedidos'], ['autorizaciones', 'Autorizaciones'], ['entregas', 'Entregas']]" :key="tipo[0]" class="cursor-pointer rounded-lg border border-blue-700 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-60" type="button" :disabled="Boolean(exportando)" @click="exportar(tipo[0])">{{ exportando === tipo[0] ? 'Preparando…' : `CSV ${tipo[1]}` }}</button></div></div>
-        <p class="mb-0 mt-2 text-sm text-slate-500">La exportación usa exactamente las fechas, sector, comida, menú, estado, condición y agrupamiento seleccionados.</p>
-      </section>
+      <ExportPanel :exportando="exportando" @exportar="exportar" />
     </template>
   </section>
 </template>
