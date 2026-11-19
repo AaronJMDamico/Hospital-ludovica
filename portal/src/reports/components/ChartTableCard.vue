@@ -48,13 +48,27 @@ const grafico = () => ({
 </script>
 
 <template>
-  <article class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:p-5">
+  <article
+    class="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:p-5"
+    role="region"
+    :aria-label="titulo"
+  >
     <h2 class="m-0 text-lg font-bold text-slate-900">{{ titulo }}</h2>
 
-    <div v-if="rows.length" class="mt-4 min-w-0 max-w-full overflow-hidden" :class="chartHeightClass">
+    <div
+      v-if="rows.length"
+      class="mt-4 min-w-0 max-w-full overflow-hidden"
+      :class="chartHeightClass"
+      role="img"
+      :aria-label="`Gráfico de ${titulo}`"
+    >
       <component :is="grafico()" :data="chartData" :options="chartOptions" />
     </div>
-    <p v-else class="mt-4 rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+    <p
+      v-else
+      class="mt-4 rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500"
+      role="status"
+    >
       {{ emptyMessage }}
     </p>
 

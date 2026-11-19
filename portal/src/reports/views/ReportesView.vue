@@ -1,6 +1,6 @@
 <script setup>
 /** Presenta indicadores y gráficos agregados para el Servicio de Alimentación. */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import { descargarBlob } from '@/services/download'
 import ChartTableCard from '@/reports/components/ChartTableCard.vue'
@@ -37,6 +37,8 @@ const errorCarga = ref(null)
 const errorCatalogos = ref(null)
 const errorDescarga = ref(null)
 const exportando = ref('')
+const filtrosListos = ref(false)
+let temporizadorFiltros = null
 
 const filtrosApi = computed(() => ({
   fecha_inicio: filtros.fechaInicio,
@@ -59,17 +61,6 @@ const totales = computed(() => {
     entregadas: entregas.entregadas ?? 0,
     pendientes: entregas.diferencia ?? 0,
   }
-})
-
-const condicionRows = computed(() => {
-  const resumen = reportes.value?.autorizaciones
-  const bloques = resumen?.totales_por_condicion
-  if (!bloques) return [{ nombre: filtros.condicion, ...resumen?.totales }]
-  return [
-    ['regular', 'Regular'],
-    ['excepcion', 'Excepción'],
-    ['residentes', 'Residentes'],
-  ].map(([clave, nombre]) => ({ nombre, ...bloques[clave]?.totales }))
 })
 
 const kpisCondicion = computed(() => {
@@ -110,6 +101,7 @@ const comidasRows = computed(() => comidasChart.value.map((fila) => ({
 const temporalRows = computed(() => temporalChart.value.map((fila) => ({
   label: nombrePeriodo(fila),
   pedidas: fila.pedidas ?? 0,
+  autorizadas: fila.autorizadas ?? 0,
   entregadas: fila.entregadas ?? 0,
 })))
 
@@ -236,6 +228,10 @@ async function cargarReportes() {
     errorCarga.value = { mensaje: 'Indicá una fecha de inicio y una fecha de fin.' }
     return
   }
+  if (filtros.fechaFin < filtros.fechaInicio) {
+    errorCarga.value = { mensaje: 'La fecha de inicio no puede ser posterior a la fecha de fin.' }
+    return
+  }
   cargando.value = true
   try {
     const parametros = filtrosApi.value
@@ -275,9 +271,22 @@ async function exportar(tipo) {
 onMounted(() => {
   filtros.fechaInicio = fechaPredeterminada(6)
   filtros.fechaFin = fechaPredeterminada()
+  filtrosListos.value = true
   void cargarCatalogos()
   void cargarReportes()
 })
+
+watch(
+  filtros,
+  () => {
+    if (!filtrosListos.value) return
+    window.clearTimeout(temporizadorFiltros)
+    temporizadorFiltros = window.setTimeout(() => {
+      void cargarReportes()
+    }, 350)
+  },
+  { deep: true },
+)
 </script>
 
 <template>
@@ -314,25 +323,11 @@ onMounted(() => {
           tipo-grafico="bar"
           :chart-data="circuitoChart"
           :chart-options="opcionesBarras"
-          :rows="condicionRows.map(fila => ({ label: fila.nombre, pedidas: fila.pedidas ?? 0, autorizadas: fila.autorizadas ?? 0, entregadas: fila.entregadas ?? 0 }))"
+          :rows="[{ label: 'Circuito', pedidas: totales.pedidas, autorizadas: totales.autorizadas, entregadas: totales.entregadas }]"
+          :columns="[{ key: 'label', label: 'Indicador' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'autorizadas', label: 'Autorizadas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
           chart-height-class="h-44 md:h-48"
           table-min-width-class="min-w-[28rem]"
-        >
-          <template #table>
-            <div class="mt-5 overflow-x-auto">
-              <table class="min-w-[28rem] w-full text-sm">
-                <tbody>
-                  <tr v-for="fila in condicionRows" :key="fila.nombre" class="border-t border-slate-100">
-                    <th class="py-2 text-left font-medium">{{ fila.nombre }}</th>
-                    <td class="py-2 text-right">
-                      {{ fila.pedidas ?? 0 }} pedidas · {{ fila.autorizadas ?? 0 }} autorizadas · {{ fila.entregadas ?? 0 }} entregadas
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-        </ChartTableCard>
+        />
 
         <ChartTableCard
           titulo="Distribución por sector"
@@ -340,7 +335,7 @@ onMounted(() => {
           :chart-data="sectoresChartData"
           :chart-options="opcionesDona"
           :rows="sectoresRows"
-          :columns="[{ key: 'label', label: 'Sector' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          :columns="[{ key: 'label', label: 'Sector' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }]"
           empty-message="No hay datos por sector para los filtros seleccionados."
         />
 
@@ -350,7 +345,7 @@ onMounted(() => {
           :chart-data="menusChartData"
           :chart-options="opcionesDona"
           :rows="menusRows"
-          :columns="[{ key: 'label', label: 'Menú' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          :columns="[{ key: 'label', label: 'Menú' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }]"
           empty-message="No hay datos por tipo de menú para los filtros seleccionados."
         />
 
@@ -360,7 +355,7 @@ onMounted(() => {
           :chart-data="comidasChartData"
           :chart-options="opcionesDona"
           :rows="comidasRows"
-          :columns="[{ key: 'label', label: 'Tipo de comida' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          :columns="[{ key: 'label', label: 'Tipo de comida' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }]"
           empty-message="No hay datos por tipo de comida para los filtros seleccionados."
         />
 
@@ -370,7 +365,7 @@ onMounted(() => {
           :chart-data="temporalChartData"
           :chart-options="opcionesLinea"
           :rows="temporalRows"
-          :columns="[{ key: 'label', label: filtros.periodo }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          :columns="[{ key: 'label', label: filtros.periodo }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'autorizadas', label: 'Autorizadas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
           empty-message="No hay datos temporales para los filtros seleccionados."
           chart-height-class="h-44 md:h-48"
         />

@@ -349,7 +349,45 @@ def _dar_graficos_circuito(filtros):
     for clave, agrupamiento in AGRUPAMIENTOS_REPORTE.items():
         if clave == "temporal":
             agrupamiento = periodo
-        filas = _consultar(replace(filtros, agrupar=(agrupamiento,)))
+        if clave == "sector" and filtros.condicion == "todas":
+            combinadas = {}
+            for condicion in ("regular", "excepcion"):
+                filas_condicion = _consultar(replace(
+                    filtros,
+                    agrupar=("sector",),
+                    condicion=condicion,
+                ))
+                for fila in filas_condicion:
+                    nombre = fila["grupo"]["sector"]["nombre"]
+                    acumulada = combinadas.setdefault(nombre, {
+                        "grupo": {"sector": fila["grupo"]["sector"]},
+                        "pedidas": 0,
+                        "autorizadas": 0,
+                        "entregadas": 0,
+                    })
+                    for metrica in ("pedidas", "autorizadas", "entregadas"):
+                        acumulada[metrica] += fila[metrica]
+            filas_residentes = _consultar(
+                replace(
+                    filtros,
+                    agrupar=("sector",),
+                    condicion=SIN_CONDICION,
+                ),
+                residentes=True,
+            )
+            for fila in filas_residentes:
+                nombre = fila["grupo"]["sector"]["nombre"]
+                acumulada = combinadas.setdefault(nombre, {
+                    "grupo": {"sector": fila["grupo"]["sector"]},
+                    "pedidas": 0,
+                    "autorizadas": 0,
+                    "entregadas": 0,
+                })
+                for metrica in ("pedidas", "autorizadas", "entregadas"):
+                    acumulada[metrica] += fila[metrica]
+            filas = list(combinadas.values())
+        else:
+            filas = _consultar(replace(filtros, agrupar=(agrupamiento,)))
         graficos[clave] = [
             {
                 "grupo": _serializar_grupo(fila["grupo"]),
