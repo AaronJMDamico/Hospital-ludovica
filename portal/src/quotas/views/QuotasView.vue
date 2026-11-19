@@ -179,7 +179,7 @@ onUnmounted(() => {
         :error="errorGuardar"
         titulo-conflicto="No se pudo completar porque ya hay un cupo para ese sector con esa comida"
       />
-      <form class="grid gap-4 md:grid-cols-3" @submit.prevent="guardarCupo">
+      <form class="grid gap-4 md:grid-cols-2 lg:grid-cols-3" @submit.prevent="guardarCupo">
         <div>
           <label for="cupo-sector" class="mb-1.5 block text-sm font-medium text-slate-900">Sector</label>
           <select id="cupo-sector" v-model="formulario.sector" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" :aria-invalid="Boolean(validacion.errores.sector)" @blur="validacion.validarCampo('sector', formulario.sector)" @change="validacion.validarCambio('sector', formulario.sector)">
@@ -217,7 +217,7 @@ onUnmounted(() => {
     </section>
 
     <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Filtros de cupos">
-      <div class="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+      <div class="grid gap-4 md:grid-cols-2 md:items-end lg:grid-cols-[1fr_1fr_auto]">
         <div>
           <label for="filtro-sector" class="mb-1.5 block text-sm font-medium text-slate-900">Sector</label>
           <select id="filtro-sector" v-model="filtros.sector" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">

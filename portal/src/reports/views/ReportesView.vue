@@ -279,7 +279,7 @@ onMounted(() => {
     <ApiErrorNotice :error="errorCatalogos" :accion-reintentar="cargarCatalogos" siempre-reintentar />
     <ApiErrorNotice :error="errorDescarga" />
 
-    <form class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3 lg:grid-cols-6" @submit.prevent="cargarReportes">
+    <form class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" @submit.prevent="cargarReportes">
       <label class="text-sm font-medium text-slate-900">Desde<input v-model="filtros.fechaInicio" class="mt-1.5 min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" type="date" required></label>
       <label class="text-sm font-medium text-slate-900">Hasta<input v-model="filtros.fechaFin" class="mt-1.5 min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" type="date" required></label>
       <label class="text-sm font-medium text-slate-900">Sector<select v-model="filtros.sector" class="mt-1.5 min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"><option value="">Todos</option><option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">{{ sector.nombre }}</option></select></label>

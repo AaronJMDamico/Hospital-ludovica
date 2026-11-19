@@ -194,7 +194,7 @@ onMounted(() => {
     <ApiErrorNotice :error="errorCatalogos" :accion-reintentar="cargarCatalogos" siempre-reintentar />
     <ApiErrorNotice :error="errorDescarga" />
 
-    <form class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3 xl:grid-cols-6" @submit.prevent="cargarResumen">
+    <form class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" @submit.prevent="cargarResumen">
       <div>
         <label for="resumen-desde" class="mb-1.5 block text-sm font-medium text-slate-900">Desde</label>
         <input id="resumen-desde" v-model="filtros.fechaInicio" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" type="date" required>
