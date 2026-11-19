@@ -196,13 +196,13 @@ function metaEstadoComida(estado) {
 
           <div class="flex flex-wrap items-center gap-2">
             <span
-              class="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700"
+              class="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-sm text-slate-700"
             >
               Menú: <strong>{{ obtenerNombreMenuTurno(ficha) }}</strong>
             </span>
 
             <span
-              class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-extrabold"
+              class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-extrabold"
               :class="metaEstadoComida(obtenerComidaTurno(ficha).estado).clasesPastilla"
             >
               <span aria-hidden="true">
@@ -229,7 +229,7 @@ function metaEstadoComida(estado) {
             <span class="text-[11px] font-extrabold uppercase tracking-wider">
               {{ tipo.nombre }}
             </span>
-            <span class="inline-flex items-center gap-1 text-xs font-bold">
+            <span class="inline-flex items-center gap-1 text-sm font-bold">
               <span aria-hidden="true">
                 {{ metaEstadoComida(ficha.comidas[tipo.clave]?.estado).icono }}
               </span>
@@ -262,7 +262,7 @@ function metaEstadoComida(estado) {
             </span>
           </button>
 
-          <p v-else class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700">
+          <p v-else class="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">
             <template v-if="obtenerComidaTurno(ficha).estado === 'entregada'">
               ● La vianda de <strong>{{ nombreComidaSeleccionada }}</strong> ya fue entregada hoy a
               esta persona.
