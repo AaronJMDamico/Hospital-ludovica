@@ -135,7 +135,7 @@ function manejarErrorGoogle(mensaje) {
         </span>
         <div>
           <p class="text-base leading-tight">Gestión Hospitalaria</p>
-          <p class="text-xs font-normal text-gray-500">Servicio de Alimentación y Dietética</p>
+          <p class="text-sm font-normal text-gray-500">Servicio de Alimentación y Dietética</p>
         </div>
       </div>
 
@@ -201,7 +201,7 @@ function manejarErrorGoogle(mensaje) {
 
       <div class="relative flex py-1 items-center" role="separator">
         <div class="grow border-t border-gray-200"></div>
-        <span class="shrink mx-3 text-xs uppercase tracking-wider text-gray-400">
+        <span class="shrink mx-3 text-sm uppercase tracking-wider text-gray-400">
           o continuar con
         </span>
         <div class="grow border-t border-gray-200"></div>

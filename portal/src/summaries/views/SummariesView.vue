@@ -128,7 +128,8 @@ async function exportarDetalle() {
   descargandoDetalle.value = true
   errorDescarga.value = null
   try {
-    const { agrupar: _agrupar, ...filtrosNominales } = filtrosApi.value
+    const filtrosNominales = { ...filtrosApi.value }
+    delete filtrosNominales.agrupar
     const blob = await descargarComidasAutorizadas(filtrosNominales)
     guardarArchivo(blob, 'comidas_autorizadas.csv')
   } catch (error) {
@@ -196,36 +197,36 @@ onMounted(() => {
     <form class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3 xl:grid-cols-6" @submit.prevent="cargarResumen">
       <div>
         <label for="resumen-desde" class="mb-1.5 block text-sm font-medium text-slate-900">Desde</label>
-        <input id="resumen-desde" v-model="filtros.fechaInicio" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" type="date" required>
+        <input id="resumen-desde" v-model="filtros.fechaInicio" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" type="date" required>
       </div>
       <div>
         <label for="resumen-hasta" class="mb-1.5 block text-sm font-medium text-slate-900">Hasta</label>
-        <input id="resumen-hasta" v-model="filtros.fechaFin" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" type="date" required>
+        <input id="resumen-hasta" v-model="filtros.fechaFin" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" type="date" required>
       </div>
       <div>
         <label for="resumen-sector" class="mb-1.5 block text-sm font-medium text-slate-900">Sector</label>
-        <select id="resumen-sector" v-model="filtros.sector" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+        <select id="resumen-sector" v-model="filtros.sector" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
           <option value="">Todos los sectores</option>
           <option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">{{ sector.nombre }}</option>
         </select>
       </div>
       <div>
         <label for="resumen-comida" class="mb-1.5 block text-sm font-medium text-slate-900">Comida</label>
-        <select id="resumen-comida" v-model="filtros.comida" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+        <select id="resumen-comida" v-model="filtros.comida" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
           <option value="">Todas las comidas</option>
           <option v-for="comida in tiposComida" :key="comida.id" :value="String(comida.id)">{{ comida.nombre }}</option>
         </select>
       </div>
       <div>
         <label for="resumen-menu" class="mb-1.5 block text-sm font-medium text-slate-900">Tipo de menú</label>
-        <select id="resumen-menu" v-model="filtros.menu" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+        <select id="resumen-menu" v-model="filtros.menu" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
           <option value="">Todos los menús</option>
           <option v-for="menu in menus" :key="menu.id" :value="String(menu.id)">{{ menu.nombre }}</option>
         </select>
       </div>
       <div>
         <label for="resumen-condicion" class="mb-1.5 block text-sm font-medium text-slate-900">Condición</label>
-        <select id="resumen-condicion" v-model="filtros.condicion" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+        <select id="resumen-condicion" v-model="filtros.condicion" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
           <option value="todas">Todas</option>
           <option value="regular">Regular</option>
           <option value="excepcion">Excepción</option>
@@ -257,8 +258,8 @@ onMounted(() => {
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table class="w-full min-w-272 text-left text-sm text-slate-700 max-md:text-xs">
-          <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-4 py-3">Fecha</th><th class="px-4 py-3">Sector</th><th class="px-4 py-3">Comida</th><th class="px-4 py-3">Menú</th><th class="px-4 py-3">Grupo</th><th class="px-4 py-3 text-right">Pedidas</th><th class="px-4 py-3 text-right">Autorizadas</th><th class="px-4 py-3 text-right">Diferencia</th></tr></thead>
+        <table class="w-full min-w-272 text-left text-sm text-slate-700">
+          <thead class="bg-slate-50 text-sm uppercase tracking-wide text-slate-600"><tr><th class="px-4 py-3">Fecha</th><th class="px-4 py-3">Sector</th><th class="px-4 py-3">Comida</th><th class="px-4 py-3">Menú</th><th class="px-4 py-3">Grupo</th><th class="px-4 py-3 text-right">Pedidas</th><th class="px-4 py-3 text-right">Autorizadas</th><th class="px-4 py-3 text-right">Diferencia</th></tr></thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="(fila, indice) in filas" :key="`${indice}-${fila.condicion}`">
               <td class="px-4 py-3">{{ formatearFecha(fila.grupo.dia) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.sector) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.comida) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.tipo_menu) }}</td><td class="px-4 py-3 capitalize">{{ fila.condicion }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.pedidas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.autorizadas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.diferencia }}</td>

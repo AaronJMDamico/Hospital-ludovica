@@ -76,7 +76,7 @@ const emit = defineEmits(['update:modelValue', 'blur'])
       :required="required"
       :disabled="disabled"
       :aria-invalid="Boolean(error)"
-      class="bg-gray-50 border text-gray-900 text-sm rounded-lg focus:ring-2 block w-full p-2.5 disabled:opacity-60"
+      class="min-h-11 bg-gray-50 border text-gray-900 text-sm rounded-lg focus:ring-2 block w-full p-2.5 disabled:cursor-not-allowed disabled:opacity-60"
       :class="
         error
           ? 'border-red-400 focus:ring-red-500 focus:border-red-500'
@@ -85,7 +85,7 @@ const emit = defineEmits(['update:modelValue', 'blur'])
       @input="emit('update:modelValue', $event.target.value)"
       @blur="emit('blur', $event)"
     />
-    <p v-if="error" class="mt-1 text-xs text-red-600">
+    <p v-if="error" class="mt-1 text-sm text-red-600">
       {{ error }}
     </p>
   </div>

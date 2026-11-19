@@ -183,7 +183,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="mx-auto grid w-full max-w-[1600px] gap-5 px-4 py-5 sm:px-6 lg:gap-6 lg:px-8">
+  <div class="mx-auto grid w-full max-w-[1600px] gap-5 px-4 py-5 sm:px-6 lg:gap-6 lg:px-8">
     <header class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
       <div class="grid gap-1">
         <p class="m-0 text-sm font-semibold tracking-wide text-blue-800">JEFE DE SERVICIO</p>
@@ -375,7 +375,7 @@ onUnmounted(() => {
                 <col class="w-[18%]" /><col class="w-[15%]" /><col class="w-[10%]" />
                 <col class="w-[12%]" /><col class="w-[30%]" /><col class="w-[15%]" />
               </colgroup>
-              <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-700">
+              <thead class="bg-slate-50 text-sm font-semibold uppercase tracking-wide text-slate-700">
                 <tr>
                   <th scope="col" class="px-3 py-3">Fecha</th>
                   <th scope="col" class="px-3 py-3">Estado</th>
@@ -475,5 +475,5 @@ onUnmounted(() => {
         </EmptyState>
       </div>
     </section>
-  </main>
+  </div>
 </template>

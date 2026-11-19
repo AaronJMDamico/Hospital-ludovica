@@ -101,7 +101,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', manejarTecla))
             <div>
               <span
                 v-if="badge"
-                class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700"
+                class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-sm font-bold text-blue-700"
               >
                 {{ badge }}
               </span>

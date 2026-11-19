@@ -45,23 +45,23 @@ const CLASE_CELDA = 'border-b border-[#e5e7eb] px-2 py-1.5 text-left whitespace-
         <p class="m-0 mt-0.5 text-[#4b5563]">{{ formatearFecha(pedido.fecha) }}</p>
       </div>
       <div class="flex flex-wrap items-start gap-1.5">
-        <span class="rounded-full px-2.5 py-1 text-[0.8125rem] font-bold" :class="estado.chip">
+        <span class="rounded-full px-2.5 py-1 text-sm font-bold" :class="estado.chip">
           <span aria-hidden="true">{{ estado.simbolo }}</span> {{ estado.texto }}
         </span>
         <span
           v-if="pedido.solo_lectura"
-          class="rounded-full border border-dashed border-[#6b7280] px-2.5 py-1 text-[0.8125rem] font-bold text-[#374151]"
+          class="rounded-full border border-dashed border-[#6b7280] px-2.5 py-1 text-sm font-bold text-[#374151]"
         >Solo lectura</span>
       </div>
     </header>
 
     <dl class="my-3 flex gap-8">
       <div>
-        <dt class="text-[0.8125rem] text-[#4b5563]">Pedidas</dt>
+        <dt class="text-sm text-[#4b5563]">Pedidas</dt>
         <dd class="m-0 text-[1.5rem] font-bold">{{ pedido.totales.pedidas }}</dd>
       </div>
       <div>
-        <dt class="text-[0.8125rem] text-[#4b5563]">Autorizadas</dt>
+        <dt class="text-sm text-[#4b5563]">Autorizadas</dt>
                 <dd class="m-0 text-[1.5rem] font-bold">{{ mostrar(pedido.totales.autorizadas) }}</dd>
       </div>
     </dl>

@@ -180,7 +180,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="mx-auto grid w-full max-w-[1600px] gap-5 px-4 py-5 sm:px-6 lg:gap-6 lg:px-8">
+  <div class="mx-auto grid w-full max-w-[1600px] gap-5 px-4 py-5 sm:px-6 lg:gap-6 lg:px-8">
     <div>
       <RouterLink :to="rutaHistorialPedidos()" class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-1 text-sm font-semibold text-blue-800 hover:text-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
         <svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16 10H4m4-4-4 4 4 4" /></svg>
@@ -236,5 +236,5 @@ onUnmounted(() => {
     </template>
     <ApiErrorNotice v-else-if="errorComun" :error="errorComun" :accion-reintentar="reintentar" siempre-reintentar />
     <RequestDeleteDialog :abierto="dialogoAbierto" :mensaje="mensajeConfirmacion" :cargando="eliminando" @cancelar="cerrarConfirmacion" @confirmar="confirmarEliminacion" />
-  </main>
+  </div>
 </template>

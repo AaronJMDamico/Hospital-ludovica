@@ -87,7 +87,7 @@ const BOTON_ACCION =
             Estado: <strong>{{ esPendiente ? 'Pendiente de autorización' : pedido.estado }}</strong>
           </p>
         </div>
-        <span v-if="pedido.solo_lectura" class="rounded-full border border-dashed border-[#6b7280] px-2.5 py-1 text-[0.8125rem] font-bold text-[#374151]">
+        <span v-if="pedido.solo_lectura" class="rounded-full border border-dashed border-[#6b7280] px-2.5 py-1 text-sm font-bold text-[#374151]">
           Solo lectura
         </span>
       </header>
@@ -166,19 +166,19 @@ const BOTON_ACCION =
     >
       <dl class="my-4 grid grid-cols-2 gap-3">
         <div>
-          <dt class="text-[0.8125rem] text-[#4b5563]">Pedidas</dt>
+          <dt class="text-sm text-[#4b5563]">Pedidas</dt>
           <dd class="m-0 text-2xl font-bold">{{ totalesVista.total.pedidas }}</dd>
         </div>
         <div>
-          <dt class="text-[0.8125rem] text-[#4b5563]">Quedarían autorizadas</dt>
+          <dt class="text-sm text-[#4b5563]">Quedarían autorizadas</dt>
           <dd class="m-0 text-2xl font-bold text-[#1d4ed8]">{{ totalesVista.total.autorizadas }}</dd>
         </div>
         <div>
-          <dt class="text-[0.8125rem] text-[#4b5563]">No autorizadas</dt>
+          <dt class="text-sm text-[#4b5563]">No autorizadas</dt>
           <dd class="m-0 text-xl font-bold">{{ totalesVista.total.pedidas - totalesVista.total.autorizadas }}</dd>
         </div>
         <div>
-          <dt class="text-[0.8125rem] text-[#4b5563]">Excepciones autorizadas</dt>
+          <dt class="text-sm text-[#4b5563]">Excepciones autorizadas</dt>
           <dd class="m-0 text-xl font-bold">{{ totalesVista.total.excepcionesAutorizadas }}</dd>
         </div>
       </dl>

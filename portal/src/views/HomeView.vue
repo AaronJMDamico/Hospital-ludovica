@@ -37,11 +37,13 @@ const fechaApi = [
   String(fechaHoy.getMonth() + 1).padStart(2, '0'),
   String(fechaHoy.getDate()).padStart(2, '0'),
 ].join('-')
-const fechaLegible = new Intl.DateTimeFormat('es-AR', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
+const diaSemana = new Intl.DateTimeFormat('es-AR', { weekday: 'long' }).format(fechaHoy)
+const fechaNumerica = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
 }).format(fechaHoy)
+const fechaLegible = `${diaSemana} ${fechaNumerica}`
 
 /** Consulta los pedidos y cupos que la API limita al sector del Jefe autenticado. */
 async function cargarResumen() {
@@ -192,7 +194,7 @@ onMounted(cargarResumen)
   background: #dbeafe;
   padding: 0.2rem 0.65rem;
   color: #1e40af;
-  font-size: 0.7rem;
+  font-size: 0.875rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -245,7 +247,7 @@ h1 {
 .tarjeta__eyebrow {
   margin: 0 0 0.3rem;
   color: #64748b;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -263,7 +265,7 @@ h1 {
   flex: 0 0 auto;
   place-items: center;
   border-radius: 0.7rem;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 800;
 }
 
@@ -317,7 +319,7 @@ h1 {
 .tarjeta__ayuda {
   margin: 0.8rem 0 0;
   color: #64748b;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
@@ -339,12 +341,12 @@ h1 {
   justify-content: space-between;
   gap: 0.75rem;
   color: #334155;
-  font-size: 0.79rem;
+  font-size: 0.875rem;
 }
 
 .cupos__etiquetas strong {
   color: #047857;
-  font-size: 0.76rem;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 
@@ -388,7 +390,7 @@ h1 {
   background: #f1f5f9;
   padding: 0.35rem 0.65rem;
   color: #334155;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 

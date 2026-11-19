@@ -70,7 +70,7 @@ onUnmounted(() => window.removeEventListener(eventoSesionCambiada, actualizarUsu
 .nav-menu__titulo {
   margin: 0 0 0.75rem 0.65rem;
   color: #6b7280;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -142,13 +142,13 @@ onUnmounted(() => window.removeEventListener(eventoSesionCambiada, actualizarUsu
 
 .nav-menu__pie-etiqueta {
   color: #64748b;
-  font-size: 0.72rem;
+  font-size: 0.875rem;
 }
 
 .nav-menu__pie strong {
   overflow: hidden;
   color: #334155;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   text-overflow: ellipsis;
 }
 

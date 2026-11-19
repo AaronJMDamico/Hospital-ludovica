@@ -188,13 +188,13 @@ onMounted(cargarPersonal)
 
       <template v-else>
         <div class="max-md:hidden overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table class="w-full border-collapse text-left max-md:text-xs">
+          <table class="w-full border-collapse text-left">
             <caption class="sr-only">Personal activo asignado al sector</caption>
             <thead>
               <tr>
-                <th class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs uppercase tracking-wider text-slate-600" scope="col">DNI</th>
-                <th class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs uppercase tracking-wider text-slate-600" scope="col">Apellido y nombre</th>
-                <th class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs uppercase tracking-wider text-slate-600" scope="col">Tipo de menú</th>
+                <th class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm uppercase tracking-wider text-slate-600" scope="col">DNI</th>
+                <th class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm uppercase tracking-wider text-slate-600" scope="col">Apellido y nombre</th>
+                <th class="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm uppercase tracking-wider text-slate-600" scope="col">Tipo de menú</th>
                 <th scope="col"><span class="sr-only">Acciones</span></th>
               </tr>
             </thead>
@@ -204,8 +204,8 @@ onMounted(cargarPersonal)
                 <td class="border-b border-slate-200 px-4 py-3">{{ persona.apellido }}, {{ persona.nombre }}</td>
                 <td class="border-b border-slate-200 px-4 py-3">{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</td>
                 <td class="border-b border-slate-200 px-4 py-3 text-right whitespace-nowrap">
-                  <button type="button" class="mr-2 min-h-10 rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="editarPersonal(persona)">Editar</button>
-                  <button type="button" class="min-h-10 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar</button>
+                  <button type="button" class="mr-2 min-h-11 cursor-pointer rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="editarPersonal(persona)">Editar</button>
+                  <button type="button" class="min-h-11 cursor-pointer rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar</button>
                 </td>
               </tr>
             </tbody>
@@ -220,8 +220,8 @@ onMounted(cargarPersonal)
               <div class="flex justify-between gap-3 text-sm"><dt class="text-slate-500">Tipo de menú</dt><dd class="m-0 text-right">{{ persona.tipo_menu?.nombre ?? 'Sin asignar' }}</dd></div>
             </dl>
             <div class="mt-3 flex gap-2">
-              <button type="button" class="min-h-10 flex-1 rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="editarPersonal(persona)">Editar ficha</button>
-              <button type="button" class="min-h-10 flex-1 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar ficha</button>
+              <button type="button" class="min-h-11 flex-1 cursor-pointer rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="editarPersonal(persona)">Editar ficha</button>
+              <button type="button" class="min-h-11 flex-1 cursor-pointer rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 disabled:cursor-not-allowed disabled:opacity-55" :disabled="eliminando" @click="solicitarEliminacion(persona)">Eliminar ficha</button>
             </div>
           </li>
         </ul>
