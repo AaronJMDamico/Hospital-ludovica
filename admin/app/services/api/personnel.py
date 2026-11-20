@@ -98,11 +98,7 @@ def crear_personal(actor, datos, sector_jefe=None):
     if not tipo.requiere_sector and sector_id is not None:
         raise ErrorPersonal(400, "Los Residentes no tienen sector asignado.")
 
-    sector = Sector.find_by_id(sector_id) if sector_id is not None else None
-    if sector_id is not None and sector is None:
-        raise ErrorPersonal(400, "El sector no existe.")
-    if sector is not None and not sector.activo:
-        raise ErrorPersonal(400, "No se puede asignar personal a un sector inactivo.")
+    _exigir_sector_asignable(sector_id)
 
     persona = Staff(
         dni=datos["dni"],
@@ -155,12 +151,7 @@ def actualizar_personal(actor, persona, datos, sector_jefe=None):
     if not tipo.requiere_sector and sector_id is not None:
         raise ErrorPersonal(400, "Los Residentes no tienen sector asignado.")
 
-    sector = Sector.find_by_id(sector_id) if sector_id is not None else None
-    if sector_id is not None and sector is None:
-        raise ErrorPersonal(400, "El sector no existe.")
-    if sector is not None and not sector.activo:
-        raise ErrorPersonal(400, "No se puede asignar personal a un sector inactivo.")
-
+    _exigir_sector_asignable(sector_id)
     try:
         persona.actualizar(
             actor_id=actor.id,
@@ -177,6 +168,19 @@ def actualizar_personal(actor, persona, datos, sector_jefe=None):
         raise ErrorPersonal(409, "Ya existe una persona con ese DNI.")
     return persona
 
+def _exigir_sector_asignable(sector_id):
+    """Valida el sector de una persona; no hace nada si no tiene sector."""
+    if sector_id is None:
+        return
+    sector = Sector.find_by_id(sector_id)
+    if sector is None:
+        raise ErrorPersonal(400, "El sector no existe.")
+    if not sector.activo:
+        raise ErrorPersonal(400, "No se puede asignar personal a un sector inactivo.")
+    if sector.es_residentes:
+        raise ErrorPersonal(
+            400, "No se puede asignar personal fijo al sector Residentes."
+        )
 
 def eliminar_personal(actor, persona, sector_jefe=None):
     """Elimina o desactiva una persona según sus referencias históricas."""

@@ -5,7 +5,10 @@ Los tres resúmenes comparten filtros y agrupamientos, y cuentan comidas solicit
 El parámetro opcional `condicion` acepta `regular`, `excepcion` o `todas`.
 Con `todas`, la respuesta incluye `totales_por_condicion` con los apartados
 `regular`, `excepcion`, `general` y `residentes`. El apartado `residentes`
-informa por separado los almuerzos de personas de tipo residente.
+informa por separado los almuerzos del sector `Residentes` generados por
+Servicio de Alimentación, que no tienen condición Regular o Excepción. Los
+residentes que reciben comidas dentro de otro sector se mantienen en los
+totales de ese sector.
 
 Roles: `pedidos` lo ven Servicio de Alimentación y Jefe de Servicio (solo su sector); `autorizaciones` y `entregas`, Servicio de Alimentación. Todos exigen el permiso `resumen_index`.
 

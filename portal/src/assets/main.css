@@ -1,2 +1,7 @@
 @import 'tailwindcss';
 @import './base.css' layer(base);
+
+@theme {
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1025px;
+}

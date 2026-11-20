@@ -328,19 +328,6 @@ class Staff(db.Model):
         ).all()
 
     @classmethod
-    def ids_por_tipo(cls, nombre_tipo: str) -> set[int]:
-        """Devuelve los IDs de personal que pertenecen a un tipo."""
-        from app.database.models.catalogues import StaffType
-
-        return set(db.session.scalars(
-            db.select(cls.id).where(
-                cls.tipo_personal.has(
-                    db.func.lower(StaffType.nombre) == nombre_tipo.strip().lower()
-                )
-            )
-        ).all())
-
-    @classmethod
     def find_available_by_sector(cls, sector_id: int) -> list["Staff"]:
         """Personal activo fijo del sector más residentes activos."""
         return db.session.scalars(
@@ -359,6 +346,21 @@ class Staff(db.Model):
                 ),
             )
             .options(selectinload(cls.tipo_personal), selectinload(cls.tipo_menu))
+            .order_by(cls.apellido, cls.nombre, cls.id)
+        ).all()
+
+    @classmethod
+    def residentes_activos(cls) -> list["Staff"]:
+        """Personal activo de tipo Residente, sin sector asignado."""
+        from app.database.models.catalogues import StaffType
+
+        return db.session.scalars(
+            db.select(cls)
+            .where(
+                cls.activo.is_(True),
+                cls.sector_id.is_(None),
+                cls.tipo_personal.has(nombre=StaffType.RESIDENTE),
+            )
             .order_by(cls.apellido, cls.nombre, cls.id)
         ).all()
 
@@ -390,7 +392,9 @@ class Staff(db.Model):
                     cls.apellido.icontains(termino, autoescape=True),
                 )
             )
-        if filtros["sector"] is not None:
+        # Para el Jefe el alcance ya lo fija ``sector_jefe``: se ignora ?sector=
+        # (si no, ocultaría a los Residentes, que tienen sector_id NULL).
+        if filtros["sector"] is not None and sector_jefe is None:
             stmt = stmt.where(cls.sector_id == filtros["sector"])
         if filtros["tipo_personal"] is not None:
             valor = filtros["tipo_personal"]

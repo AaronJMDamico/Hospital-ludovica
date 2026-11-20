@@ -171,7 +171,7 @@ function formatearResponsable(responsable) {
         />
 
         <div v-else class="overflow-x-auto rounded-xl border border-slate-200">
-          <table class="w-full border-collapse text-left text-sm">
+          <table class="w-full border-collapse text-left text-sm max-md:text-xs">
             <thead class="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 uppercase">
               <tr>
                 <th class="px-4 py-3">Comida</th>

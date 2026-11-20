@@ -56,9 +56,12 @@ def validar_entrega(cuerpo):
             elif (
                 not responsable["dni"].strip().isdigit()
                 or not 7 <= len(responsable["dni"].strip()) <= 10
+                or len(responsable["nombre"].strip()) > 80
+                or len(responsable["apellido"].strip()) > 80
             ):
                 errores["responsable"] = (
-                    "El DNI del responsable debe contener entre 7 y 10 dígitos."
+                    "El DNI debe contener entre 7 y 10 dígitos y el nombre y "
+                    "apellido no pueden superar los 80 caracteres."
                 )
             else:
                 datos["responsable_tercero"] = {

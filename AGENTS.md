@@ -264,7 +264,7 @@ Reglas de separación de capas (tal como lo hace el módulo User):
 | `SECRET_KEY` | Sí | `create_app()` **falla** si no está definida. |
 | `DATABASE_URL` | Sí | Ej.: `postgresql+psycopg2://user:pass@localhost:5432/hospital`. `create_app()` falla si no está. En PowerShell: `$env:DATABASE_URL = "..."` (solo vive en esa sesión). |
 | `API_TOKEN_TTL_HOURS` | No (def. `8`) | Horas de vigencia de los tokens Bearer.Debe ser número positivo; si no, la app no arranca. |
-| `API_CORS_ORIGINS` | No (def. `http://localhost:5173`) | Orígenes CORS separados por coma. Vacía deshabilita CORS. **No admite `*`**: si se define, la app no arranca. |
+| `API_CORS_ORIGINS` | No (def. `http://localhost:5173,https://grupo17.proyecto2026.linti.unlp.edu.ar`) | Orígenes CORS separados por coma. Vacía deshabilita CORS. **No admite `*`**: si se define, la app no arranca. |
 | `SESSION_COOKIE_SECURE` | No | `true` solo en producción con HTTPS. |
 
 Notas importantes:

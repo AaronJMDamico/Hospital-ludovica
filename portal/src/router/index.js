@@ -6,12 +6,20 @@ import AppLayout from '../layouts/AppLayout.vue'
 import KioskLayout from '../layouts/KioskLayout.vue'
 import KioskSearchView from '../delivery/views/KioskSearchView.vue'
 import SectorPersonnelView from '../personnel/views/SectorPersonnelView.vue'
+import PedidosAutorizacionView from '../authorization/views/PedidosAutorizacionView.vue'
+import AutorizacionPedidoView from '../authorization/views/AutorizacionPedidoView.vue'
 import QuotasView from '../quotas/views/QuotasView.vue'
 import SummariesView from '../summaries/views/SummariesView.vue'
+import ReportesView from '../reports/views/ReportesView.vue'
 import ResidentLunchesView from '../resident-lunches/views/ResidentLunchesView.vue'
 import RequestBuilderView from '../request/views/RequestBuilderView.vue'
-import RequestEditPlaceholderView from '../request/views/RequestEditPlaceholderView.vue'
-import { RUTA_EDICION_PEDIDO } from '../request/routes'
+import RequestDetailView from '../request/views/RequestDetailView.vue'
+import RequestHistoryView from '../request/views/RequestHistoryView.vue'
+import {
+  RUTA_DETALLE_PEDIDO,
+  RUTA_EDICION_PEDIDO,
+  RUTA_HISTORIAL_PEDIDOS,
+} from '../request/routes'
 import { obtenerRutaInicialPorRol, ROLES_PORTAL } from '../services/auth'
 import { getToken, getUsuario, limpiarSesion } from '../services/tokenStorage'
 
@@ -56,9 +64,19 @@ const router = createRouter({
           },
         },
         {
+          path: RUTA_HISTORIAL_PEDIDOS.path,
+          name: RUTA_HISTORIAL_PEDIDOS.nombre,
+          component: RequestHistoryView,
+          meta: {
+            roles: [roles.jefeServicio],
+            menu: { label: 'Historial de pedidos', orden: 3 },
+            titulo: 'Historial de pedidos',
+          },
+        },
+        {
           path: RUTA_EDICION_PEDIDO.path,
           name: RUTA_EDICION_PEDIDO.nombre,
-          component: RequestEditPlaceholderView,
+          component: RequestBuilderView,
           meta: {
             roles: [roles.jefeServicio],
             titulo: 'Editar pedido',
@@ -70,18 +88,41 @@ const router = createRouter({
           component: SectorPersonnelView,
           meta: {
             roles: [roles.jefeServicio],
-            menu: { label: 'Personal del sector', orden: 3 },
+            menu: { label: 'Personal del sector', orden: 4 },
             titulo: 'Personal del sector',
           },
         },
         {
+          path: RUTA_DETALLE_PEDIDO.path,
+          name: RUTA_DETALLE_PEDIDO.nombre,
+          component: RequestDetailView,
+          meta: {
+            roles: [roles.jefeServicio],
+            titulo: 'Detalle del pedido',
+          },
+        },
+        {
+          // Se conserva el path y el name: obtenerRutaInicialPorRol y el menú ya los usan.
           path: 'autorizaciones/pendientes',
           name: 'alimentacion-pendientes',
-          component: HomeView,
+          component: PedidosAutorizacionView,
+          meta: {
+            roles: [roles.servicioAlimentacion], // el guard bloquea a los demás roles
+            menu: { label: 'Pedidos y autorizaciones', orden: 2 },
+            titulo: 'Pedidos de los sectores',
+          },
+        },
+        {
+          // Detalle de un pedido. Sin `meta.menu`: no es una sección del menú, se llega
+          // desde la tarjeta del pedido. La consigna exige declarar los roles por ruta.
+          // (\\d+) restringe a números y evita chocar con 'autorizaciones/pendientes'.
+          path: 'autorizaciones/:id(\\d+)',
+          name: 'alimentacion-pedido',
+          component: AutorizacionPedidoView,
+          props: (route) => ({ id: Number(route.params.id) }), // la vista recibe un Number
           meta: {
             roles: [roles.servicioAlimentacion],
-            menu: { label: 'Pendientes de autorización', orden: 2 },
-            titulo: 'Pedidos pendientes de autorización del día',
+            titulo: 'Revisión de pedido',
           },
         },
         {
@@ -102,6 +143,16 @@ const router = createRouter({
             roles: [roles.servicioAlimentacion],
             menu: { label: 'Resúmenes y CSV', orden: 4 },
             titulo: 'Resúmenes y exportaciones',
+          },
+        },
+        {
+          path: 'reportes',
+          name: 'alimentacion-reportes',
+          component: ReportesView,
+          meta: {
+            roles: [roles.servicioAlimentacion],
+            menu: { label: 'Reportes', orden: 6 },
+            titulo: 'Reportes y estadísticas',
           },
         },
         {

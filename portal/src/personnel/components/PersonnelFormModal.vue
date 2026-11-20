@@ -5,6 +5,12 @@ import BaseInput from '@/components/input/BaseInput.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
 import { useFormValidation } from '@/composables/useFormValidation'
 import {
+  normalizarDni,
+  normalizarTexto,
+  validarDniPersonal,
+  validarNombre,
+} from '@/services/validators'
+import {
   actualizarPersonal,
   crearPersonal,
   obtenerCatalogosPersonal,
@@ -25,41 +31,13 @@ const cargandoCatalogos = ref(true)
 const guardando = ref(false)
 const errorGeneral = ref('')
 const reglas = {
-  dni: [(valor) => validarDni(valor)],
+  dni: [validarDniPersonal],
   nombre: [(valor) => validarNombre(valor, 'nombre')],
   apellido: [(valor) => validarNombre(valor, 'apellido')],
   tipo_menu_id: [(valor) => (String(valor ?? '').trim() ? '' : 'Seleccioná un tipo de menú.')],
 }
 const { errores, validarCampo, validarFormulario, validarCambio, aplicarErroresServidor, limpiarErrores } =
   useFormValidation(reglas)
-
-/** Replica la normalización y el formato de DNI que aplica el backend. */
-function validarDni(valor) {
-  const dni = normalizarDni(valor)
-  if (!dni) return 'El DNI es obligatorio.'
-  return /^\d{7,8}$/.test(dni) ? '' : 'El DNI debe contener solo números (7 u 8 dígitos).'
-}
-
-/** Replica la normalización, longitud y caracteres admitidos por el backend. */
-function validarNombre(valor, campo) {
-  const nombre = normalizarTexto(valor)
-  if (!nombre) return `El ${campo} es obligatorio.`
-  const longitud = [...nombre].length
-  if (longitud < 2 || longitud > 80) return `El ${campo} debe tener entre 2 y 80 caracteres.`
-  return /^[\p{L}]+(?:[ '\-][\p{L}]+)*$/u.test(nombre)
-    ? ''
-    : `El ${campo} solo puede contener letras, espacios, guiones y apóstrofes.`
-}
-
-/** Normaliza el DNI igual que el validador de la API antes de validarlo o enviarlo. */
-function normalizarDni(valor) {
-  return String(valor ?? '').trim().replace(/\s+/g, ' ').replaceAll('.', '')
-}
-
-/** Quita espacios al inicio y al final y colapsa espacios internos. */
-function normalizarTexto(valor) {
-  return String(valor ?? '').trim().replace(/\s+/g, ' ')
-}
 
 /** Copia los datos de la persona al formulario y limpia errores previos. */
 function cargarDatosPersona(persona) {
