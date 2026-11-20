@@ -38,6 +38,7 @@ const errorCatalogos = ref(null)
 const errorDescarga = ref(null)
 const exportando = ref('')
 const filtrosListos = ref(false)
+const filtrosAplicados = ref(null)
 let temporizadorFiltros = null
 
 const filtrosApi = computed(() => ({
@@ -64,7 +65,15 @@ const totales = computed(() => {
 })
 
 const kpisCondicion = computed(() => {
-  const bloques = reportes.value?.pedidos?.totales_por_condicion ?? {}
+  const bloques = reportes.value?.pedidos?.totales_por_condicion
+  const condicionConsultada = reportes.value?.pedidos?.filtros?.condicion ?? filtros.condicion
+  if (!bloques) {
+    return {
+      regular: condicionConsultada === 'regular' ? totales.value.pedidas : 0,
+      excepcion: condicionConsultada === 'excepcion' ? totales.value.pedidas : 0,
+      residentes: 0,
+    }
+  }
   return {
     regular: bloques.regular?.totales?.pedidas ?? 0,
     excepcion: bloques.excepcion?.totales?.pedidas ?? 0,
@@ -83,27 +92,38 @@ const comidasChart = computed(() => graficos.value.comida ?? [])
 const temporalChart = computed(() => graficos.value.temporal ?? [])
 const dimensionTemporal = computed(() => filtros.periodo)
 
-const sectoresRows = computed(() => sectoresChart.value.map((fila) => ({
-  label: nombreGrupo(fila, 'sector'),
-  pedidas: fila.pedidas ?? 0,
-  entregadas: fila.entregadas ?? 0,
-})))
-const menusRows = computed(() => menusChart.value.map((fila) => ({
-  label: nombreGrupo(fila, 'tipo_menu'),
-  pedidas: fila.pedidas ?? 0,
-  entregadas: fila.entregadas ?? 0,
-})))
-const comidasRows = computed(() => comidasChart.value.map((fila) => ({
-  label: nombreGrupo(fila, 'comida'),
-  pedidas: fila.pedidas ?? 0,
-  entregadas: fila.entregadas ?? 0,
-})))
-const temporalRows = computed(() => temporalChart.value.map((fila) => ({
-  label: nombrePeriodo(fila),
-  pedidas: fila.pedidas ?? 0,
-  autorizadas: fila.autorizadas ?? 0,
-  entregadas: fila.entregadas ?? 0,
-})))
+const sectoresRows = computed(() =>
+  sectoresChart.value.map((fila) => ({
+    label: nombreGrupo(fila, 'sector'),
+    pedidas: fila.pedidas ?? 0,
+    autorizadas: fila.autorizadas ?? 0,
+    entregadas: fila.entregadas ?? 0,
+  })),
+)
+const menusRows = computed(() =>
+  menusChart.value.map((fila) => ({
+    label: nombreGrupo(fila, 'tipo_menu'),
+    pedidas: fila.pedidas ?? 0,
+    autorizadas: fila.autorizadas ?? 0,
+    entregadas: fila.entregadas ?? 0,
+  })),
+)
+const comidasRows = computed(() =>
+  comidasChart.value.map((fila) => ({
+    label: nombreGrupo(fila, 'comida'),
+    pedidas: fila.pedidas ?? 0,
+    autorizadas: fila.autorizadas ?? 0,
+    entregadas: fila.entregadas ?? 0,
+  })),
+)
+const temporalRows = computed(() =>
+  temporalChart.value.map((fila) => ({
+    label: nombrePeriodo(fila),
+    pedidas: fila.pedidas ?? 0,
+    autorizadas: fila.autorizadas ?? 0,
+    entregadas: fila.entregadas ?? 0,
+  })),
+)
 
 const kpis = computed(() => [
   ['Pedidas', totales.value.pedidas, 'text-blue-700'],
@@ -119,7 +139,7 @@ const kpis = computed(() => [
 /** Presenta el nombre de una dimensión agregada devuelta por la API. */
 function nombreGrupo(fila, dimension) {
   const grupo = fila.grupo?.[dimension]
-  return typeof grupo === 'object' ? grupo.nombre : grupo ?? 'Sin dato'
+  return typeof grupo === 'object' ? grupo.nombre : (grupo ?? 'Sin dato')
 }
 
 /** Formatea las etiquetas temporales según el período seleccionado. */
@@ -136,11 +156,25 @@ function nombrePeriodo(fila) {
 /** Convierte una serie agregada de la API al formato de Chart.js. */
 function datosPorDimension(filas, dimension) {
   return {
-    labels: filas.map((fila) => dimension === dimensionTemporal.value ? nombrePeriodo(fila) : nombreGrupo(fila, dimension)),
+    labels: filas.map((fila) =>
+      dimension === dimensionTemporal.value ? nombrePeriodo(fila) : nombreGrupo(fila, dimension),
+    ),
     datasets: [
-      { label: 'Pedidas', data: filas.map((fila) => fila.pedidas ?? 0), backgroundColor: '#2563eb' },
-      { label: 'Autorizadas', data: filas.map((fila) => fila.autorizadas ?? 0), backgroundColor: '#059669' },
-      { label: 'Entregadas', data: filas.map((fila) => fila.entregadas ?? 0), backgroundColor: '#7c3aed' },
+      {
+        label: 'Pedidas',
+        data: filas.map((fila) => fila.pedidas ?? 0),
+        backgroundColor: '#2563eb',
+      },
+      {
+        label: 'Autorizadas',
+        data: filas.map((fila) => fila.autorizadas ?? 0),
+        backgroundColor: '#059669',
+      },
+      {
+        label: 'Entregadas',
+        data: filas.map((fila) => fila.entregadas ?? 0),
+        backgroundColor: '#7c3aed',
+      },
     ],
   }
 }
@@ -149,11 +183,13 @@ function datosPorDimension(filas, dimension) {
 function datosDona(filas, dimension) {
   return {
     labels: filas.map((fila) => nombreGrupo(fila, dimension)),
-    datasets: [{
-      label: 'Pedidas',
-      data: filas.map((fila) => fila.pedidas ?? 0),
-      backgroundColor: ['#2563eb', '#10b981', '#8b5cf6', '#f59e0b', '#ef4444'],
-    }],
+    datasets: [
+      {
+        label: 'Pedidas',
+        data: filas.map((fila) => fila.pedidas ?? 0),
+        backgroundColor: ['#2563eb', '#10b981', '#8b5cf6', '#f59e0b', '#ef4444'],
+      },
+    ],
   }
 }
 
@@ -168,23 +204,43 @@ const circuitoChart = computed(() => ({
 const sectoresChartData = computed(() => datosDona(sectoresChart.value, 'sector'))
 const menusChartData = computed(() => datosDona(menusChart.value, 'tipo_menu'))
 const comidasChartData = computed(() => datosDona(comidasChart.value, 'comida'))
-const temporalChartData = computed(() => datosPorDimension(temporalChart.value, dimensionTemporal.value))
+const temporalChartData = computed(() =>
+  datosPorDimension(temporalChart.value, dimensionTemporal.value),
+)
 const opcionesBarras = {
   responsive: true,
   maintainAspectRatio: false,
-  plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 11 } } } },
-  scales: { x: { ticks: { maxRotation: 0, font: { size: 10 } } }, y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } } } },
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 11 } },
+    },
+  },
+  scales: {
+    x: { ticks: { maxRotation: 0, font: { size: 10 } } },
+    y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } } },
+  },
 }
 const opcionesDona = {
   responsive: true,
   maintainAspectRatio: false,
   cutout: '55%',
-  plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, padding: 8, font: { size: 11 } } } },
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { boxWidth: 10, boxHeight: 10, padding: 8, font: { size: 11 } },
+    },
+  },
 }
 const opcionesLinea = {
   responsive: true,
   maintainAspectRatio: false,
-  plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 11 } } } },
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 11 } },
+    },
+  },
   scales: {
     x: { ticks: { maxRotation: 45, minRotation: 45, font: { size: 10 } } },
     y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } } },
@@ -195,15 +251,18 @@ const opcionesLinea = {
 function fechaPredeterminada(diasAtras = 0) {
   const fecha = new Date()
   fecha.setDate(fecha.getDate() - diasAtras)
-  return [fecha.getFullYear(), String(fecha.getMonth() + 1).padStart(2, '0'), String(fecha.getDate()).padStart(2, '0')].join('-')
+  return [
+    fecha.getFullYear(),
+    String(fecha.getMonth() + 1).padStart(2, '0'),
+    String(fecha.getDate()).padStart(2, '0'),
+  ].join('-')
 }
 
 /** Carga los catálogos usados por los filtros. */
 async function cargarCatalogos() {
   errorCatalogos.value = null
   try {
-    const [sectoresRespuesta, menusRespuesta, comidasRespuesta] =
-      await obtenerCatalogosReportes()
+    const [sectoresRespuesta, menusRespuesta, comidasRespuesta] = await obtenerCatalogosReportes()
     sectores.value = sectoresRespuesta.items ?? []
     menus.value = menusRespuesta.items ?? []
     comidas.value = comidasRespuesta.items ?? []
@@ -241,6 +300,7 @@ async function cargarReportes() {
       obtenerResumenEntregas(parametros),
     ])
     reportes.value = { pedidos, autorizaciones, entregas }
+    filtrosAplicados.value = parametros
   } catch (error) {
     reportes.value = null
     errorCarga.value = error
@@ -259,7 +319,7 @@ async function exportar(tipo) {
       autorizaciones: descargarResumenAutorizaciones,
       entregas: descargarResumenEntregas,
     }
-    const blob = await descargas[tipo](filtrosApi.value)
+    const blob = await descargas[tipo](filtrosAplicados.value ?? filtrosApi.value)
     descargarBlob(blob, `reporte_${tipo}.csv`)
   } catch (error) {
     errorDescarga.value = error
@@ -292,12 +352,22 @@ watch(
 <template>
   <section class="mx-auto max-w-7xl" aria-labelledby="titulo-reportes">
     <header class="mb-6">
-      <p class="m-0 text-sm font-semibold uppercase tracking-wide text-blue-800">Servicio de Alimentación</p>
-      <h1 id="titulo-reportes" class="mb-1 mt-2 text-3xl font-bold text-slate-900">Reportes y estadísticas</h1>
-      <p class="m-0 text-slate-600">Consultá el circuito completo de comidas con totales calculados por el servidor.</p>
+      <p class="m-0 text-sm font-semibold uppercase tracking-wide text-blue-800">
+        Servicio de Alimentación
+      </p>
+      <h1 id="titulo-reportes" class="mb-1 mt-2 text-3xl font-bold text-slate-900">
+        Reportes y estadísticas
+      </h1>
+      <p class="m-0 text-slate-600">
+        Consultá el circuito completo de comidas con totales calculados por el servidor.
+      </p>
     </header>
 
-    <ApiErrorNotice :error="errorCatalogos" :accion-reintentar="cargarCatalogos" siempre-reintentar />
+    <ApiErrorNotice
+      :error="errorCatalogos"
+      :accion-reintentar="cargarCatalogos"
+      siempre-reintentar
+    />
     <ApiErrorNotice :error="errorDescarga" />
 
     <ReportFilters
@@ -310,21 +380,41 @@ watch(
       @submit="cargarReportes"
     />
 
-    <ApiErrorNotice class="mt-4" :error="errorCarga" :accion-reintentar="cargarReportes" siempre-reintentar />
+    <ApiErrorNotice
+      class="mt-4"
+      :error="errorCarga"
+      :accion-reintentar="cargarReportes"
+      siempre-reintentar
+    />
 
     <LoadingState v-if="cargando" />
 
     <template v-if="reportes">
       <KpiCards :indicadores="kpis" />
 
-      <section class="mt-5 grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2" aria-label="Gráficos de reportes">
+      <section
+        class="mt-5 grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2"
+        aria-label="Gráficos de reportes"
+      >
         <ChartTableCard
           titulo="Comparativo del circuito"
           tipo-grafico="bar"
           :chart-data="circuitoChart"
           :chart-options="opcionesBarras"
-          :rows="[{ label: 'Circuito', pedidas: totales.pedidas, autorizadas: totales.autorizadas, entregadas: totales.entregadas }]"
-          :columns="[{ key: 'label', label: 'Indicador' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'autorizadas', label: 'Autorizadas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          :rows="[
+            {
+              label: 'Circuito',
+              pedidas: totales.pedidas,
+              autorizadas: totales.autorizadas,
+              entregadas: totales.entregadas,
+            },
+          ]"
+          :columns="[
+            { key: 'label', label: 'Indicador' },
+            { key: 'pedidas', label: 'Pedidas', align: 'right' },
+            { key: 'autorizadas', label: 'Autorizadas', align: 'right' },
+            { key: 'entregadas', label: 'Entregadas', align: 'right' },
+          ]"
           chart-height-class="h-44 md:h-48"
           table-min-width-class="min-w-[28rem]"
         />
@@ -335,7 +425,12 @@ watch(
           :chart-data="sectoresChartData"
           :chart-options="opcionesDona"
           :rows="sectoresRows"
-          :columns="[{ key: 'label', label: 'Sector' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }]"
+          :columns="[
+            { key: 'label', label: 'Sector' },
+            { key: 'pedidas', label: 'Pedidas', align: 'right' },
+            { key: 'autorizadas', label: 'Autorizadas', align: 'right' },
+            { key: 'entregadas', label: 'Entregadas', align: 'right' },
+          ]"
           empty-message="No hay datos por sector para los filtros seleccionados."
         />
 
@@ -345,7 +440,12 @@ watch(
           :chart-data="menusChartData"
           :chart-options="opcionesDona"
           :rows="menusRows"
-          :columns="[{ key: 'label', label: 'Menú' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }]"
+          :columns="[
+            { key: 'label', label: 'Menú' },
+            { key: 'pedidas', label: 'Pedidas', align: 'right' },
+            { key: 'autorizadas', label: 'Autorizadas', align: 'right' },
+            { key: 'entregadas', label: 'Entregadas', align: 'right' },
+          ]"
           empty-message="No hay datos por tipo de menú para los filtros seleccionados."
         />
 
@@ -355,7 +455,12 @@ watch(
           :chart-data="comidasChartData"
           :chart-options="opcionesDona"
           :rows="comidasRows"
-          :columns="[{ key: 'label', label: 'Tipo de comida' }, { key: 'pedidas', label: 'Pedidas', align: 'right' }]"
+          :columns="[
+            { key: 'label', label: 'Tipo de comida' },
+            { key: 'pedidas', label: 'Pedidas', align: 'right' },
+            { key: 'autorizadas', label: 'Autorizadas', align: 'right' },
+            { key: 'entregadas', label: 'Entregadas', align: 'right' },
+          ]"
           empty-message="No hay datos por tipo de comida para los filtros seleccionados."
         />
 
@@ -365,7 +470,16 @@ watch(
           :chart-data="temporalChartData"
           :chart-options="opcionesLinea"
           :rows="temporalRows"
-          :columns="[{ key: 'label', label: filtros.periodo }, { key: 'pedidas', label: 'Pedidas', align: 'right' }, { key: 'autorizadas', label: 'Autorizadas', align: 'right' }, { key: 'entregadas', label: 'Entregadas', align: 'right' }]"
+          :columns="[
+            {
+              key: 'label',
+              label:
+                filtros.periodo === 'dia' ? 'Día' : filtros.periodo === 'semana' ? 'Semana' : 'Mes',
+            },
+            { key: 'pedidas', label: 'Pedidas', align: 'right' },
+            { key: 'autorizadas', label: 'Autorizadas', align: 'right' },
+            { key: 'entregadas', label: 'Entregadas', align: 'right' },
+          ]"
           empty-message="No hay datos temporales para los filtros seleccionados."
           chart-height-class="h-44 md:h-48"
         />
