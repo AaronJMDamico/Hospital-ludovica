@@ -5,7 +5,6 @@ Un pedido en estado Confirmado está pendiente. Resolverlo agrega filas
 las solicitudes originales (``RequestDetail``) nunca se modifican.
 """
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 from app.database.transaction import transaccion
 from app.services.audit import registrar_operacion
@@ -15,12 +14,12 @@ from app.database.models.catalogues import RequestState
 from app.services.users.management import ReglaError
 from app.database.models.configuration import Configuration
 from app.utils.api.validators.authorization_validators import POR_PAGINA_MAXIMO
+from app.utils.business_time import ZONA_NEGOCIO
 
 ESTADO_CONFIRMADO = "Confirmado"
 ESTADO_AUTORIZADO = "Autorizado"
 ESTADO_RECHAZADO = "Rechazado"
 # Criterio único para "día anterior": la misma zona que usa el cálculo de cupos.
-ZONA_NEGOCIO = ZoneInfo("America/Argentina/Buenos_Aires")
 
 PERMISO_AUTORIZAR = "pedido_autorizar"
 PERMISO_RECHAZAR = "pedido_rechazar"

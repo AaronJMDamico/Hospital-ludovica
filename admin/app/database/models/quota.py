@@ -1,9 +1,5 @@
 """Modelo de cupos de comensales por sector y tipo de comida."""
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
-
-from sqlalchemy import func
-from sqlalchemy.orm import selectinload
 
 from app.extensions import db
 
@@ -136,26 +132,6 @@ class Quota(db.Model):
     # ------------------------------------------------------------------
 
     @classmethod
-    def cantidades_por_sector(cls, sector_id):
-        """Devuelve los cupos del sector indexados por tipo de comida."""
-        filas = db.session.execute(
-            db.select(cls.tipo_comida_id, cls.cantidad).where(
-                cls.sector_id == sector_id
-            )
-        ).all()
-        return {tipo_comida_id: cantidad for tipo_comida_id, cantidad in filas}
-
-    @classmethod
-    def find_by_sector(cls, sector_id):
-        """Cupos del sector ordenados por tipo de comida."""
-        return db.session.scalars(
-            db.select(cls)
-            .where(cls.sector_id == sector_id)
-            .options(selectinload(cls.tipo_comida))
-            .order_by(cls.tipo_comida_id)
-        ).all()
-
-    @classmethod
     def consulta(cls, sector_id=None, tipo_comida_id=None):
         """Arma el select de cupos con filtros opcionales, ordenado para el listado."""
         from app.database.models.sector import Sector
@@ -194,44 +170,6 @@ class Quota(db.Model):
     # ------------------------------------------------------------------
     # Consumo y bloqueo del cupo
     # ------------------------------------------------------------------
-
-    @classmethod
-    def entregadas_hoy(cls, sector_id, tipo_comida_id) -> int:
-        """Cuenta las comidas Regulares entregadas hoy para sector y comida.
-
-        La entrega no guarda sector ni fecha local (su fecha y hora está en
-        UTC sin zona), así que el período se toma de la fecha del pedido,
-        que es el día al que pertenece la comida.
-        """
-        from app.database.models.authorization import AuthorizationDetail
-        from app.database.models.delivery import DeliveryDetail
-        from app.database.models.request import Request, RequestDetail
-        from app.database.models.catalogues import RequestCondition
-
-        hoy = datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).date()
-
-        return int(db.session.scalar(
-            db.select(func.count(DeliveryDetail.id))
-            .join(
-                AuthorizationDetail,
-                DeliveryDetail.autorizacion_detalle_id == AuthorizationDetail.id,
-            )
-            .join(
-                RequestDetail,
-                AuthorizationDetail.pedido_detalle_id == RequestDetail.id,
-            )
-            .join(
-                RequestCondition,
-                RequestDetail.condicion_id == RequestCondition.id,
-            )
-            .join(Request, RequestDetail.pedido_id == Request.id)
-            .where(
-                RequestDetail.tipo_comida_id == tipo_comida_id,
-                RequestCondition.nombre == "Regular",
-                Request.sector_id == sector_id,
-                Request.fecha == hoy,
-            )
-        ) or 0)
 
     @classmethod
     def cantidad_bloqueada(cls, sector_id: int, tipo_comida_id: int) -> int:

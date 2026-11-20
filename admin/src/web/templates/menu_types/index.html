@@ -85,7 +85,7 @@
 	<span class="text-sm text-gray-600">Página {{ pagina.page }} de {{ pagina.pages }} ({{ pagina.total }} resultados)</span>
 	<ul class="inline-flex gap-2">
 		{% if pagina.has_prev %}
-		<li><a class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for(request.endpoint, page=pagina.prev_num, **(parametros|default({}))) }}">Anterior</a></li>
+		<li><a class="inline-flex min-h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-200" href="{{ url_for(request.endpoint, page=pagina.prev_num, **(parametros|default({}))) }}">Anterior</a></li>
 		{% endif %}
 		{% if pagina.has_next %}
 		<li><a class="inline-flex min-h-10 items-center justify-center rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300" href="{{ url_for(request.endpoint, page=pagina.next_num, **(parametros|default({}))) }}">Siguiente</a></li>

@@ -1,5 +1,5 @@
 """Controlador de autenticación web (inicio y cierre de sesión)."""
-from flask import render_template, redirect, session, abort, Blueprint, url_for, flash
+from flask import render_template, redirect, session, Blueprint, url_for, flash
 from app.database.models.user import User
 from app.forms.auth.login import LoginForm
 
@@ -20,8 +20,12 @@ def login():
             return render_template("login.html", form=form), 401
 
         if not usuario.activo:
-            form.form_errors.append("Tu cuenta está desactivada. Contactá al administrador.")
-            abort (403)
+            form.email.errors.append("Tu cuenta está desactivada. Contactá al administrador.")
+            return render_template("login.html", form=form), 403
+
+        if not usuario.rol or usuario.rol.nombre != "Administrador":
+            form.email.errors.append("Solo los usuarios con rol Administrador pueden acceder a este panel.")
+            return render_template("login.html", form=form), 403
 
         session.clear()
         session.permanent = True

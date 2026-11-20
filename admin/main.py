@@ -1,3 +1,5 @@
+"""Punto de entrada para ejecutar la aplicación Flask en desarrollo."""
+
 from src.web import create_app
 
 

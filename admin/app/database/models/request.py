@@ -345,17 +345,6 @@ class Request(db.Model):
         )
 
     @classmethod
-    def paginar_sector(cls, sector_id: int, filtros: dict,
-                       page: int = 1, per_page: int = 25):
-        """Página de pedidos del sector con los filtros indicados."""
-        return db.paginate(
-            cls.consulta_sector(sector_id, filtros),
-            page=max(page, 1),
-            per_page=per_page,
-            error_out=False,
-        )
-
-    @classmethod
     def conteo_por_estado(cls, sector_id: int, filtros: dict) -> list:
         """Filas (estado, cantidad de pedidos) dentro del filtro."""
         return db.session.execute(

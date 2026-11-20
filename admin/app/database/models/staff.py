@@ -328,28 +328,6 @@ class Staff(db.Model):
         ).all()
 
     @classmethod
-    def find_available_by_sector(cls, sector_id: int) -> list["Staff"]:
-        """Personal activo fijo del sector más residentes activos."""
-        return db.session.scalars(
-            db.select(cls)
-            .where(
-                cls.activo.is_(True),
-                db.or_(
-                    db.and_(
-                        cls.tipo_personal.has(requiere_sector=True),
-                        cls.sector_id == sector_id,
-                    ),
-                    db.and_(
-                        cls.tipo_personal.has(nombre="residente"),
-                        cls.sector_id.is_(None),
-                    ),
-                ),
-            )
-            .options(selectinload(cls.tipo_personal), selectinload(cls.tipo_menu))
-            .order_by(cls.apellido, cls.nombre, cls.id)
-        ).all()
-
-    @classmethod
     def residentes_activos(cls) -> list["Staff"]:
         """Personal activo de tipo Residente, sin sector asignado."""
         from app.database.models.catalogues import StaffType
