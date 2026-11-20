@@ -704,6 +704,7 @@ def seed_datos_demo():
         )
         if pedido_hoy.estado_pedido_id == estados["Confirmado"].id:
             pedido_hoy.estado_pedido_id = estados["Autorizado"].id
+
         aut_hoy, _ = _get_or_create(
             Authorization,
             pedido_id=pedido_hoy.id,
@@ -726,12 +727,28 @@ def seed_datos_demo():
                         "condicion_id": condiciones[condicion].id,
                     },
                 )
-                _get_or_create(
+                aut_det_hoy, _ = _get_or_create(
                     AuthorizationDetail,
                     autorizacion_id=aut_hoy.id,
                     pedido_detalle_id=det_hoy.id,
                     defaults={"autorizada": True},
                 )
+                # Registra 1 entrega hoy (Desayuno de la primera persona de Quirofano).
+                if nombre_sector == "Quirofano" and orden == 0 and nombre_comida == "Desayuno":
+                    entrega_hoy, _ = _get_or_create(
+                        Delivery,
+                        responsable_id=persona.id,
+                        fecha_hora=datetime.combine(hoy, time(8, 15)),
+                        defaults={"usuario_id": admin.id},
+                    )
+                    _get_or_create(
+                        DeliveryDetail,
+                        autorizacion_detalle_id=aut_det_hoy.id,
+                        defaults={
+                            "entrega_id": entrega_hoy.id,
+                            "tipo_menu_id": persona.tipo_menu_id,
+                        },
+                    )
 
     # 7.b) Pedidos CONFIRMADOS (pendientes) para MAÑANA en Quirofano y Laboratorio
     # (listos para editar/eliminar como Jefe o autorizar/rechazar como Alimentación).
