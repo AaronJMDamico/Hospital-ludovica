@@ -138,8 +138,8 @@ onMounted(cargarPersonal)
         <p v-if="sector?.nombre" class="mt-1 mb-0 text-slate-500">{{ sector.nombre }}</p>
       </div>
       <div class="flex items-center gap-3 max-md:flex-wrap">
-        <button class="min-h-11 rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-55" type="button" @click="agregarPersonal">Agregar personal</button>
-        <RouterLink class="text-sm font-semibold text-blue-700 hover:underline" :to="{ name: 'jefe-pedidos' }">
+        <button class="min-h-11 cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-55" type="button" @click="agregarPersonal">Agregar personal</button>
+        <RouterLink class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-blue-700 hover:underline" :to="{ name: 'jefe-pedidos' }">
           Volver a carga de pedidos
         </RouterLink>
       </div>
@@ -158,7 +158,7 @@ onMounted(cargarPersonal)
         <button class="min-h-11 rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-55 max-md:flex-1" type="submit" :disabled="cargando">Buscar</button>
         <button
           v-if="filtros.q || filtros.dni"
-          class="rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-55 max-md:flex-1"
+          class="min-h-11 cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-55 max-md:flex-1"
           type="button"
           :disabled="cargando"
           @click="filtros.q = ''; filtros.dni = ''; buscar()"
@@ -227,11 +227,11 @@ onMounted(cargarPersonal)
         </ul>
 
         <nav v-if="resultado.paginas > 1" class="mt-5 flex items-center justify-center gap-4 max-md:gap-2" aria-label="Páginas del listado">
-          <button class="min-h-11 min-w-24 rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55" type="button" :disabled="paginaActual <= 1 || cargando" @click="cambiarPagina(paginaActual - 1)">
+          <button class="min-h-11 min-w-24 cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55" type="button" :disabled="paginaActual <= 1 || cargando" @click="cambiarPagina(paginaActual - 1)">
             Anterior
           </button>
           <span class="text-center text-sm text-slate-600">Página {{ resultado.pagina }} de {{ resultado.paginas }}</span>
-          <button class="min-h-11 min-w-24 rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55" type="button" :disabled="paginaActual >= resultado.paginas || cargando" @click="cambiarPagina(paginaActual + 1)">
+          <button class="min-h-11 min-w-24 cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55" type="button" :disabled="paginaActual >= resultado.paginas || cargando" @click="cambiarPagina(paginaActual + 1)">
             Siguiente
           </button>
         </nav>

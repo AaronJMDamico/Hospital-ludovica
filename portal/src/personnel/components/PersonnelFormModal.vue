@@ -124,7 +124,7 @@ onMounted(cargarCatalogos)
       >
         <header class="flex items-center justify-between gap-4">
           <h2 id="ficha-modal-titulo" class="m-0 text-[1.3rem]">{{ titulo }}</h2>
-          <button type="button" class="h-10 w-10 rounded-md bg-slate-100 text-2xl text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Cerrar" :disabled="guardando" @click="emit('cancelar')">
+          <button type="button" class="min-h-11 min-w-11 cursor-pointer rounded-md bg-slate-100 text-2xl text-slate-700 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-55" aria-label="Cerrar" :disabled="guardando" @click="emit('cancelar')">
             ×
           </button>
         </header>

@@ -330,7 +330,7 @@ onMounted(() => {
 
       <div class="mt-5 flex flex-wrap justify-end gap-3">
         <button
-          class="cursor-pointer rounded-lg border border-blue-700 px-4 py-2.5 font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-60"
+          class="min-h-11 cursor-pointer rounded-lg border border-blue-700 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           :disabled="descargandoDetalle || cargando || !filtrosCoinciden"
           @click="exportarDetalle"
@@ -338,7 +338,7 @@ onMounted(() => {
           {{ descargandoDetalle ? 'Preparando CSV…' : 'Descargar detalle nominal CSV' }}
         </button>
         <button
-          class="cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+          class="min-h-11 cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           :disabled="descargandoTotales || cargando || !filtrosCoinciden"
           @click="exportarTotales"

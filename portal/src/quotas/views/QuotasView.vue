@@ -164,7 +164,7 @@ onUnmounted(() => {
         <h1 id="titulo-cupos" class="mb-1 mt-2 text-3xl font-bold text-slate-900">Cupos por sector</h1>
         <p class="m-0 text-slate-600">Administrá las cantidades regulares por tipo de comida.</p>
       </div>
-      <button v-if="!mostrarFormulario" class="cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white hover:bg-blue-800" type="button" @click="nuevoCupo">
+      <button v-if="!mostrarFormulario" class="min-h-11 cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white hover:bg-blue-800" type="button" @click="nuevoCupo">
         Crear cupo
       </button>
     </header>
@@ -211,7 +211,7 @@ onUnmounted(() => {
         />
         <div class="flex flex-wrap gap-3 md:col-span-3">
           <AsyncButton :accion="guardarCupo" texto-carga="Guardando…">{{ editandoId ? 'Guardar cambios' : 'Crear cupo' }}</AsyncButton>
-          <button class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-4 py-2 font-semibold text-red-700 hover:bg-red-100" type="button" @click="mostrarFormulario = false">Cancelar</button>
+          <button class="min-h-11 cursor-pointer rounded-md border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50" type="button" @click="mostrarFormulario = false">Cancelar</button>
         </div>
       </form>
     </section>
@@ -250,15 +250,15 @@ onUnmounted(() => {
               <td class="px-5 py-4">{{ cupo.cantidad }}</td>
               <td class="px-5 py-4">{{ cupo.fecha_creacion ? new Date(cupo.fecha_creacion).toLocaleString('es-AR') : 'Sin datos' }}</td>
               <td class="px-5 py-4">{{ cupo.fecha_modificacion ? new Date(cupo.fecha_modificacion).toLocaleString('es-AR') : 'Sin modificaciones' }}</td>
-              <td class="px-5 py-4 text-right"><button class="cursor-pointer font-semibold text-blue-700 underline hover:text-blue-900" type="button" @click="editarCupo(cupo)">Editar</button></td>
+              <td class="px-5 py-4 text-right"><button class="min-h-11 cursor-pointer rounded px-3 py-2 text-sm font-semibold text-blue-700 underline hover:text-blue-900" type="button" @click="editarCupo(cupo)">Editar</button></td>
             </tr>
           </tbody>
         </table>
         <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3 text-sm text-slate-600">
           <span>{{ total }} cupos · Página {{ pagina }} de {{ paginas }}</span>
           <div class="flex gap-2">
-            <button class="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-50" type="button" :disabled="pagina <= 1 || cargando" @click="cambiarPagina(-1)">Anterior</button>
-            <button class="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-50" type="button" :disabled="pagina >= paginas || cargando" @click="cambiarPagina(1)">Siguiente</button>
+            <button class="min-h-11 cursor-pointer rounded border border-slate-300 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="pagina <= 1 || cargando" @click="cambiarPagina(-1)">Anterior</button>
+            <button class="min-h-11 cursor-pointer rounded border border-slate-300 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="pagina >= paginas || cargando" @click="cambiarPagina(1)">Siguiente</button>
           </div>
         </footer>
       </div>
