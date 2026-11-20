@@ -23,81 +23,6 @@ def _fecha_iso(fecha):
     return None if fecha is None else f"{fecha.isoformat()}Z"
 
 
-def _resumen_pedido(pedido, filtros=None):
-    """Resume cantidades por tipo de comida y de menú, con condición y autorización.
-
-    Si hay filtros de comida o menú, solo cuentan las solicitudes que
-    los cumplen; sin filtros cuenta todas las nominadas.
-    """
-    filtros = filtros or {}
-    por_comida = {}
-    por_menu = {}
-    for detalle in pedido.detalles:
-        nombre_comida = detalle.tipo_comida.nombre
-        nombre_menu = detalle.tipo_menu.nombre
-        if (
-            filtros.get("tipo_comida") is not None
-            and nombre_comida != filtros["tipo_comida"]
-        ):
-            continue
-        if (
-            filtros.get("tipo_menu") is not None
-            and nombre_menu != filtros["tipo_menu"]
-        ):
-            continue
-        fila = por_comida.setdefault(
-            nombre_comida,
-            {
-                "tipo_comida": nombre_comida,
-                "solicitadas": 0,
-                "regulares": 0,
-                "excepciones": 0,
-                "autorizadas": 0,
-                "no_autorizadas": 0,
-            },
-        )
-        fila_menu = por_menu.setdefault(
-            nombre_menu,
-            {
-                "tipo_menu": nombre_menu,
-                "solicitadas": 0,
-                "regulares": 0,
-                "excepciones": 0,
-                "autorizadas": 0,
-                "no_autorizadas": 0,
-            },
-        )
-        for actual in (fila, fila_menu):
-            actual["solicitadas"] += 1
-            if detalle.condicion.nombre == "Regular":
-                actual["regulares"] += 1
-            else:
-                actual["excepciones"] += 1
-            if pedido.estado_pedido.nombre != "Confirmado":
-                autorizada = bool(
-                    detalle.autorizacion_detalle
-                    and detalle.autorizacion_detalle.autorizada
-                )
-                actual["autorizadas" if autorizada else "no_autorizadas"] += 1
-            else:
-                actual["no_autorizadas"] += 1
-
-    return {
-        "solicitadas": sum(fila["solicitadas"] for fila in por_comida.values()),
-        "regulares": sum(fila["regulares"] for fila in por_comida.values()),
-        "excepciones": sum(fila["excepciones"] for fila in por_comida.values()),
-        "autorizadas": (
-            None
-            if pedido.estado_pedido.nombre == "Confirmado"
-            else sum(fila["autorizadas"] for fila in por_comida.values())
-        ),
-        "por_tipo_comida": list(por_comida.values()),
-        "por_tipo_menu": sorted(
-            por_menu.values(), key=lambda fila: fila["tipo_menu"]
-        ),
-    }
-
-
 def _serializar_pedido(pedido, incluir_detalles=False, filtros=None):
     """Serializa datos comunes del pedido y, opcionalmente, sus ítems."""
     datos = {
@@ -107,7 +32,7 @@ def _serializar_pedido(pedido, incluir_detalles=False, filtros=None):
         "estado": pedido.estado_pedido.nombre,
         "fecha_creacion": _fecha_iso(pedido.fecha_creacion),
         "fecha_modificacion": _fecha_iso(pedido.fecha_modificacion),
-        "totales": _resumen_pedido(pedido, filtros),
+        "totales": servicio.resumen_pedido(pedido, filtros),
     }
     if incluir_detalles:
         datos["items"] = [
@@ -179,11 +104,27 @@ def _sector_jefe():
 @token_required
 @api_permission_required("pedido_index")
 def listar_pedidos():
-    """Lista solo los pedidos del sector asociado al Jefe autenticado."""
+    """Lista los pedidos filtrados del sector del Jefe autenticado.
+
+    Args:
+        No recibe argumentos; obtiene los filtros del request actual.
+
+    Returns:
+        Respuesta JSON paginada con su resumen, o un error de API.
+
+    Raises:
+        No propaga errores de dominio.
+    """
     sector_id, error = _sector_jefe()
     if error is not None:
         return error
     filtros, errores = validar_filtros_pedidos(request.args)
+    if not errores and filtros["tipo_menu"] is not None:
+        nombre_menu = servicio.resolver_tipo_menu_filtro(filtros["tipo_menu"])
+        if nombre_menu is None:
+            errores["tipo_menu"] = "El tipo de menú indicado no existe."
+        else:
+            filtros["tipo_menu"] = nombre_menu
     if errores:
         return api_error(400, "Solicitud inválida", detalles=errores)
 
@@ -307,10 +248,6 @@ def borrar_pedido(request_id):
     sector_id, error = _sector_jefe()
     if error is not None:
         return error
-    try:
-        servicio.exigir_pedido_modificable(sector_id, request_id)
-    except ErrorPedido as error:
-        return _traducir_error(error)
     try:
         servicio.eliminar_pedido(g.current_user, sector_id, request_id)
     except ErrorPedido as error:

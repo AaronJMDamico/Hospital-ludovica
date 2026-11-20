@@ -136,8 +136,6 @@ El portal debe compilarse con `npm run build` antes de desplegarlo. No editar ma
    evaluando exclusivamente los permisos asignados al usuario (sin comparar nombres de rol):
    - `@permission_required("permiso")` y `@admin_permission_required("permiso")`: cualquier usuario
      **logueado que posea el permiso**.
-   - `@jefe_permission_required("permiso")`: usuarios **con el permiso** y con **sector asignado**
-     (si no lo tiene, 403 con mensaje para pedirle al Administrador). Usado en el módulo `requests/`.
    En la API el equivalente es `@api_permission_required` (ver regla 4).
 4. **API JSON** (prefijo `/api`):
    - Orden de decoradores: `@api_bp.get("/ruta")` → `@token_required` → `@api_permission_required("permiso")`.
@@ -199,7 +197,7 @@ Reglas de separación de capas (tal como lo hace el módulo User):
 - **Orden de decoradores**: primero el de ruta (`@user_bp.route(...)`/`@user_bp.post(...)`), luego
   el de permiso. En el módulo User corresponde `@admin_permission_required("usuario_new")` porque sus
   vistas son exclusivas del Administrador; en otros módulos usar el decorador que indique el alcance
-  de la regla 3 (`permission_required` o `jefe_permission_required`).
+  de la regla 3 (`permission_required` o `admin_permission_required`).
 - **Un controller por acción**: un archivo por vista o grupo coherente (`user/create.py`,
   `user/update.py`, `user/delete.py`, `user/block.py`); funciones pequeñas con una sola
   responsabilidad y helpers privados con `_` para parsear entradas (`_parse_filters`).

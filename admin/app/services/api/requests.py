@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.database.models import (
     FoodType,
+    MenuType,
     Quota,
     Request,
     RequestCondition,
@@ -14,7 +15,6 @@ from app.database.models import (
     Staff,
 )
 from app.database.transaction import transaccion
-from app.services.audit import registrar_operacion
 from app.services.api.authorizations import ZONA_NEGOCIO
 from app.services.settings.configuration import obtener_ajustes
 from app.utils.api.decorators import MENSAJE_PERMISO
@@ -282,13 +282,21 @@ def _expandir_fechas(periodicidad, fecha_inicio, fecha_fin):
     ]
 
 
-def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None,
-                    menus_guardados=None):
+def _crear_detalles(pedido, items, personal, comidas):
     """Crea los detalles con condición según el cupo vigente ya bloqueado.
 
     Por cada tipo de comida, las primeras personas hasta cubrir el cupo
     quedan Regular y el resto Excepción. El menú se toma de la ficha de
-    la persona (o del detalle anterior al editar).
+    la persona, ya que esta función solo se usa para pedidos nuevos.
+
+    Args:
+        pedido: Pedido que recibirá los detalles.
+        items: Nominaciones solicitadas.
+        personal: Personal validado indexado por identificador.
+        comidas: Tipos de comida validados indexados por nombre.
+
+    Returns:
+        None. Delega la persistencia de los detalles al modelo ``Request``.
     """
     condiciones = {
         CONDICION_REGULAR: _condicion(CONDICION_REGULAR),
@@ -296,32 +304,23 @@ def _crear_detalles(pedido, items, personal, comidas, excluye_pedido_id=None,
     }
     capacidades = _capacidades_bloqueadas(pedido.sector_id, comidas)
     usados_por_comida = {}
+    solicitudes = []
     for item in items:
         persona = personal[item["persona_id"]]
         comida = comidas[item["tipo_comida"]]
-        if comida.id not in usados_por_comida:
-            usados_por_comida[comida.id] = RequestDetail.contar_con_condicion(
-                pedido.sector_id, pedido.fecha, comida.id,
-                CONDICION_REGULAR, excluye_pedido_id,
-            )
+        usados_por_comida.setdefault(comida.id, 0)
 
         regular = usados_por_comida[comida.id] < capacidades[comida.id]
         condicion = condiciones[CONDICION_REGULAR if regular else CONDICION_EXCEPCION]
-        tipo_menu_id = (
-            menus_guardados.get((persona.id, comida.id), persona.tipo_menu_id)
-            if menus_guardados is not None
-            else persona.tipo_menu_id
-        )
-        pedido.detalles.append(
-            RequestDetail(
-                persona_id=persona.id,
-                tipo_comida_id=comida.id,
-                tipo_menu_id=tipo_menu_id,
-                condicion_id=condicion.id,
-            )
-        )
+        solicitudes.append({
+            "persona_id": persona.id,
+            "tipo_comida_id": comida.id,
+            "tipo_menu_id": persona.tipo_menu_id,
+            "condicion_id": condicion.id,
+        })
         if regular:
             usados_por_comida[comida.id] += 1
+    pedido.agregar_detalles(solicitudes)
 
 
 def _recalcular_condiciones(pedido, detalles_ordenados, comidas):
@@ -370,9 +369,114 @@ def consulta_pedidos(sector_id, filtros):
     return Request.consulta_sector(sector_id, filtros)
 
 
-def pedidos_paginados(sector_id, filtros, page=1, per_page=25):
-    """Página de pedidos del sector autenticado para la interfaz web."""
-    return Request.paginar_sector(sector_id, filtros, page, per_page)
+def resolver_tipo_menu_filtro(valor):
+    """Resuelve un filtro de menú por ID o nombre contra el catálogo vigente.
+
+    Args:
+        valor: Identificador entero o nombre normalizado del tipo de menú.
+
+    Returns:
+        El nombre canónico del menú existente, o ``None`` si no existe.
+
+    Raises:
+        No lanza excepciones.
+    """
+    if isinstance(valor, int):
+        tipo_menu = MenuType.find_by_id(valor)
+        return None if tipo_menu is None else tipo_menu.nombre
+
+    nombre = valor.strip().casefold()
+    tipo_menu = next(
+        (
+            tipo for tipo in MenuType.listar()
+            if tipo.nombre.strip().casefold() == nombre
+        ),
+        None,
+    )
+    return None if tipo_menu is None else tipo_menu.nombre
+
+
+def resumen_pedido(pedido, filtros=None):
+    """Resume cantidades de un pedido por tipo de comida y menú con condición y autorización.
+
+    Si hay filtros de comida o menú, solo cuentan las solicitudes que
+    los cumplen; sin filtros cuenta todas las nominadas.
+
+    Args:
+        pedido: Instancia de ``Request`` con sus detalles cargados.
+        filtros: Diccionario opcional con ``tipo_comida`` y/o ``tipo_menu``.
+
+    Returns:
+        Diccionario con totales de ``solicitadas``, ``regulares``,
+        ``excepciones``, ``autorizadas``, ``por_tipo_comida`` y ``por_tipo_menu``.
+    """
+    filtros = filtros or {}
+    por_comida = {}
+    por_menu = {}
+    for detalle in pedido.detalles:
+        nombre_comida = detalle.tipo_comida.nombre
+        nombre_menu = detalle.tipo_menu.nombre
+        if (
+            filtros.get("tipo_comida") is not None
+            and nombre_comida != filtros["tipo_comida"]
+        ):
+            continue
+        if (
+            filtros.get("tipo_menu") is not None
+            and nombre_menu != filtros["tipo_menu"]
+        ):
+            continue
+        fila = por_comida.setdefault(
+            nombre_comida,
+            {
+                "tipo_comida": nombre_comida,
+                "solicitadas": 0,
+                "regulares": 0,
+                "excepciones": 0,
+                "autorizadas": 0,
+                "no_autorizadas": 0,
+            },
+        )
+        fila_menu = por_menu.setdefault(
+            nombre_menu,
+            {
+                "tipo_menu": nombre_menu,
+                "solicitadas": 0,
+                "regulares": 0,
+                "excepciones": 0,
+                "autorizadas": 0,
+                "no_autorizadas": 0,
+            },
+        )
+        for actual in (fila, fila_menu):
+            actual["solicitadas"] += 1
+            if detalle.condicion and detalle.condicion.nombre == CONDICION_REGULAR:
+                actual["regulares"] += 1
+            else:
+                actual["excepciones"] += 1
+            if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
+                autorizada = bool(
+                    detalle.autorizacion_detalle
+                    and detalle.autorizacion_detalle.autorizada
+                )
+                actual["autorizadas" if autorizada else "no_autorizadas"] += 1
+            else:
+                actual["no_autorizadas"] += 1
+
+    return {
+        "solicitadas": sum(fila["solicitadas"] for fila in por_comida.values()),
+        "regulares": sum(fila["regulares"] for fila in por_comida.values()),
+        "excepciones": sum(fila["excepciones"] for fila in por_comida.values()),
+        "autorizadas": (
+            None
+            if pedido.estado_pedido.nombre == ESTADO_CONFIRMADO
+            else sum(fila["autorizadas"] for fila in por_comida.values())
+        ),
+        "por_tipo_comida": list(por_comida.values()),
+        "por_tipo_menu": sorted(
+            por_menu.values(), key=lambda fila: fila["tipo_menu"]
+        ),
+    }
 
 
 def resumen_pedidos(sector_id, filtros):
@@ -392,16 +496,6 @@ def resumen_pedidos(sector_id, filtros):
     }
 
 
-def personal_disponible(sector_id):
-    """Lista personal activo fijo del sector más residentes activos."""
-    return Staff.find_available_by_sector(sector_id)
-
-
-def cupos_del_sector(sector_id):
-    """Lista los cupos del sector para mostrarlos en el formulario."""
-    return Quota.find_by_sector(sector_id)
-
-
 def validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin):
     """Regla de dominio: el rango no puede superar lo que admite la periodicidad."""
     if fecha_fin < fecha_inicio:
@@ -411,11 +505,6 @@ def validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin):
         raise ErrorPedido(
             400, f"La periodicidad {periodicidad} admite hasta {maximo} día(s)."
         )
-
-
-def obtener_pedido(sector_id, pedido_id):
-    """Obtiene el pedido y detalle solo si pertenece al sector autenticado."""
-    return _pedido_cargado(sector_id, pedido_id)
 
 
 def obtener_pedido_detalle(sector_id, pedido_id):
@@ -492,8 +581,8 @@ def crear_pedidos(actor, sector_id, fecha_inicio, fecha_fin, items,
                 pedido = Request.crear(fecha, sector_id, estado.id, actor.id)
                 _crear_detalles(pedido, items, personal, comidas)
                 pedidos.append(pedido)
-                registrar_operacion(
-                    actor.id, "pedido", pedido.id, "crear",
+                pedido.registrar_operacion(
+                    actor.id, "crear",
                     {"fecha": fecha.isoformat(), "cantidad_detalles": len(items)},
                 )
     except IntegrityError as exc:
@@ -537,26 +626,6 @@ def _pedido_bloqueado_del_sector(sector_id, pedido_id):
         raise ErrorPedido(404, "El pedido no existe.")
     if pedido.sector_id != sector_id:
         raise ErrorPedido(403, MENSAJE_PERMISO)
-    return pedido
-
-
-def exigir_pedido_modificable(sector_id, pedido_id):
-    """Exige que el pedido exista, sea del sector y esté Confirmado.
-
-    Args:
-        sector_id: Identificador del sector autenticado.
-        pedido_id: Identificador del pedido que se valida.
-
-    Returns:
-        El pedido bloqueado que puede modificarse o eliminarse.
-
-    Raises:
-        ErrorPedido: Si no existe (404), es de otro sector (403) o su estado
-            no permite modificarlo (409).
-    """
-    pedido = _pedido_bloqueado_del_sector(sector_id, pedido_id)
-    if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
-        raise ErrorPedido(409, "El pedido ya fue autorizado o rechazado.")
     return pedido
 
 
@@ -623,41 +692,40 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
         if (detalle.persona_id, detalle.tipo_comida_id) in claves_deseadas
     ]
     nuevos = []
+    detalles_a_quitar = [
+        detalle for detalle in detalles_existentes
+        if (detalle.persona_id, detalle.tipo_comida_id) not in claves_deseadas
+    ]
     try:
         with transaccion():
-            for detalle in detalles_existentes:
-                clave = (detalle.persona_id, detalle.tipo_comida_id)
-                if clave not in claves_deseadas:
-                    pedido.detalles.remove(detalle)
+            pedido.quitar_detalles(detalles_a_quitar)
+            solicitudes_nuevas = []
             for item in items:
                 persona_id = item["persona_id"]
                 comida_id = comidas[item["tipo_comida"]].id
                 if (persona_id, comida_id) in por_clave:
                     continue
-                detalle = RequestDetail(
-                    persona_id=persona_id,
-                    tipo_comida_id=comida_id,
-                    tipo_menu_id=personal[persona_id].tipo_menu_id,
-                )
-                pedido.detalles.append(detalle)
-                nuevos.append(detalle)
+                solicitudes_nuevas.append({
+                    "persona_id": persona_id,
+                    "tipo_comida_id": comida_id,
+                    "tipo_menu_id": personal[persona_id].tipo_menu_id,
+                })
+            nuevos = pedido.agregar_detalles(solicitudes_nuevas)
             _recalcular_condiciones(
                 pedido,
                 [*conservados, *nuevos],
                 comidas,
             )
-            pedido.modificado_por_id = actor.id
-            pedido.fecha_modificacion = (
-                _ahora_negocio()
-                .astimezone(timezone.utc)
-                .replace(tzinfo=None)
+            pedido.marcar_modificado(
+                actor.id,
+                _ahora_negocio().astimezone(timezone.utc).replace(tzinfo=None),
             )
-            registrar_operacion(
-                actor.id, "pedido", pedido.id, "actualizar",
+            pedido.registrar_operacion(
+                actor.id, "actualizar",
                 {
                     "fecha": pedido.fecha.isoformat(),
                     "detalles_anteriores": anteriores,
-                    "cantidad_detalles_nuevos": len(items),
+                    "cantidad_detalles_nuevos": len(nuevos),
                 },
             )
     except IntegrityError as exc:
@@ -668,10 +736,21 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
 
 
 def eliminar_pedido(actor, sector_id, pedido_id):
-    """Elimina un pedido confirmado de forma transaccional y auditada."""
-    pedido = Request.find_by_id_locked(pedido_id, sector_id)
-    if pedido is None:
-        raise ErrorPedido(404, "El pedido no existe.")
+    """Elimina un pedido confirmado de forma transaccional y auditada.
+
+    Args:
+        actor: Usuario autenticado que elimina el pedido.
+        sector_id: Sector obtenido del usuario autenticado.
+        pedido_id: Identificador del pedido que se elimina.
+
+    Returns:
+        None.
+
+    Raises:
+        ErrorPedido: Si el pedido falta, pertenece a otro sector, no está
+            Confirmado o venció su fecha de corte.
+    """
+    pedido = _pedido_bloqueado_del_sector(sector_id, pedido_id)
     if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
         raise ErrorPedido(
             409, "Solo se pueden eliminar pedidos en estado Confirmado."
@@ -679,8 +758,8 @@ def eliminar_pedido(actor, sector_id, pedido_id):
     _validar_fechas_habilitadas([pedido.fecha])
     fecha = pedido.fecha.isoformat()
     with transaccion():
-        registrar_operacion(
-            actor.id, "pedido", pedido.id, "eliminar",
+        pedido.registrar_operacion(
+            actor.id, "eliminar",
             {
                 "sector_id": pedido.sector_id,
                 "fecha": fecha,

@@ -322,7 +322,17 @@ def validar_actualizacion_pedido(cuerpo):
 
 
 def validar_filtros_pedidos(args):
-    """Valida los filtros opcionales del listado de pedidos."""
+    """Valida y normaliza los filtros opcionales del listado de pedidos.
+
+    Args:
+        args: Parámetros de consulta recibidos por el endpoint.
+
+    Returns:
+        Tupla con los filtros normalizados y un diccionario de errores por campo.
+
+    Raises:
+        No lanza excepciones; devuelve los errores de validación.
+    """
     filtros = {
         "fecha_inicio": None,
         "fecha_fin": None,
@@ -358,13 +368,24 @@ def validar_filtros_pedidos(args):
 
     tipo_menu = args.get("tipo_menu")
     if tipo_menu is not None and tipo_menu.strip():
-        menu = _canonizar_opcion(tipo_menu, MENUS)
-        if menu is None:
-            errores["tipo_menu"] = (
-                "El tipo de menú debe ser general, vegetariano o celiaco."
-            )
+        valor_menu = tipo_menu.strip()
+        if valor_menu.isdecimal():
+            menu_id = int(valor_menu)
+            if menu_id <= 0:
+                errores["tipo_menu"] = (
+                    "Debe ser un ID positivo o un nombre válido."
+                )
+            else:
+                filtros["tipo_menu"] = menu_id
         else:
-            filtros["tipo_menu"] = menu
+            menu = _canonizar_opcion(valor_menu, MENUS)
+            if menu is None:
+                errores["tipo_menu"] = (
+                    "Debe ser un ID existente o uno de los nombres: "
+                    "general, vegetariano o celiaco."
+                )
+            else:
+                filtros["tipo_menu"] = menu
 
     estado_parametro = args.get("estado")
     if estado_parametro is not None and estado_parametro.strip():

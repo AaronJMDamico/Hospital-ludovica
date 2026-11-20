@@ -12,30 +12,6 @@
                 </a>
             </li>
 
-            {% if has_permission("pedido_index") and g.current_user and g.current_user.sector_id %}
-            <li class="hidden px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-gray-400 md:block">
-                Jefatura de Servicio
-            </li>
-            <li class="shrink-0">
-                <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if ep == 'requests.mi_sector' else 'text-gray-300' }}"
-                   href="{{ url_for('requests.mi_sector') }}" {% if ep == 'requests.mi_sector' %}aria-current="page"{% endif %}>
-                    <svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M2 18h16V8L10 2 2 8v10Zm6-2v-5h4v5H8Z"/>
-                    </svg>
-                    <span>Sector</span>
-                </a>
-            </li>
-            <li class="shrink-0">
-                <a class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-gray-700 hover:text-white {{ 'bg-blue-700 text-white' if ep.startswith('requests.') and ep != 'requests.mi_sector' else 'text-gray-300' }}"
-                   href="{{ url_for('requests.index') }}" {% if ep.startswith('requests.') and ep != 'requests.mi_sector' %}aria-current="page"{% endif %}>
-                    <svg class="size-5 shrink-0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 20">
-                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 2.8h6l3 3V17H5V2.8h1Zm5.5 0v3.5H15M7.5 10h5M7.5 13h5"/>
-                    </svg>
-                    <span>Pedidos del sector</span>
-                </a>
-            </li>
-            {% endif %}
-
             {% if has_permission("usuario_index") or has_permission("sector_index") or has_permission("personal_index") or has_permission("tipo_menu_index") or has_permission("tipo_personal_index") or has_permission("configuracion_show") %}
             <li class="hidden px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-gray-400 md:block">
                 Administración

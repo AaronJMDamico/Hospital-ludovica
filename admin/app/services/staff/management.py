@@ -220,16 +220,17 @@ def update_staff(staff: Staff, *, actor_id: int, nombre, apellido, dni,
     return {}
 
 
-def deactivate_staff(staff: Staff) -> bool:
-    """Realiza la baja lógica de una persona del personal si estaba activa.
+def deactivate_staff(staff: Staff, actor_id: int) -> bool:
+    """Elimina físicamente la persona o la desactiva si tiene historial.
+
+    Args:
+        staff: Instancia de ``Staff`` a eliminar o dar de baja.
+        actor_id: ID del usuario que realiza la operación.
 
     Returns:
-        bool: ``True`` si se dio de baja, ``False`` si ya estaba inactiva.
+        bool: ``True`` si tenía historial y quedó inactiva, ``False`` si se eliminó físicamente.
     """
-    if not staff.activo:
-        return False
-    staff.dar_de_baja()
-    return True
+    return staff.eliminar_o_desactivar(actor_id)
 
 # ----------------------------------------------------------------------
 # Importación por CSV

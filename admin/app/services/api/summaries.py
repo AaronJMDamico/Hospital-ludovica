@@ -26,7 +26,7 @@ import io
 
 from datetime import date
 
-from app.database.models.catalogues import FoodType, MenuType
+from app.database.models.catalogues import FoodType
 from app.database.models.request import (
     AGRUPAMIENTOS, SIN_CONDICION, TEMPORALES, RequestDetail,
 )
@@ -49,14 +49,14 @@ ROL_ADMINISTRADOR = "Administrador"
 ROL_COMEDOR = "Sector Comedor"
 # Qué roles pueden ver cada resumen (según la consigna). El permiso
 # ``resumen_index`` no distingue entre los tres resúmenes, así que esta
-# tabla es la que aplica la diferencia: el Jefe solo ve "pedidos".
+# tabla aplica la restricción exclusiva del módulo de reportes.
 # Se exige AMBAS cosas (permiso + rol): así, aunque el seed le asigne
 # ``resumen_index`` a otro rol (hoy también lo tiene "Sector Comedor"),
 # ese rol no accede a datos que la consigna no le concede.
 ROLES_POR_RESUMEN = {
-    "pedidos": {ROL_ALIMENTACION, ROL_JEFE_SERVICIO, ROL_ADMINISTRADOR},
-    "autorizaciones": {ROL_ALIMENTACION, ROL_ADMINISTRADOR},
-    "entregas": {ROL_ALIMENTACION, ROL_ADMINISTRADOR},
+    "pedidos": {ROL_ALIMENTACION, ROL_JEFE_SERVICIO},
+    "autorizaciones": {ROL_ALIMENTACION},
+    "entregas": {ROL_ALIMENTACION},
 }
 
 # Columnas de cada resumen: (clave en el JSON, etiqueta para la vista web).
@@ -72,6 +72,13 @@ METRICAS = {
         ("entregadas", "Entregadas"),
         ("diferencia", "Diferencia"),
     ],
+}
+
+AGRUPAMIENTOS_REPORTE = {
+    "sector": "sector",
+    "menu": "tipo_menu",
+    "comida": "comida",
+    "temporal": "dia",
 }
 
 
@@ -107,6 +114,7 @@ class Filtros:
     tipo_menu_id: int | None = None
     agrupar: tuple[str, ...] = ()
     condicion: str = "todas"
+    estado: str | None = None
 
     def como_dict(self) -> dict:
         """Versión serializable a JSON (fechas como ISO), para devolver los
@@ -149,12 +157,14 @@ def _parsear_agrupar(args):
 
     Se aceptan ambas formas porque el formulario HTML envía el parámetro
     repetido (checkboxes) y un cliente de la API suele preferir la coma.
+    ``tipo_comida`` se normaliza a ``comida`` como alias compatible.
     Se conserva el orden pedido porque define el orden de las columnas.
     """
     pedidos = []
     for valor in args.getlist("agrupar"):
         pedidos += [p.strip().lower() for p in valor.split(",") if p.strip()]
 
+    pedidos = ["comida" if pedido == "tipo_comida" else pedido for pedido in pedidos]
     agrupar = tuple(dict.fromkeys(pedidos))  # sin repetidos, mantiene orden
 
     invalidos = [a for a in agrupar if a not in AGRUPAMIENTOS]
@@ -176,6 +186,11 @@ def _parsear_filtros(args) -> Filtros:
     condicion = (args.get("condicion") or "todas").strip().lower()
     if condicion not in {"regular", "excepcion", "todas"}:
         raise ResumenError("'condicion' debe ser regular, excepcion o todas.")
+    estado = (args.get("estado") or "").strip().capitalize() or None
+    if estado is not None and estado not in {"Confirmado", "Autorizado", "Rechazado"}:
+        raise ResumenError(
+            "'estado' debe ser Confirmado, Autorizado o Rechazado."
+        )
     filtros = Filtros(
         desde=desde,
         hasta=hasta,
@@ -184,6 +199,7 @@ def _parsear_filtros(args) -> Filtros:
         tipo_menu_id=_parsear_entero(args, "tipo_menu_id"),
         agrupar=_parsear_agrupar(args),
         condicion=condicion,
+        estado=estado,
     )
     if filtros.desde and filtros.hasta and filtros.desde > filtros.hasta:
         raise ResumenError("'desde' no puede ser posterior a 'hasta'.")
@@ -235,19 +251,6 @@ def _aplicar_alcance(actor, filtros: Filtros) -> Filtros:
     return filtros
 
 
-def tipos_disponibles(actor) -> list[str]:
-    """Resúmenes que el usuario puede ver, en orden fijo (pestañas de la vista)."""
-    if actor is None or not actor.has_permission(PERMISO_RESUMEN):
-        return []
-    rol = _rol_nombre(actor)
-    return [t for t, roles in ROLES_POR_RESUMEN.items() if rol in roles]
-
-
-def puede_ver_resumenes(actor) -> bool:
-    """Indica si el usuario puede ver al menos un resumen (para el sidebar)."""
-    return bool(tipos_disponibles(actor))
-
-
 # --------------------------------------------------------------------------
 # Consulta
 # --------------------------------------------------------------------------
@@ -281,6 +284,7 @@ def _consultar(
         tipo_menu_id=filtros.tipo_menu_id,
         agrupar=filtros.agrupar,
         condicion=filtros.condicion,
+        estado=filtros.estado,
         sector_ids=sector_ids,
     )
 
@@ -314,6 +318,75 @@ def _dar_forma(tipo, filas):
     return resultados, armar(suma)
 
 
+def _dar_graficos_circuito(filtros):
+    """Construye las series agregadas del circuito para el tablero.
+
+    Args:
+        filtros: Filtros validados y con el alcance efectivo aplicado.
+
+    Returns:
+        Diccionario con series por sector, menú, tipo de comida y período,
+        con las tres métricas del circuito y sin datos nominales.
+    """
+    periodo = next(
+        (agrupamiento for agrupamiento in filtros.agrupar if agrupamiento in TEMPORALES),
+        "dia",
+    )
+    graficos = {}
+    for clave, agrupamiento in AGRUPAMIENTOS_REPORTE.items():
+        if clave == "temporal":
+            agrupamiento = periodo
+        if clave == "sector" and filtros.condicion == "todas":
+            combinadas = {}
+            for condicion in ("regular", "excepcion"):
+                filas_condicion = _consultar(replace(
+                    filtros,
+                    agrupar=("sector",),
+                    condicion=condicion,
+                ))
+                for fila in filas_condicion:
+                    nombre = fila["grupo"]["sector"]["nombre"]
+                    acumulada = combinadas.setdefault(nombre, {
+                        "grupo": {"sector": fila["grupo"]["sector"]},
+                        "pedidas": 0,
+                        "autorizadas": 0,
+                        "entregadas": 0,
+                    })
+                    for metrica in ("pedidas", "autorizadas", "entregadas"):
+                        acumulada[metrica] += fila[metrica]
+            filas_residentes = _consultar(
+                replace(
+                    filtros,
+                    agrupar=("sector",),
+                    condicion=SIN_CONDICION,
+                ),
+                residentes=True,
+            )
+            for fila in filas_residentes:
+                nombre = fila["grupo"]["sector"]["nombre"]
+                acumulada = combinadas.setdefault(nombre, {
+                    "grupo": {"sector": fila["grupo"]["sector"]},
+                    "pedidas": 0,
+                    "autorizadas": 0,
+                    "entregadas": 0,
+                })
+                for metrica in ("pedidas", "autorizadas", "entregadas"):
+                    acumulada[metrica] += fila[metrica]
+            filas = list(combinadas.values())
+        else:
+            filas = _consultar(replace(filtros, agrupar=(agrupamiento,)))
+        graficos[clave] = [
+            {
+                "grupo": _serializar_grupo(fila["grupo"]),
+                "pedidas": fila["pedidas"],
+                "autorizadas": fila["autorizadas"],
+                "entregadas": fila["entregadas"],
+            }
+            for fila in filas
+        ]
+    return graficos
+
+
 # --------------------------------------------------------------------------
 # API pública del servicio
 # --------------------------------------------------------------------------
@@ -344,6 +417,7 @@ def obtener_resumen(actor, tipo, args):
         "filtros": filtros.como_dict(),  # los efectivos, ya con el alcance
         "totales": totales,
         "resultados": resultados,
+        "graficos": _dar_graficos_circuito(filtros),
     }
     if filtros.condicion == "todas":
         desglose = {}
@@ -443,17 +517,11 @@ def exportar_resumen_csv(datos: dict) -> str:
     for condicion, fila in grupos:
         writer.writerow(
             [condicion]
-            + [fila["grupo"].get(clave, "") for clave in nombres_grupo]
+            + [
+                valor["nombre"] if isinstance(valor := fila["grupo"].get(clave, ""), dict)
+                else valor
+                for clave in nombres_grupo
+            ]
             + [fila.get(clave, "") for clave in metricas]
         )
     return salida.getvalue()
-
-def opciones_filtros(actor):
-    """Devuelve las listas de opciones disponibles para los filtros de resúmenes."""
-    es_jefe = _es_jefe_de_servicio(actor)
-    return {
-        "sectores": [] if es_jefe else Sector.all_active(),
-        "tipos_comida": FoodType.listar(),
-        "tipos_menu": MenuType.listar(),
-        "es_jefe": es_jefe,
-    }
