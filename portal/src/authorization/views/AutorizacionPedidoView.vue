@@ -20,9 +20,26 @@ import { formatearFecha } from '../utils/fechas'
 const props = defineProps({ id: { type: Number, required: true } })
 
 const {
-  pedido, decisiones, filtroComida, cargando, enviando, error, exito,
-  modo, editable, comidas, visibles, cambios, totalesVista, puedeConfirmar, puedeRechazar,
-  cargar, alternar, aplicarAccion, guardarAutorizacion, rechazar,
+  pedido,
+  decisiones,
+  filtroComida,
+  cargando,
+  enviando,
+  error,
+  exito,
+  modo,
+  editable,
+  comidas,
+  visibles,
+  cambios,
+  totalesVista,
+  puedeConfirmar,
+  puedeRechazar,
+  cargar,
+  alternar,
+  aplicarAccion,
+  guardarAutorizacion,
+  rechazar,
 } = useAutorizacionPedido(() => props.id)
 
 // `immediate` reemplaza a onMounted y además recarga si cambia el :id de la ruta.
@@ -43,7 +60,16 @@ async function confirmarRechazo(motivo) {
 
 const hayConflicto = computed(() => error.value?.status === 409)
 // El 400 de la API trae la lista de datos inválidos en `detalles`.
-const detallesError = computed(() => (Array.isArray(error.value?.detalles) ? error.value.detalles : []))
+const detallesError = computed(() => {
+  const detalles = error.value?.detalles
+  if (Array.isArray(detalles)) return detalles
+  if (detalles && typeof detalles === 'object') {
+    return Object.entries(detalles).map(
+      ([clave, valor]) => `${clave}: ${Array.isArray(valor) ? valor.join(', ') : String(valor)}`,
+    )
+  }
+  return []
+})
 const motivoRechazo = computed(() => pedido.value?.resolucion?.motivo_rechazo)
 const esPendiente = computed(() => pedido.value?.estado === ESTADO.CONFIRMADO)
 
@@ -53,11 +79,18 @@ const BOTON_ACCION =
 
 <template>
   <section class="grid gap-4" aria-labelledby="titulo-pedido">
-    <RouterLink :to="{ name: 'alimentacion-pendientes' }" class="inline-flex min-h-11 items-center font-bold text-[#1d4ed8]">
+    <RouterLink
+      :to="{ name: 'alimentacion-pendientes' }"
+      class="inline-flex min-h-11 items-center font-bold text-[#1d4ed8]"
+    >
       ‹ Volver a los pedidos
     </RouterLink>
 
-    <p v-if="cargando && !pedido" class="m-0 rounded-xl bg-white p-6 text-center text-[#374151]" role="status">
+    <p
+      v-if="cargando && !pedido"
+      class="m-0 rounded-xl bg-white p-6 text-center text-[#374151]"
+      role="status"
+    >
       Cargando pedido…
     </p>
 
@@ -72,8 +105,8 @@ const BOTON_ACCION =
     </ul>
     <!-- Consigna (409): informar y recargar. La recarga ya se hizo en el controlador. -->
     <BaseAlert v-if="hayConflicto && pedido" variant="warning">
-      Recargamos el pedido con los datos actuales. Revísalo antes de volver a confirmar:
-      tus cambios sin guardar se descartaron.
+      Recargamos el pedido con los datos actuales. Revísalo antes de volver a confirmar: tus cambios
+      sin guardar se descartaron.
     </BaseAlert>
     <BaseAlert v-if="exito" variant="success">{{ exito }}</BaseAlert>
 
@@ -87,7 +120,10 @@ const BOTON_ACCION =
             Estado: <strong>{{ esPendiente ? 'Pendiente de autorización' : pedido.estado }}</strong>
           </p>
         </div>
-        <span v-if="pedido.solo_lectura" class="rounded-full border border-dashed border-[#6b7280] px-2.5 py-1 text-sm font-bold text-[#374151]">
+        <span 
+          v-if="pedido.solo_lectura" 
+          class="rounded-full border border-dashed border-[#6b7280] px-2.5 py-1 text-sm font-bold text-[#374151]"
+        >
           Solo lectura
         </span>
       </header>
@@ -96,20 +132,33 @@ const BOTON_ACCION =
       <BaseAlert v-if="pedido.solo_lectura" variant="info">
         Pedido de un día anterior: no se puede autorizar, corregir ni rechazar.
       </BaseAlert>
-      <BaseAlert v-else-if="pedido.estado === ESTADO.RECHAZADO" variant="error" title="Pedido rechazado">
+      <BaseAlert v-else-if="pedido.tiene_entregas" variant="info">
+        Este pedido ya tiene comidas entregadas y no puede corregirse.
+      </BaseAlert>
+      <BaseAlert
+        v-else-if="pedido.estado === ESTADO.RECHAZADO"
+        variant="error"
+        title="Pedido rechazado"
+      >
         <p class="m-0">Motivo: {{ motivoRechazo || 'no informado' }}</p>
       </BaseAlert>
       <BaseAlert v-else-if="modo === MODO.CORRECCION" variant="info">
-        Pedido ya autorizado. Puedes corregirlo mientras ninguna comida se haya entregado;
-        las cantidades pedidas no se modifican.
+        Pedido ya autorizado. Puedes corregirlo mientras ninguna comida se haya entregado; las
+        cantidades pedidas no se modifican.
       </BaseAlert>
 
-      <ResumenTotales :totales-servidor="pedido.totales" :vista="totalesVista" :mostrar-vista="editable" />
+      <ResumenTotales
+        :totales-servidor="pedido.totales"
+        :vista="totalesVista"
+        :mostrar-vista="editable"
+      />
 
       <!-- Filtro por comida y acciones rápidas: solo si el pedido es editable. -->
       <div v-if="editable" class="flex flex-wrap items-end gap-3">
         <div>
-          <label for="filtro-comida" class="block text-sm font-medium text-gray-900">Filtrar por comida</label>
+          <label for="filtro-comida" class="block text-sm font-medium text-gray-900"
+            >Filtrar por comida</label
+          >
           <select
             id="filtro-comida"
             v-model="filtroComida"
@@ -119,13 +168,28 @@ const BOTON_ACCION =
             <option v-for="c in comidas" :key="c" :value="c">{{ c }}</option>
           </select>
         </div>
-        <button type="button" :class="BOTON_ACCION" :disabled="enviando" @click="aplicarAccion(ACCION.REGULARES)">
+        <button
+          type="button"
+          :class="BOTON_ACCION"
+          :disabled="enviando"
+          @click="aplicarAccion(ACCION.REGULARES)"
+        >
           Autorizar solo regulares
         </button>
-        <button type="button" :class="BOTON_ACCION" :disabled="enviando" @click="aplicarAccion(ACCION.TODAS)">
+        <button
+          type="button"
+          :class="BOTON_ACCION"
+          :disabled="enviando"
+          @click="aplicarAccion(ACCION.TODAS)"
+        >
           Autorizar {{ filtroComida ? filtroComida.toLowerCase() : 'pedido completo' }}
         </button>
-        <button type="button" :class="BOTON_ACCION" :disabled="enviando" @click="aplicarAccion(ACCION.NINGUNA)">
+        <button
+          type="button"
+          :class="BOTON_ACCION"
+          :disabled="enviando"
+          @click="aplicarAccion(ACCION.NINGUNA)"
+        >
           No autorizar ninguna
         </button>
       </div>
@@ -143,10 +207,20 @@ const BOTON_ACCION =
       </p>
 
       <div v-if="editable" class="flex flex-wrap items-center justify-end gap-3">
-        <span v-if="modo === MODO.CORRECCION" class="mr-auto text-sm text-[#4b5563]" aria-live="polite">
+        <span
+          v-if="modo === MODO.CORRECCION"
+          class="mr-auto text-sm text-[#4b5563]"
+          aria-live="polite"
+        >
           {{ cambios }} {{ cambios === 1 ? 'cambio' : 'cambios' }} sin guardar
         </span>
-        <BaseButton v-if="puedeRechazar" class="min-h-11" variant="danger" :disabled="enviando" @click="modalRechazo = true">
+        <BaseButton
+          v-if="puedeRechazar"
+          class="min-h-11"
+          variant="danger"
+          :disabled="enviando"
+          @click="modalRechazo = true"
+        >
           Rechazar pedido
         </BaseButton>
         <BaseButton class="min-h-11" :disabled="!puedeConfirmar" @click="modalConfirmar = true">
@@ -171,11 +245,15 @@ const BOTON_ACCION =
         </div>
         <div>
           <dt class="text-sm text-[#4b5563]">Quedarían autorizadas</dt>
-          <dd class="m-0 text-2xl font-bold text-[#1d4ed8]">{{ totalesVista.total.autorizadas }}</dd>
+          <dd class="m-0 text-2xl font-bold text-[#1d4ed8]">
+            {{ totalesVista.total.autorizadas }}
+          </dd>
         </div>
         <div>
           <dt class="text-sm text-[#4b5563]">No autorizadas</dt>
-          <dd class="m-0 text-xl font-bold">{{ totalesVista.total.pedidas - totalesVista.total.autorizadas }}</dd>
+          <dd class="m-0 text-xl font-bold">
+            {{ totalesVista.total.pedidas - totalesVista.total.autorizadas }}
+          </dd>
         </div>
         <div>
           <dt class="text-sm text-[#4b5563]">Excepciones autorizadas</dt>
@@ -184,14 +262,33 @@ const BOTON_ACCION =
       </dl>
       <p class="m-0 text-sm text-slate-600">
         Las cantidades pedidas no se modifican.
-        <template v-if="modo === MODO.CORRECCION">La corrección queda registrada con tu usuario, fecha y hora.</template>
+        <template v-if="modo === MODO.CORRECCION"
+          >La corrección queda registrada con tu usuario, fecha y hora.</template
+        >
       </p>
       <template #footer>
-        <BaseButton class="min-h-11" variant="secondary" :disabled="enviando" @click="modalConfirmar = false">Cancelar</BaseButton>
-        <BaseButton class="min-h-11" :loading="enviando" loading-text="Guardando…" @click="confirmarAutorizacion">Confirmar</BaseButton>
+        <BaseButton
+          class="min-h-11"
+          variant="secondary"
+          :disabled="enviando"
+          @click="modalConfirmar = false"
+          >Cancelar</BaseButton
+        >
+        <BaseButton
+          class="min-h-11"
+          :loading="enviando"
+          loading-text="Guardando…"
+          @click="confirmarAutorizacion"
+          >Confirmar</BaseButton
+        >
       </template>
     </BaseModal>
 
-    <ModalRechazo :abierto="modalRechazo" :enviando="enviando" @cancelar="modalRechazo = false" @confirmar="confirmarRechazo" />
+    <ModalRechazo
+      :abierto="modalRechazo"
+      :enviando="enviando"
+      @cancelar="modalRechazo = false"
+      @confirmar="confirmarRechazo"
+    />
   </section>
 </template>

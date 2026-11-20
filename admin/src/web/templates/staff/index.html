@@ -180,7 +180,7 @@
                 {% if persona.activo %}
                 {% if has_permission("personal_destroy") %}
                 <form method="post" action="{{ url_for('staff.delete', staff_id=persona.id) }}"
-                      onsubmit="return confirm('¿Eliminar a este miembro del personal? Quedará como inactivo.');">
+                      onsubmit="return confirm('¿Eliminar a este miembro del personal? Si tiene historial asociado quedará como inactivo.');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit"
                             class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-300 sm:w-auto"

@@ -2,6 +2,7 @@
 /** Muestra totales por sector, fecha, comida y menú, con sus exportaciones CSV. */
 import { computed, onMounted, reactive, ref } from 'vue'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
+import { descargarBlob } from '@/services/download'
 import {
   descargarComidasAutorizadas,
   descargarResumenAutorizaciones,
@@ -9,7 +10,14 @@ import {
 } from '@/services/summaries'
 import { http } from '@/services/httpClient'
 
-const filtros = reactive({ fechaInicio: '', fechaFin: '', sector: '', comida: '', menu: '', condicion: 'todas' })
+const filtros = reactive({
+  fechaInicio: '',
+  fechaFin: '',
+  sector: '',
+  comida: '',
+  menu: '',
+  condicion: 'todas',
+})
 const sectores = ref([])
 const menus = ref([])
 const tiposComida = ref([])
@@ -42,7 +50,7 @@ const filas = computed(() => {
   if (!desglose) {
     return (resumen.value?.resultados ?? []).map((fila) => ({
       ...fila,
-      condicion: filtros.condicion === 'todas' ? fila.grupo?.condicion ?? '' : filtros.condicion,
+      condicion: filtros.condicion === 'todas' ? (fila.grupo?.condicion ?? '') : filtros.condicion,
     }))
   }
   return ['regular', 'excepcion', 'residentes'].flatMap((condicion) =>
@@ -111,18 +119,6 @@ async function cargarResumen() {
   }
 }
 
-/** Descarga un blob y libera su URL temporal después de iniciar la descarga. */
-function guardarArchivo(blob, nombre) {
-  const url = URL.createObjectURL(blob)
-  const enlace = document.createElement('a')
-  enlace.href = url
-  enlace.download = nombre
-  document.body.appendChild(enlace)
-  enlace.click()
-  enlace.remove()
-  URL.revokeObjectURL(url)
-}
-
 /** Exporta el listado nominal con exactamente los filtros del formulario. */
 async function exportarDetalle() {
   descargandoDetalle.value = true
@@ -131,7 +127,7 @@ async function exportarDetalle() {
     const filtrosNominales = { ...filtrosApi.value }
     delete filtrosNominales.agrupar
     const blob = await descargarComidasAutorizadas(filtrosNominales)
-    guardarArchivo(blob, 'comidas_autorizadas.csv')
+    descargarBlob(blob, 'comidas_autorizadas.csv')
   } catch (error) {
     errorDescarga.value = error
   } finally {
@@ -145,7 +141,7 @@ async function exportarTotales() {
   errorDescarga.value = null
   try {
     const blob = await descargarResumenAutorizaciones(filtrosApi.value)
-    guardarArchivo(blob, 'resumen_autorizaciones.csv')
+    descargarBlob(blob, 'resumen_autorizaciones.csv')
   } catch (error) {
     errorDescarga.value = error
   } finally {
@@ -170,7 +166,11 @@ function formatearFecha(fecha) {
 function fechaPredeterminada(diasAtras = 0) {
   const fecha = new Date()
   fecha.setDate(fecha.getDate() - diasAtras)
-  return [fecha.getFullYear(), String(fecha.getMonth() + 1).padStart(2, '0'), String(fecha.getDate()).padStart(2, '0')].join('-')
+  return [
+    fecha.getFullYear(),
+    String(fecha.getMonth() + 1).padStart(2, '0'),
+    String(fecha.getDate()).padStart(2, '0'),
+  ].join('-')
 }
 
 onMounted(() => {
@@ -185,55 +185,120 @@ onMounted(() => {
   <section class="mx-auto max-w-7xl" aria-labelledby="titulo-resumenes">
     <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="m-0 text-sm font-semibold uppercase tracking-wide text-blue-800">Servicio de Alimentación</p>
-        <h1 id="titulo-resumenes" class="mb-1 mt-2 text-3xl font-bold text-slate-900">Resúmenes y exportaciones</h1>
-        <p class="m-0 text-slate-600">Consultá comidas pedidas y autorizadas por sector, fecha, comida y menú.</p>
+        <p class="m-0 text-sm font-semibold uppercase tracking-wide text-blue-800">
+          Servicio de Alimentación
+        </p>
+        <h1 id="titulo-resumenes" class="mb-1 mt-2 text-3xl font-bold text-slate-900">
+          Resúmenes y exportaciones
+        </h1>
+        <p class="m-0 text-slate-600">
+          Consultá comidas pedidas y autorizadas por sector, fecha, comida y menú.
+        </p>
       </div>
     </header>
 
-    <ApiErrorNotice :error="errorCatalogos" :accion-reintentar="cargarCatalogos" siempre-reintentar />
+    <ApiErrorNotice
+      :error="errorCatalogos"
+      :accion-reintentar="cargarCatalogos"
+      siempre-reintentar
+    />
     <ApiErrorNotice :error="errorDescarga" />
 
-    <form class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" @submit.prevent="cargarResumen">
+    <form
+      class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+      @submit.prevent="cargarResumen"
+    >
       <div>
-        <label for="resumen-desde" class="mb-1.5 block text-sm font-medium text-slate-900">Desde</label>
-        <input id="resumen-desde" v-model="filtros.fechaInicio" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" type="date" required>
+        <label for="resumen-desde" class="mb-1.5 block text-sm font-medium text-slate-900"
+          >Desde</label
+        >
+        <input
+          id="resumen-desde"
+          v-model="filtros.fechaInicio"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+          type="date"
+          required
+        />
       </div>
       <div>
-        <label for="resumen-hasta" class="mb-1.5 block text-sm font-medium text-slate-900">Hasta</label>
-        <input id="resumen-hasta" v-model="filtros.fechaFin" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" type="date" required>
+        <label for="resumen-hasta" class="mb-1.5 block text-sm font-medium text-slate-900"
+          >Hasta</label
+        >
+        <input
+          id="resumen-hasta"
+          v-model="filtros.fechaFin"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+          type="date"
+          required
+        />
       </div>
       <div>
-        <label for="resumen-sector" class="mb-1.5 block text-sm font-medium text-slate-900">Sector</label>
-        <select id="resumen-sector" v-model="filtros.sector" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+        <label for="resumen-sector" class="mb-1.5 block text-sm font-medium text-slate-900"
+          >Sector</label
+        >
+        <select
+          id="resumen-sector"
+          v-model="filtros.sector"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+        >
           <option value="">Todos los sectores</option>
-          <option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">{{ sector.nombre }}</option>
+          <option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">
+            {{ sector.nombre }}
+          </option>
         </select>
       </div>
       <div>
-        <label for="resumen-comida" class="mb-1.5 block text-sm font-medium text-slate-900">Comida</label>
-        <select id="resumen-comida" v-model="filtros.comida" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+        <label for="resumen-comida" class="mb-1.5 block text-sm font-medium text-slate-900"
+          >Comida</label
+        >
+        <select
+          id="resumen-comida"
+          v-model="filtros.comida"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+        >
           <option value="">Todas las comidas</option>
-          <option v-for="comida in tiposComida" :key="comida.id" :value="String(comida.id)">{{ comida.nombre }}</option>
+          <option v-for="comida in tiposComida" :key="comida.id" :value="String(comida.id)">
+            {{ comida.nombre }}
+          </option>
         </select>
       </div>
       <div>
-        <label for="resumen-menu" class="mb-1.5 block text-sm font-medium text-slate-900">Tipo de menú</label>
-        <select id="resumen-menu" v-model="filtros.menu" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+        <label for="resumen-menu" class="mb-1.5 block text-sm font-medium text-slate-900"
+          >Tipo de menú</label
+        >
+        <select
+          id="resumen-menu"
+          v-model="filtros.menu"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+        >
           <option value="">Todos los menús</option>
-          <option v-for="menu in menus" :key="menu.id" :value="String(menu.id)">{{ menu.nombre }}</option>
+          <option v-for="menu in menus" :key="menu.id" :value="String(menu.id)">
+            {{ menu.nombre }}
+          </option>
         </select>
       </div>
       <div>
-        <label for="resumen-condicion" class="mb-1.5 block text-sm font-medium text-slate-900">Condición</label>
-        <select id="resumen-condicion" v-model="filtros.condicion" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+        <label for="resumen-condicion" class="mb-1.5 block text-sm font-medium text-slate-900"
+          >Condición</label
+        >
+        <select
+          id="resumen-condicion"
+          v-model="filtros.condicion"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+        >
           <option value="todas">Todas</option>
           <option value="regular">Regular</option>
           <option value="excepcion">Excepción</option>
         </select>
       </div>
       <div class="flex items-end">
-        <button class="min-h-11 w-full cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-60" type="submit" :disabled="cargando">{{ cargando ? 'Consultando…' : 'Aplicar filtros' }}</button>
+        <button
+          class="min-h-11 w-full cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+          type="submit"
+          :disabled="cargando"
+        >
+          {{ cargando ? 'Consultando…' : 'Aplicar filtros' }}
+        </button>
       </div>
     </form>
 
@@ -247,24 +312,71 @@ onMounted(() => {
 
     <template v-if="resumen">
       <section class="mt-5 grid gap-3 sm:grid-cols-3" aria-label="Totales del período">
-        <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="m-0 text-sm text-slate-500">Pedidas</p><p class="mb-0 mt-1 text-2xl font-bold text-slate-900">{{ totales?.pedidas ?? 0 }}</p></article>
-        <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="m-0 text-sm text-slate-500">Autorizadas</p><p class="mb-0 mt-1 text-2xl font-bold text-emerald-700">{{ totales?.autorizadas ?? 0 }}</p></article>
-        <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="m-0 text-sm text-slate-500">Diferencia</p><p class="mb-0 mt-1 text-2xl font-bold text-amber-700">{{ totales?.diferencia ?? 0 }}</p></article>
+        <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p class="m-0 text-sm text-slate-500">Pedidas</p>
+          <p class="mb-0 mt-1 text-2xl font-bold text-slate-900">{{ totales?.pedidas ?? 0 }}</p>
+        </article>
+        <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p class="m-0 text-sm text-slate-500">Autorizadas</p>
+          <p class="mb-0 mt-1 text-2xl font-bold text-emerald-700">
+            {{ totales?.autorizadas ?? 0 }}
+          </p>
+        </article>
+        <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p class="m-0 text-sm text-slate-500">Diferencia</p>
+          <p class="mb-0 mt-1 text-2xl font-bold text-amber-700">{{ totales?.diferencia ?? 0 }}</p>
+        </article>
       </section>
 
       <div class="mt-5 flex flex-wrap justify-end gap-3">
-        <button class="cursor-pointer rounded-lg border border-blue-700 px-4 py-2.5 font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-60" type="button" :disabled="descargandoDetalle || cargando || !filtrosCoinciden" @click="exportarDetalle">{{ descargandoDetalle ? 'Preparando CSV…' : 'Descargar detalle nominal CSV' }}</button>
-        <button class="cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white hover:bg-blue-800 disabled:opacity-60" type="button" :disabled="descargandoTotales || cargando || !filtrosCoinciden" @click="exportarTotales">{{ descargandoTotales ? 'Preparando CSV…' : 'Descargar totales CSV' }}</button>
+        <button
+          class="cursor-pointer rounded-lg border border-blue-700 px-4 py-2.5 font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-60"
+          type="button"
+          :disabled="descargandoDetalle || cargando || !filtrosCoinciden"
+          @click="exportarDetalle"
+        >
+          {{ descargandoDetalle ? 'Preparando CSV…' : 'Descargar detalle nominal CSV' }}
+        </button>
+        <button
+          class="cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+          type="button"
+          :disabled="descargandoTotales || cargando || !filtrosCoinciden"
+          @click="exportarTotales"
+        >
+          {{ descargandoTotales ? 'Preparando CSV…' : 'Descargar totales CSV' }}
+        </button>
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <table class="w-full min-w-272 text-left text-sm text-slate-700">
-          <thead class="bg-slate-50 text-sm uppercase tracking-wide text-slate-600"><tr><th class="px-4 py-3">Fecha</th><th class="px-4 py-3">Sector</th><th class="px-4 py-3">Comida</th><th class="px-4 py-3">Menú</th><th class="px-4 py-3">Grupo</th><th class="px-4 py-3 text-right">Pedidas</th><th class="px-4 py-3 text-right">Autorizadas</th><th class="px-4 py-3 text-right">Diferencia</th></tr></thead>
+          <thead class="bg-slate-50 text-sm uppercase tracking-wide text-slate-600">
+            <tr>
+              <th class="px-4 py-3">Fecha</th>
+              <th class="px-4 py-3">Sector</th>
+              <th class="px-4 py-3">Comida</th>
+              <th class="px-4 py-3">Menú</th>
+              <th class="px-4 py-3">Grupo</th>
+              <th class="px-4 py-3 text-right">Pedidas</th>
+              <th class="px-4 py-3 text-right">Autorizadas</th>
+              <th class="px-4 py-3 text-right">Diferencia</th>
+            </tr>
+          </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="(fila, indice) in filas" :key="`${indice}-${fila.condicion}`">
-              <td class="px-4 py-3">{{ formatearFecha(fila.grupo.dia) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.sector) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.comida) }}</td><td class="px-4 py-3">{{ nombreGrupo(fila.grupo.tipo_menu) }}</td><td class="px-4 py-3 capitalize">{{ fila.condicion }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.pedidas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.autorizadas }}</td><td class="px-4 py-3 text-right tabular-nums">{{ fila.diferencia }}</td>
+              <td class="px-4 py-3">{{ formatearFecha(fila.grupo.dia) }}</td>
+              <td class="px-4 py-3">{{ nombreGrupo(fila.grupo.sector) }}</td>
+              <td class="px-4 py-3">{{ nombreGrupo(fila.grupo.comida) }}</td>
+              <td class="px-4 py-3">{{ nombreGrupo(fila.grupo.tipo_menu) }}</td>
+              <td class="px-4 py-3 capitalize">{{ fila.condicion }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ fila.pedidas }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ fila.autorizadas }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ fila.diferencia }}</td>
             </tr>
-            <tr v-if="filas.length === 0"><td class="px-4 py-8 text-center text-slate-500" colspan="8">No hay resultados para los filtros elegidos.</td></tr>
+            <tr v-if="filas.length === 0">
+              <td class="px-4 py-8 text-center text-slate-500" colspan="8">
+                No hay resultados para los filtros elegidos.
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>

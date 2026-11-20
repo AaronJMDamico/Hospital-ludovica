@@ -43,6 +43,8 @@ from app.database.models.authorization import Authorization, AuthorizationDetail
 from app.database.models.delivery import Delivery, DeliveryDetail
 from app.database.models.request import Request, RequestDetail
 from app.database.models.staff import Staff
+from app.database.models.quota import Quota
+from app.utils.business_time import fecha_actual_del_negocio
 from app.database.models.configuration import Configuration
 from app.database.models.permission import Permission
 from app.database.models.role import Role, RolePermission
@@ -214,6 +216,70 @@ PERSONAL_DEMO = [
     ("Rayos", "90000008", "Nicolas", "Ibarra", "celiaco"),
     ("Esterilizacion", "90000009", "Julieta", "Rios", "vegetariano"),
     ("Esterilizacion", "90000010", "Gaston", "Paz", "general"),
+]
+
+# Usuarios operativos de prueba para iniciar sesión en el portal (misma clave que admin).
+USUARIOS_PORTAL_DEMO = [
+    # (email, nombre, apellido, dni, rol, sector_nombre_o_None)
+    (
+        "jefe.quirofano@hospital-ludovica.gob.ar",
+        "Roberto",
+        "Salazar",
+        "80000001",
+        "Jefe de Servicio",
+        "Quirofano",
+    ),
+    (
+        "jefe.laboratorio@hospital-ludovica.gob.ar",
+        "Elena",
+        "Duarte",
+        "80000002",
+        "Jefe de Servicio",
+        "Laboratorio De Guardia",
+    ),
+    (
+        "alimentacion@hospital-ludovica.gob.ar",
+        "Marta",
+        "Villalba",
+        "80000003",
+        "Servicio de Alimentacion",
+        None,
+    ),
+    (
+        "comedor@hospital-ludovica.gob.ar",
+        "Carlos",
+        "Peralta",
+        "80000004",
+        "Sector Comedor",
+        None,
+    ),
+]
+
+# Residentes activos (sin sector fijo) para probar /almuerzos-residentes.
+RESIDENTES_DEMO = [
+    # (dni, nombre, apellido, tipo de menú)
+    ("90000011", "Agustina", "Ledesma", "general"),
+    ("90000012", "Franco", "Herrera", "vegetariano"),
+    ("90000013", "Camila", "Vega", "celiaco"),
+]
+
+# Cupos por sector y comida para probar cálculo Regular/Excepción y reporte de desvíos.
+CUPOS_DEMO = [
+    # (sector, comida, cantidad)
+    ("Quirofano", "Desayuno", 2),
+    ("Quirofano", "Almuerzo", 1),
+    ("Quirofano", "Merienda", 2),
+    ("Quirofano", "Cena", 1),
+    ("Laboratorio De Guardia", "Desayuno", 1),
+    ("Laboratorio De Guardia", "Almuerzo", 2),
+    ("Laboratorio De Guardia", "Merienda", 1),
+    ("Laboratorio De Guardia", "Cena", 1),
+    ("Hemoterapia", "Almuerzo", 2),
+    ("Hemoterapia", "Cena", 2),
+    ("Rayos", "Desayuno", 2),
+    ("Rayos", "Almuerzo", 1),
+    ("Esterilizacion", "Almuerzo", 2),
+    ("Esterilizacion", "Cena", 1),
 ]
 
 # Cada sector pide dos días: uno en septiembre y otro en octubre (así se
@@ -577,6 +643,139 @@ def seed_datos_demo():
                 "tipo_menu_id": persona.tipo_menu_id,
             },
         )
+
+    # 4) Usuarios operativos del portal para probar los 3 roles.
+    roles = {r.nombre: r for r in Role.query.all()}
+    for email, nombre, apellido, dni, nombre_rol, nombre_sector in USUARIOS_PORTAL_DEMO:
+        _get_or_create(
+            User,
+            email=email,
+            defaults={
+                "nombre": nombre,
+                "apellido": apellido,
+                "dni": dni,
+                "password": ADMIN_PASSWORD_INICIAL,
+                "activo": True,
+                "rol_id": roles[nombre_rol].id,
+                "sector_id": sectores[nombre_sector].id if nombre_sector else None,
+            },
+        )
+
+    # 5) Personal residente para probar la generación de almuerzos de residentes.
+    tipo_residente = StaffType.query.filter_by(nombre="residente").first()
+    if tipo_residente is not None:
+        for dni, nombre, apellido, menu in RESIDENTES_DEMO:
+            _get_or_create(
+                Staff,
+                dni=dni,
+                defaults={
+                    "nombre": nombre,
+                    "apellido": apellido,
+                    "activo": True,
+                    "tipo_personal_id": tipo_residente.id,
+                    "tipo_menu_id": menus[menu].id,
+                    "sector_id": None,
+                },
+            )
+
+    # 6) Cupos iniciales por sector y tipo de comida.
+    for nombre_sector, nombre_comida, cantidad in CUPOS_DEMO:
+        _get_or_create(
+            Quota,
+            sector_id=sectores[nombre_sector].id,
+            tipo_comida_id=comidas[nombre_comida].id,
+            defaults={"cantidad": cantidad},
+        )
+
+    # 7) Pedidos operativos actuales (hoy y mañana) para probar Kiosco, Edición y Autorizaciones.
+    hoy = fecha_actual_del_negocio()
+    maniana = hoy + timedelta(days=1)
+
+    # 7.a) Pedidos AUTORIZADOS para HOY en Quirofano y Laboratorio (listos para entregar en Kiosco).
+    for nombre_sector in ("Quirofano", "Laboratorio De Guardia"):
+        pedido_hoy, _ = _get_or_create(
+            Request,
+            sector_id=sectores[nombre_sector].id,
+            fecha=hoy,
+            defaults={
+                "estado_pedido_id": estados["Autorizado"].id,
+                "creado_por_id": admin.id,
+            },
+        )
+        if pedido_hoy.estado_pedido_id == estados["Confirmado"].id:
+            pedido_hoy.estado_pedido_id = estados["Autorizado"].id
+
+        aut_hoy, _ = _get_or_create(
+            Authorization,
+            pedido_id=pedido_hoy.id,
+            defaults={
+                "usuario_id": admin.id,
+                "fecha_hora": datetime.combine(hoy - timedelta(days=1), time(16, 0)),
+                "motivo_rechazo": None,
+            },
+        )
+        for orden, persona in enumerate(personal[nombre_sector]):
+            for nombre_comida in TIPOS_COMIDA:
+                condicion = "Excepcion" if orden == 1 and nombre_comida == "Almuerzo" else "Regular"
+                det_hoy, _ = _get_or_create(
+                    RequestDetail,
+                    pedido_id=pedido_hoy.id,
+                    tipo_comida_id=comidas[nombre_comida].id,
+                    persona_id=persona.id,
+                    defaults={
+                        "tipo_menu_id": persona.tipo_menu_id,
+                        "condicion_id": condiciones[condicion].id,
+                    },
+                )
+                aut_det_hoy, _ = _get_or_create(
+                    AuthorizationDetail,
+                    autorizacion_id=aut_hoy.id,
+                    pedido_detalle_id=det_hoy.id,
+                    defaults={"autorizada": True},
+                )
+                # Registra 1 entrega hoy (Desayuno de la primera persona de Quirofano).
+                if nombre_sector == "Quirofano" and orden == 0 and nombre_comida == "Desayuno":
+                    entrega_hoy, _ = _get_or_create(
+                        Delivery,
+                        responsable_id=persona.id,
+                        fecha_hora=datetime.combine(hoy, time(8, 15)),
+                        defaults={"usuario_id": admin.id},
+                    )
+                    _get_or_create(
+                        DeliveryDetail,
+                        autorizacion_detalle_id=aut_det_hoy.id,
+                        defaults={
+                            "entrega_id": entrega_hoy.id,
+                            "tipo_menu_id": persona.tipo_menu_id,
+                        },
+                    )
+
+    # 7.b) Pedidos CONFIRMADOS (pendientes) para MAÑANA en Quirofano y Laboratorio
+    # (listos para editar/eliminar como Jefe o autorizar/rechazar como Alimentación).
+    for nombre_sector in ("Quirofano", "Laboratorio De Guardia"):
+        pedido_maniana, creado = _get_or_create(
+            Request,
+            sector_id=sectores[nombre_sector].id,
+            fecha=maniana,
+            defaults={
+                "estado_pedido_id": estados["Confirmado"].id,
+                "creado_por_id": admin.id,
+            },
+        )
+        if creado:
+            for orden, persona in enumerate(personal[nombre_sector]):
+                for nombre_comida in ("Desayuno", "Almuerzo", "Cena"):
+                    condicion = "Excepcion" if orden == 1 and nombre_comida == "Almuerzo" else "Regular"
+                    _get_or_create(
+                        RequestDetail,
+                        pedido_id=pedido_maniana.id,
+                        tipo_comida_id=comidas[nombre_comida].id,
+                        persona_id=persona.id,
+                        defaults={
+                            "tipo_menu_id": persona.tipo_menu_id,
+                            "condicion_id": condiciones[condicion].id,
+                        },
+                    )
 
     db.session.commit()
 

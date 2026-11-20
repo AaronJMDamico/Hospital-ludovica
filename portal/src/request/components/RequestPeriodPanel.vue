@@ -58,7 +58,7 @@ function capitalizarInicio(texto) {
 
 <template>
   <div class="grid gap-4">
-              <section class="grid gap-4 xl:order-1" aria-labelledby="titulo-periodo">
+              <section class="grid gap-4 lg:order-1" aria-labelledby="titulo-periodo">
                 <div>
                   <h2 id="titulo-periodo" class="text-xl font-bold text-slate-950">
                     Período del pedido
@@ -69,7 +69,7 @@ function capitalizarInicio(texto) {
                   </p>
                 </div>
 
-                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
+                <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
                   <div class="grid content-start gap-1.5">
                     <label for="periodicidad-pedido" class="text-sm font-semibold text-slate-900"
                       >Periodicidad</label

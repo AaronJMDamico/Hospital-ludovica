@@ -96,14 +96,22 @@ class Request(db.Model):
         db.session.flush()
         return pedido
 
-    def vaciar_detalles(self) -> None:
-        """Quita todos los detalles y hace flush. No confirma."""
-        self.detalles.clear()
-        db.session.flush()
-
     def remover(self) -> None:
         """Marca el pedido para borrarse. No confirma: lo decide quien abre la transacción."""
         db.session.delete(self)
+
+    def marcar_modificado(self, usuario_id: int, fecha_modificacion: datetime) -> None:
+        """Actualiza el usuario y la marca temporal de última modificación del pedido.
+
+        Args:
+            usuario_id: Identificador del usuario que modificó el pedido.
+            fecha_modificacion: Fecha y hora UTC sin zona de la modificación.
+
+        Returns:
+            None.
+        """
+        self.modificado_por_id = usuario_id
+        self.fecha_modificacion = fecha_modificacion
 
     def quitar_detalles(self, detalles: list["RequestDetail"]) -> None:
         """Quita del pedido los detalles indicados y hace flush sin confirmar.
@@ -187,15 +195,6 @@ class Request(db.Model):
                 selectinload(cls.sector),
             )
         )
-
-    @classmethod
-    def fechas_existentes(cls, sector_id: int, fechas) -> list:
-        """Fechas de ``fechas`` en las que el sector ya tiene un pedido."""
-        return db.session.scalars(
-            db.select(cls.fecha).where(
-                cls.sector_id == sector_id, cls.fecha.in_(fechas)
-            )
-        ).all()
 
     @classmethod
     def por_sector_y_fechas(cls, sector_id: int, fechas) -> dict:
@@ -343,17 +342,6 @@ class Request(db.Model):
                 selectinload(cls.sector),
             )
             .order_by(cls.fecha.desc(), cls.id.desc())
-        )
-
-    @classmethod
-    def paginar_sector(cls, sector_id: int, filtros: dict,
-                       page: int = 1, per_page: int = 25):
-        """Página de pedidos del sector con los filtros indicados."""
-        return db.paginate(
-            cls.consulta_sector(sector_id, filtros),
-            page=max(page, 1),
-            per_page=per_page,
-            error_out=False,
         )
 
     @classmethod

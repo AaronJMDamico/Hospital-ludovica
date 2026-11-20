@@ -26,7 +26,7 @@ import io
 
 from datetime import date
 
-from app.database.models.catalogues import FoodType, MenuType
+from app.database.models.catalogues import FoodType
 from app.database.models.request import (
     AGRUPAMIENTOS, SIN_CONDICION, TEMPORALES, RequestDetail,
 )
@@ -54,7 +54,7 @@ ROL_COMEDOR = "Sector Comedor"
 # ``resumen_index`` a otro rol (hoy también lo tiene "Sector Comedor"),
 # ese rol no accede a datos que la consigna no le concede.
 ROLES_POR_RESUMEN = {
-    "pedidos": {ROL_ALIMENTACION},
+    "pedidos": {ROL_ALIMENTACION, ROL_JEFE_SERVICIO},
     "autorizaciones": {ROL_ALIMENTACION},
     "entregas": {ROL_ALIMENTACION},
 }
@@ -251,19 +251,6 @@ def _aplicar_alcance(actor, filtros: Filtros) -> Filtros:
     return filtros
 
 
-def tipos_disponibles(actor) -> list[str]:
-    """Resúmenes que el usuario puede ver, en orden fijo (pestañas de la vista)."""
-    if actor is None or not actor.has_permission(PERMISO_RESUMEN):
-        return []
-    rol = _rol_nombre(actor)
-    return [t for t, roles in ROLES_POR_RESUMEN.items() if rol in roles]
-
-
-def puede_ver_resumenes(actor) -> bool:
-    """Indica si el usuario puede ver al menos un resumen (para el sidebar)."""
-    return bool(tipos_disponibles(actor))
-
-
 # --------------------------------------------------------------------------
 # Consulta
 # --------------------------------------------------------------------------
@@ -349,7 +336,45 @@ def _dar_graficos_circuito(filtros):
     for clave, agrupamiento in AGRUPAMIENTOS_REPORTE.items():
         if clave == "temporal":
             agrupamiento = periodo
-        filas = _consultar(replace(filtros, agrupar=(agrupamiento,)))
+        if clave == "sector" and filtros.condicion == "todas":
+            combinadas = {}
+            for condicion in ("regular", "excepcion"):
+                filas_condicion = _consultar(replace(
+                    filtros,
+                    agrupar=("sector",),
+                    condicion=condicion,
+                ))
+                for fila in filas_condicion:
+                    nombre = fila["grupo"]["sector"]["nombre"]
+                    acumulada = combinadas.setdefault(nombre, {
+                        "grupo": {"sector": fila["grupo"]["sector"]},
+                        "pedidas": 0,
+                        "autorizadas": 0,
+                        "entregadas": 0,
+                    })
+                    for metrica in ("pedidas", "autorizadas", "entregadas"):
+                        acumulada[metrica] += fila[metrica]
+            filas_residentes = _consultar(
+                replace(
+                    filtros,
+                    agrupar=("sector",),
+                    condicion=SIN_CONDICION,
+                ),
+                residentes=True,
+            )
+            for fila in filas_residentes:
+                nombre = fila["grupo"]["sector"]["nombre"]
+                acumulada = combinadas.setdefault(nombre, {
+                    "grupo": {"sector": fila["grupo"]["sector"]},
+                    "pedidas": 0,
+                    "autorizadas": 0,
+                    "entregadas": 0,
+                })
+                for metrica in ("pedidas", "autorizadas", "entregadas"):
+                    acumulada[metrica] += fila[metrica]
+            filas = list(combinadas.values())
+        else:
+            filas = _consultar(replace(filtros, agrupar=(agrupamiento,)))
         graficos[clave] = [
             {
                 "grupo": _serializar_grupo(fila["grupo"]),
@@ -500,13 +525,3 @@ def exportar_resumen_csv(datos: dict) -> str:
             + [fila.get(clave, "") for clave in metricas]
         )
     return salida.getvalue()
-
-def opciones_filtros(actor):
-    """Devuelve las listas de opciones disponibles para los filtros de resúmenes."""
-    es_jefe = _es_jefe_de_servicio(actor)
-    return {
-        "sectores": [] if es_jefe else Sector.all_active(),
-        "tipos_comida": FoodType.listar(),
-        "tipos_menu": MenuType.listar(),
-        "es_jefe": es_jefe,
-    }

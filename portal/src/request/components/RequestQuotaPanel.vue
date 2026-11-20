@@ -53,7 +53,7 @@ function nombreMenu(tipoMenu) {
                     {{ comida.excepciones }}
                   </span>
                 </p>
-                <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-1">
+                <div class="grid gap-2 md:grid-cols-2 lg:grid-cols-1">
                   <article
                     v-for="comida in requestStore.estimacionCupos.porComida"
                     :key="comida.comida"

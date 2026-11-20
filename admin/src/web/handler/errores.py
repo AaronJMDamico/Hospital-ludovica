@@ -1,7 +1,7 @@
 """Manejadores globales de errores HTTP para las vistas web y la API."""
 from dataclasses import dataclass
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import current_app, flash, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
 
@@ -37,6 +37,10 @@ def bad_request(e):
 
 def csrf_error(e):
     """Renueva el formulario de login si expiró o se perdió su sesión CSRF."""
+    current_app.logger.warning(
+        "Solicitud rechazada por token CSRF inválido o vencido (ruta=%s).",
+        request.path,
+    )
     if request.endpoint == "loginController.login":
         flash(
             "La sesión del formulario expiró. Volvé a ingresar tus credenciales.",
@@ -96,6 +100,12 @@ def unsupported_media_type(e):
 
 def internal(e):
     """Maneja el error 500 devolviendo JSON en la API o la plantilla web."""
+    current_app.logger.error(
+        "Error interno 500 en %s %s: %s",
+        request.method,
+        request.path,
+        e,
+    )
     if es_ruta_api():
         return api_error(500, MENSAJES_API[500])
     error = HTTPError(500, "Error interno del servidor",

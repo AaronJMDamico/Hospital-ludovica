@@ -396,9 +396,87 @@ def resolver_tipo_menu_filtro(valor):
     return None if tipo_menu is None else tipo_menu.nombre
 
 
-def pedidos_paginados(sector_id, filtros, page=1, per_page=25):
-    """Página de pedidos del sector autenticado para la interfaz web."""
-    return Request.paginar_sector(sector_id, filtros, page, per_page)
+def resumen_pedido(pedido, filtros=None):
+    """Resume cantidades de un pedido por tipo de comida y menú con condición y autorización.
+
+    Si hay filtros de comida o menú, solo cuentan las solicitudes que
+    los cumplen; sin filtros cuenta todas las nominadas.
+
+    Args:
+        pedido: Instancia de ``Request`` con sus detalles cargados.
+        filtros: Diccionario opcional con ``tipo_comida`` y/o ``tipo_menu``.
+
+    Returns:
+        Diccionario con totales de ``solicitadas``, ``regulares``,
+        ``excepciones``, ``autorizadas``, ``por_tipo_comida`` y ``por_tipo_menu``.
+    """
+    filtros = filtros or {}
+    por_comida = {}
+    por_menu = {}
+    for detalle in pedido.detalles:
+        nombre_comida = detalle.tipo_comida.nombre
+        nombre_menu = detalle.tipo_menu.nombre
+        if (
+            filtros.get("tipo_comida") is not None
+            and nombre_comida != filtros["tipo_comida"]
+        ):
+            continue
+        if (
+            filtros.get("tipo_menu") is not None
+            and nombre_menu != filtros["tipo_menu"]
+        ):
+            continue
+        fila = por_comida.setdefault(
+            nombre_comida,
+            {
+                "tipo_comida": nombre_comida,
+                "solicitadas": 0,
+                "regulares": 0,
+                "excepciones": 0,
+                "autorizadas": 0,
+                "no_autorizadas": 0,
+            },
+        )
+        fila_menu = por_menu.setdefault(
+            nombre_menu,
+            {
+                "tipo_menu": nombre_menu,
+                "solicitadas": 0,
+                "regulares": 0,
+                "excepciones": 0,
+                "autorizadas": 0,
+                "no_autorizadas": 0,
+            },
+        )
+        for actual in (fila, fila_menu):
+            actual["solicitadas"] += 1
+            if detalle.condicion and detalle.condicion.nombre == CONDICION_REGULAR:
+                actual["regulares"] += 1
+            else:
+                actual["excepciones"] += 1
+            if pedido.estado_pedido.nombre != ESTADO_CONFIRMADO:
+                autorizada = bool(
+                    detalle.autorizacion_detalle
+                    and detalle.autorizacion_detalle.autorizada
+                )
+                actual["autorizadas" if autorizada else "no_autorizadas"] += 1
+            else:
+                actual["no_autorizadas"] += 1
+
+    return {
+        "solicitadas": sum(fila["solicitadas"] for fila in por_comida.values()),
+        "regulares": sum(fila["regulares"] for fila in por_comida.values()),
+        "excepciones": sum(fila["excepciones"] for fila in por_comida.values()),
+        "autorizadas": (
+            None
+            if pedido.estado_pedido.nombre == ESTADO_CONFIRMADO
+            else sum(fila["autorizadas"] for fila in por_comida.values())
+        ),
+        "por_tipo_comida": list(por_comida.values()),
+        "por_tipo_menu": sorted(
+            por_menu.values(), key=lambda fila: fila["tipo_menu"]
+        ),
+    }
 
 
 def resumen_pedidos(sector_id, filtros):
@@ -418,16 +496,6 @@ def resumen_pedidos(sector_id, filtros):
     }
 
 
-def personal_disponible(sector_id):
-    """Lista personal activo fijo del sector más residentes activos."""
-    return Staff.find_available_by_sector(sector_id)
-
-
-def cupos_del_sector(sector_id):
-    """Lista los cupos del sector para mostrarlos en el formulario."""
-    return Quota.find_by_sector(sector_id)
-
-
 def validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin):
     """Regla de dominio: el rango no puede superar lo que admite la periodicidad."""
     if fecha_fin < fecha_inicio:
@@ -437,11 +505,6 @@ def validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin):
         raise ErrorPedido(
             400, f"La periodicidad {periodicidad} admite hasta {maximo} día(s)."
         )
-
-
-def obtener_pedido(sector_id, pedido_id):
-    """Obtiene el pedido y detalle solo si pertenece al sector autenticado."""
-    return _pedido_cargado(sector_id, pedido_id)
 
 
 def obtener_pedido_detalle(sector_id, pedido_id):
@@ -653,11 +716,9 @@ def actualizar_pedido(actor, sector_id, pedido_id, items, fecha=None):
                 [*conservados, *nuevos],
                 comidas,
             )
-            pedido.modificado_por_id = actor.id
-            pedido.fecha_modificacion = (
-                _ahora_negocio()
-                .astimezone(timezone.utc)
-                .replace(tzinfo=None)
+            pedido.marcar_modificado(
+                actor.id,
+                _ahora_negocio().astimezone(timezone.utc).replace(tzinfo=None),
             )
             pedido.registrar_operacion(
                 actor.id, "actualizar",

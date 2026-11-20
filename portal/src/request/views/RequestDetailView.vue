@@ -203,9 +203,21 @@ onUnmounted(() => {
       </dl>
       <div v-if="pedido" class="grid gap-2 border-t border-slate-200 pt-4">
         <div class="flex flex-wrap gap-3">
-          <RouterLink :to="rutaEdicionPedido(pedido.id)" :aria-disabled="!elegibilidad.permitido" :tabindex="elegibilidad.permitido ? 0 : -1" :class="elegibilidad.permitido ? 'cursor-pointer bg-blue-700 hover:bg-blue-800' : 'cursor-not-allowed bg-slate-400'" class="inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" @click.prevent="!elegibilidad.permitido">
+          <RouterLink
+            v-if="elegibilidad.permitido"
+            :to="rutaEdicionPedido(pedido.id)"
+            class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          >
             Editar pedido
           </RouterLink>
+          <button
+            v-else
+            type="button"
+            disabled
+            class="inline-flex min-h-11 cursor-not-allowed items-center justify-center rounded-xl bg-slate-400 px-4 py-2 text-sm font-semibold text-white"
+          >
+            Editar pedido
+          </button>
           <button ref="botonEliminarRef" type="button" :disabled="!elegibilidad.permitido || eliminando" :class="elegibilidad.permitido ? 'cursor-pointer bg-red-700 hover:bg-red-800' : 'cursor-not-allowed bg-red-300'" class="inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-70" @click="abrirConfirmacion">Eliminar pedido</button>
         </div>
         <p v-if="mensajeElegibilidad" class="m-0 text-sm text-slate-700" role="status">{{ mensajeElegibilidad }}</p>
