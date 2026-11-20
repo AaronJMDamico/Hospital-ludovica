@@ -15,7 +15,7 @@ defineEmits(['exportar'])
         <button
           v-for="tipo in [['pedidos', 'Pedidos'], ['autorizaciones', 'Autorizaciones'], ['entregas', 'Entregas']]"
           :key="tipo[0]"
-          class="cursor-pointer rounded-lg border border-blue-700 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-60"
+          class="min-h-11 cursor-pointer rounded-lg border border-blue-700 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           :disabled="Boolean(exportando)"
           @click="$emit('exportar', tipo[0])"

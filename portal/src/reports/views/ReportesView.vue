@@ -213,12 +213,12 @@ const opcionesBarras = {
   plugins: {
     legend: {
       position: 'bottom',
-      labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 11 } },
+      labels: { boxWidth: 12, boxHeight: 12, padding: 10, font: { size: 14 } },
     },
   },
   scales: {
-    x: { ticks: { maxRotation: 0, font: { size: 10 } } },
-    y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } } },
+    x: { ticks: { maxRotation: 0, font: { size: 14 } } },
+    y: { beginAtZero: true, ticks: { precision: 0, font: { size: 14 } } },
   },
 }
 const opcionesDona = {
@@ -228,7 +228,7 @@ const opcionesDona = {
   plugins: {
     legend: {
       position: 'bottom',
-      labels: { boxWidth: 10, boxHeight: 10, padding: 8, font: { size: 11 } },
+      labels: { boxWidth: 12, boxHeight: 12, padding: 8, font: { size: 14 } },
     },
   },
 }
@@ -238,12 +238,12 @@ const opcionesLinea = {
   plugins: {
     legend: {
       position: 'bottom',
-      labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 11 } },
+      labels: { boxWidth: 12, boxHeight: 12, padding: 10, font: { size: 14 } },
     },
   },
   scales: {
-    x: { ticks: { maxRotation: 45, minRotation: 45, font: { size: 10 } } },
-    y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } } },
+    x: { ticks: { maxRotation: 45, minRotation: 45, font: { size: 14 } } },
+    y: { beginAtZero: true, ticks: { precision: 0, font: { size: 14 } } },
   },
 }
 

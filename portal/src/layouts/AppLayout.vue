@@ -65,7 +65,7 @@ watch(
           'app-layout__lateral--abierto': menuAbierto,
           'app-layout__lateral--colapsado': esEscritorio && sidebarColapsado,
         }"
-        :aria-hidden="!menuAbierto"
+        :aria-hidden="!navegacionAbierta"
       >
         <NavMenu />
       </aside>
@@ -86,13 +86,13 @@ watch(
 
 .app-layout__cuerpo {
   display: flex;
-  min-height: calc(100dvh - 4rem);
+  min-height: calc(100dvh - 4.5rem);
 }
 
 .app-layout__lateral {
   position: fixed;
   z-index: 30;
-  inset: 4rem auto 0 0;
+  inset: 4.5rem auto 0 0;
   width: 17rem;
   overflow-y: auto;
   border-right: 1px solid #e5e7eb;
@@ -116,7 +116,7 @@ watch(
 .app-layout__fondo {
   position: fixed;
   z-index: 20;
-  inset: 4rem 0 0;
+  inset: 4.5rem 0 0;
   border: 0;
   background: rgb(15 23 42 / 45%);
 }

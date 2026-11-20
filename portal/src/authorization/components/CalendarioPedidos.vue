@@ -90,7 +90,7 @@ function etiqueta({ iso, info }) {
       <span
         v-for="d in DIAS_SEMANA"
         :key="d"
-        class="text-center text-[0.75rem] font-bold text-[#4b5563]"
+        class="text-center text-sm font-bold text-[#4b5563]"
         aria-hidden="true"
       >{{ d }}</span>
       <!-- Los días sin pedidos están deshabilitados: solo se navega entre fechas con datos. -->
@@ -108,19 +108,19 @@ function etiqueta({ iso, info }) {
         <!-- El número de pendientes se muestra como texto, no solo con color. -->
         <span
           v-if="dia.info?.pendientes"
-          class="absolute top-px right-0.5 min-w-[1.1rem] rounded-full bg-[#b45309] px-[0.2rem] text-[0.7rem] leading-[1.1rem] text-white"
+          class="absolute top-px right-0.5 min-w-[1.1rem] rounded-full bg-[#b45309] px-[0.2rem] text-sm leading-[1.1rem] text-white"
           aria-hidden="true"
         >{{ dia.info.pendientes }}</span>
       </button>
     </div>
 
-    <ul class="m-0 mt-3 list-none p-0 text-[0.8125rem] text-[#4b5563]">
+    <ul class="m-0 mt-3 list-none p-0 text-sm text-[#4b5563]">
       <li>
-        <span class="mr-[0.35rem] inline-block h-[1.1rem] min-w-[1.1rem] rounded-full bg-[#b45309] text-center align-middle text-[0.7rem] leading-[1.1rem] text-white">N</span>
+        <span class="mr-[0.35rem] inline-block h-[1.1rem] min-w-[1.1rem] rounded-full bg-[#b45309] text-center align-middle text-sm leading-[1.1rem] text-white">N</span>
         Pedidos pendientes de autorización
       </li>
       <li>
-        <span class="mr-[0.35rem] inline-block h-[1.1rem] min-w-[1.1rem] rounded-sm border border-dashed border-[#6b7280] text-center align-middle text-[0.7rem] leading-[1.1rem]"></span>
+        <span class="mr-[0.35rem] inline-block h-[1.1rem] min-w-[1.1rem] rounded-sm border border-dashed border-[#6b7280] text-center align-middle text-sm leading-[1.1rem]"></span>
         Día anterior (solo lectura)
       </li>
       <li>Los días sin pedidos no se pueden elegir.</li>

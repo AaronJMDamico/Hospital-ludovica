@@ -282,7 +282,7 @@ function clasesCondicion(condicion) {
                       >
                     </p>
                   </div>
-                  <fieldset class="grid grid-cols-2 gap-2">
+                  <fieldset class="grid grid-cols-1 gap-2">
                     <legend class="sr-only">Comidas para {{ nombreCompleto(persona) }}</legend>
                     <label
                       v-for="comida in comidas"

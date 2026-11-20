@@ -102,14 +102,14 @@ function confirmarBusqueda() {
           aria-describedby="kiosco-dni-ayuda kiosco-dni-error"
         />
         <span
-          class=" absolute right-3 rounded-md bg-slate-200 px-2 py-0.5 text-xs font-extrabold text-slate-700"
+          class=" absolute right-3 rounded-md bg-slate-200 px-2 py-0.5 text-sm font-extrabold text-slate-700"
           aria-hidden="true"
         >
           {{ modelValue.length }}/{{ maxDigitos }}
         </span>
       </div>
 
-      <p id="kiosco-dni-ayuda" class="text-xs text-slate-600">
+      <p id="kiosco-dni-ayuda" class="text-sm text-slate-600">
         Usá el teclado táctil de abajo. El teclado del dispositivo permanece desactivado.
       </p>
 
@@ -170,7 +170,7 @@ function confirmarBusqueda() {
 
     <button
       type="submit"
-      class="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-base font-extrabold text-white transition-colors hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 focus:outline-none disabled:cursor-wait disabled:opacity-60"
+      class="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-base font-extrabold text-white transition-colors hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
       :disabled="cargando"
       :aria-busy="cargando"
     >

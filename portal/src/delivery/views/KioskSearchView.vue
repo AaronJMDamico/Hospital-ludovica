@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
         </span>
         <div>
           <h1 class="text-base font-extrabold text-slate-900">Sector Comedor · Modo Kiosco</h1>
-          <p class="text-xs text-slate-600">
+          <p class="text-sm text-slate-600">
             Hospital &ldquo;Sor María Ludovica&rdquo;
             <span v-if="authStore.nombreCompleto">
               · Operador/a: {{ authStore.nombreCompleto }}</span
@@ -291,7 +291,7 @@ onBeforeUnmount(() => {
         <!-- Contador visible en los últimos 15 s antes del reinicio automático por inactividad -->
         <span
           v-if="hayOperacionEnCurso && segundosRestantes <= 15"
-          class="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900"
+          class="inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-900"
           role="status"
           aria-live="polite"
         >
@@ -337,7 +337,7 @@ onBeforeUnmount(() => {
         </span>
         <button
           type="button"
-          class="min-h-12 cursor-pointer rounded-lg bg-blue-100 px-3.5 py-2 text-xs font-bold text-blue-800 hover:bg-blue-200"
+          class="min-h-12 cursor-pointer rounded-lg bg-blue-100 px-3.5 py-2 text-sm font-bold text-blue-800 hover:bg-blue-200"
           @click="avisoInactividad = false"
         >
           Entendido
@@ -610,7 +610,7 @@ onBeforeUnmount(() => {
       aria-live="polite"
     >
       <div class="flex flex-wrap items-center gap-3">
-        <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">
+        <span class="rounded-full bg-emerald-100 px-3 py-1 text-sm font-extrabold text-emerald-800">
           ✓ {{ deliveryStore.personasSeleccionadas.length }}
           {{
             deliveryStore.personasSeleccionadas.length === 1
@@ -624,7 +624,7 @@ onBeforeUnmount(() => {
             v-for="ficha in deliveryStore.personasSeleccionadas"
             :key="ficha.persona.id"
             type="button"
-            class="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-800 focus:ring-4 focus:ring-blue-200 focus:outline-none"
+            class="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-800 focus:ring-4 focus:ring-blue-200 focus:outline-none"
             :aria-label="`Quitar a ${ficha.persona.nombreCompleto}`"
             @click="deliveryStore.alternarSeleccionPersona(ficha)"
           >

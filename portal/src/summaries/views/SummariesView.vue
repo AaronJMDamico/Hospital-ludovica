@@ -124,7 +124,8 @@ async function exportarDetalle() {
   descargandoDetalle.value = true
   errorDescarga.value = null
   try {
-    const { agrupar: _agrupar, ...filtrosNominales } = filtrosApi.value
+    const filtrosNominales = { ...filtrosApi.value }
+    delete filtrosNominales.agrupar
     const blob = await descargarComidasAutorizadas(filtrosNominales)
     descargarBlob(blob, 'comidas_autorizadas.csv')
   } catch (error) {
@@ -204,7 +205,7 @@ onMounted(() => {
     <ApiErrorNotice :error="errorDescarga" />
 
     <form
-      class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3 xl:grid-cols-6"
+      class="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
       @submit.prevent="cargarResumen"
     >
       <div>
@@ -214,7 +215,7 @@ onMounted(() => {
         <input
           id="resumen-desde"
           v-model="filtros.fechaInicio"
-          class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
           type="date"
           required
         />
@@ -226,7 +227,7 @@ onMounted(() => {
         <input
           id="resumen-hasta"
           v-model="filtros.fechaFin"
-          class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
           type="date"
           required
         />
@@ -238,7 +239,7 @@ onMounted(() => {
         <select
           id="resumen-sector"
           v-model="filtros.sector"
-          class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
         >
           <option value="">Todos los sectores</option>
           <option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">
@@ -253,7 +254,7 @@ onMounted(() => {
         <select
           id="resumen-comida"
           v-model="filtros.comida"
-          class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
         >
           <option value="">Todas las comidas</option>
           <option v-for="comida in tiposComida" :key="comida.id" :value="String(comida.id)">
@@ -268,7 +269,7 @@ onMounted(() => {
         <select
           id="resumen-menu"
           v-model="filtros.menu"
-          class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
         >
           <option value="">Todos los menús</option>
           <option v-for="menu in menus" :key="menu.id" :value="String(menu.id)">
@@ -283,7 +284,7 @@ onMounted(() => {
         <select
           id="resumen-condicion"
           v-model="filtros.condicion"
-          class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
+          class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"
         >
           <option value="todas">Todas</option>
           <option value="regular">Regular</option>
@@ -292,7 +293,7 @@ onMounted(() => {
       </div>
       <div class="flex items-end">
         <button
-          class="min-h-11 w-full cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+          class="min-h-11 w-full cursor-pointer rounded-md bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
           type="submit"
           :disabled="cargando"
         >
@@ -329,7 +330,7 @@ onMounted(() => {
 
       <div class="mt-5 flex flex-wrap justify-end gap-3">
         <button
-          class="cursor-pointer rounded-lg border border-blue-700 px-4 py-2.5 font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-60"
+          class="min-h-11 cursor-pointer rounded-lg border border-blue-700 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           :disabled="descargandoDetalle || cargando || !filtrosCoinciden"
           @click="exportarDetalle"
@@ -337,7 +338,7 @@ onMounted(() => {
           {{ descargandoDetalle ? 'Preparando CSV…' : 'Descargar detalle nominal CSV' }}
         </button>
         <button
-          class="cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+          class="min-h-11 cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           :disabled="descargandoTotales || cargando || !filtrosCoinciden"
           @click="exportarTotales"
@@ -347,8 +348,8 @@ onMounted(() => {
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table class="w-full min-w-272 text-left text-sm text-slate-700 max-md:text-xs">
-          <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+        <table class="w-full min-w-272 text-left text-sm text-slate-700">
+          <thead class="bg-slate-50 text-sm uppercase tracking-wide text-slate-600">
             <tr>
               <th class="px-4 py-3">Fecha</th>
               <th class="px-4 py-3">Sector</th>

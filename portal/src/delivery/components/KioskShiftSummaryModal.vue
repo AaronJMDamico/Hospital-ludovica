@@ -139,7 +139,7 @@ function formatearResponsable(responsable) {
       <div v-else-if="pestanaActiva === 'totales'" class="space-y-4">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <p class="text-xs font-bold tracking-wider text-slate-500 uppercase">
+            <p class="text-sm font-bold tracking-wider text-slate-500 uppercase">
               Total autorizadas hoy
             </p>
             <p class="mt-1 text-2xl font-black text-slate-900">
@@ -147,7 +147,7 @@ function formatearResponsable(responsable) {
             </p>
           </div>
           <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-            <p class="text-xs font-bold tracking-wider text-emerald-700 uppercase">
+            <p class="text-sm font-bold tracking-wider text-emerald-700 uppercase">
               Total entregadas hoy
             </p>
             <p class="mt-1 text-2xl font-black text-emerald-800">
@@ -155,7 +155,7 @@ function formatearResponsable(responsable) {
             </p>
           </div>
           <div class="rounded-xl border border-blue-200 bg-blue-50 p-4">
-            <p class="text-xs font-bold tracking-wider text-blue-700 uppercase">
+            <p class="text-sm font-bold tracking-wider text-blue-700 uppercase">
               Pendientes de retirar
             </p>
             <p class="mt-1 text-2xl font-black text-blue-800">
@@ -171,8 +171,8 @@ function formatearResponsable(responsable) {
         />
 
         <div v-else class="overflow-x-auto rounded-xl border border-slate-200">
-          <table class="w-full border-collapse text-left text-sm max-md:text-xs">
-            <thead class="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 uppercase">
+          <table class="w-full border-collapse text-left text-sm">
+            <thead class="border-b border-slate-200 bg-slate-50 text-sm font-bold text-slate-600 uppercase">
               <tr>
                 <th class="px-4 py-3">Comida</th>
                 <th class="px-4 py-3">Tipo de menú</th>
@@ -218,7 +218,7 @@ function formatearResponsable(responsable) {
         >
           <button
             type="button"
-            class="min-h-12 cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-colors"
+            class="min-h-12 cursor-pointer rounded-xl border px-3.5 py-2 text-sm font-extrabold transition-colors"
             :class="
               turnoFiltroId === null
                 ? 'border-blue-700 bg-blue-700 text-white'
@@ -232,7 +232,7 @@ function formatearResponsable(responsable) {
             v-for="turno in comidas"
             :key="turno.id"
             type="button"
-            class="min-h-12 cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-colors"
+            class="min-h-12 cursor-pointer rounded-xl border px-3.5 py-2 text-sm font-extrabold transition-colors"
             :class="
               turnoFiltroId === turno.id
                 ? 'border-blue-700 bg-blue-700 text-white'
@@ -256,17 +256,17 @@ function formatearResponsable(responsable) {
         >
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
             <div class="flex items-center gap-2">
-              <span class="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-extrabold text-blue-800">
+              <span class="rounded-md bg-blue-100 px-2 py-0.5 text-sm font-extrabold text-blue-800">
                 #{{ entrega.id }}
               </span>
               <span class="text-sm font-bold text-slate-900">
                 {{ formatearHoraIso(entrega.fecha_hora) }} hs
               </span>
-              <span class="text-xs text-slate-600">
+              <span class="text-sm text-slate-600">
                 · Responsable: <strong>{{ formatearResponsable(entrega.responsable) }}</strong>
               </span>
             </div>
-            <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+            <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-bold text-emerald-800">
               {{ entrega.total ?? entrega.items?.length ?? 0 }}
               {{ (entrega.total ?? entrega.items?.length ?? 0) === 1 ? 'vianda' : 'viandas' }}
             </span>
@@ -276,7 +276,7 @@ function formatearResponsable(responsable) {
             <li
               v-for="item in entrega.items"
               :key="item.autorizacion_detalle_id"
-              class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+              class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <div>
                 <p class="font-bold text-slate-900">

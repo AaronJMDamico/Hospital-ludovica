@@ -24,21 +24,21 @@ const CELDA = 'border-b border-[#e5e7eb] px-2 py-1.5 text-left whitespace-nowrap
 
     <dl class="mb-3 flex flex-wrap gap-x-8 gap-y-2">
       <div>
-        <dt class="text-[0.8125rem] text-[#4b5563]">Pedidas</dt>
+        <dt class="text-sm text-[#4b5563]">Pedidas</dt>
         <dd class="m-0 text-2xl font-bold">{{ totalesServidor.pedidas }}</dd>
       </div>
       <div>
-        <dt class="text-[0.8125rem] text-[#4b5563]">Autorizadas (guardadas)</dt>
+        <dt class="text-sm text-[#4b5563]">Autorizadas (guardadas)</dt>
         <dd class="m-0 text-2xl font-bold">{{ mostrar(totalesServidor.autorizadas) }}</dd>
       </div>
       <div v-if="mostrarVista">
-        <dt class="text-[0.8125rem] text-[#4b5563]">Quedarían autorizadas</dt>
+        <dt class="text-sm text-[#4b5563]">Quedarían autorizadas</dt>
         <dd class="m-0 text-2xl font-bold text-[#1d4ed8]">
           {{ vista.total.autorizadas }} de {{ vista.total.pedidas }}
         </dd>
       </div>
       <div v-if="mostrarVista">
-        <dt class="text-[0.8125rem] text-[#4b5563]">Regulares / Excepciones autorizadas</dt>
+        <dt class="text-sm text-[#4b5563]">Regulares / Excepciones autorizadas</dt>
         <dd class="m-0 text-2xl font-bold">
           {{ vista.total.regularesAutorizadas }} / {{ vista.total.excepcionesAutorizadas }}
         </dd>

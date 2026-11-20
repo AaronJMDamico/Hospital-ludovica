@@ -36,12 +36,12 @@ const emit = defineEmits(['seleccionar', 'restaurar-horario'])
   <section class="flex flex-col gap-2" aria-label="Selección del turno de comida">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+        <span class="text-sm font-extrabold uppercase tracking-wider text-slate-700">
           Turno de entrega
         </span>
         <span
           v-if="comidaSeleccionadaId !== comidaAutomaticaId"
-          class="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800"
+          class="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-sm font-bold text-amber-800"
         >
           Selección manual activa
         </span>
@@ -82,7 +82,7 @@ const emit = defineEmits(['seleccionar', 'restaurar-horario'])
           <span class="text-base font-extrabold">{{ comida.nombre }}</span>
           <span
             v-if="comida.id === comidaAutomaticaId"
-            class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide"
+            class="inline-flex items-center rounded-full px-2 py-0.5 text-sm font-extrabold uppercase tracking-wide"
             :class="
               comida.id === comidaSeleccionadaId
                 ? 'bg-white/25 text-white'
@@ -93,7 +93,7 @@ const emit = defineEmits(['seleccionar', 'restaurar-horario'])
           </span>
         </div>
         <span
-          class="text-xs font-semibold"
+          class="text-sm font-semibold"
           :class="comida.id === comidaSeleccionadaId ? 'text-blue-100' : 'text-slate-600'"
         >
           {{ comida.inicio }} a {{ comida.fin }} hs

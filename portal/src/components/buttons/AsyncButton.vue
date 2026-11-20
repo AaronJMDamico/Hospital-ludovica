@@ -45,7 +45,7 @@ defineExpose({ ejecutar })
 <template>
   <button
     :type="tipo"
-    class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-0 px-4 py-2.5 font-bold transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:cursor-wait disabled:opacity-65"
+    class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border-0 px-4 py-2.5 font-bold transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-300 disabled:cursor-not-allowed disabled:opacity-65"
     :class="CLASES_VARIANTE[variante] ?? CLASES_VARIANTE.primario"
     :disabled="cargando"
     :aria-busy="cargando"

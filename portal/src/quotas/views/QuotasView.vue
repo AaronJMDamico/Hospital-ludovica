@@ -164,7 +164,7 @@ onUnmounted(() => {
         <h1 id="titulo-cupos" class="mb-1 mt-2 text-3xl font-bold text-slate-900">Cupos por sector</h1>
         <p class="m-0 text-slate-600">Administrá las cantidades regulares por tipo de comida.</p>
       </div>
-      <button v-if="!mostrarFormulario" class="cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white hover:bg-blue-800" type="button" @click="nuevoCupo">
+      <button v-if="!mostrarFormulario" class="min-h-11 cursor-pointer rounded-lg bg-blue-700 px-4 py-2.5 font-semibold text-white hover:bg-blue-800" type="button" @click="nuevoCupo">
         Crear cupo
       </button>
     </header>
@@ -179,22 +179,22 @@ onUnmounted(() => {
         :error="errorGuardar"
         titulo-conflicto="No se pudo completar porque ya hay un cupo para ese sector con esa comida"
       />
-      <form class="grid gap-4 md:grid-cols-3" @submit.prevent="guardarCupo">
+      <form class="grid gap-4 md:grid-cols-2 lg:grid-cols-3" @submit.prevent="guardarCupo">
         <div>
           <label for="cupo-sector" class="mb-1.5 block text-sm font-medium text-slate-900">Sector</label>
-          <select id="cupo-sector" v-model="formulario.sector" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" :aria-invalid="Boolean(validacion.errores.sector)" @blur="validacion.validarCampo('sector', formulario.sector)" @change="validacion.validarCambio('sector', formulario.sector)">
+          <select id="cupo-sector" v-model="formulario.sector" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" :aria-invalid="Boolean(validacion.errores.sector)" @blur="validacion.validarCampo('sector', formulario.sector)" @change="validacion.validarCambio('sector', formulario.sector)">
             <option value="">Seleccioná un sector</option>
             <option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">{{ sector.nombre }}</option>
           </select>
-          <p v-if="validacion.errores.sector" class="mt-1 text-xs text-red-600">{{ validacion.errores.sector }}</p>
+          <p v-if="validacion.errores.sector" class="mt-1 text-sm text-red-600">{{ validacion.errores.sector }}</p>
         </div>
         <div>
           <label for="cupo-comida" class="mb-1.5 block text-sm font-medium text-slate-900">Comida</label>
-          <select id="cupo-comida" v-model="formulario.comida" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" :aria-invalid="Boolean(validacion.errores.comida)" @blur="validacion.validarCampo('comida', formulario.comida)" @change="validacion.validarCambio('comida', formulario.comida)">
+          <select id="cupo-comida" v-model="formulario.comida" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm" :aria-invalid="Boolean(validacion.errores.comida)" @blur="validacion.validarCampo('comida', formulario.comida)" @change="validacion.validarCambio('comida', formulario.comida)">
             <option value="">Seleccioná una comida</option>
             <option v-for="comida in comidas" :key="comida" :value="comida">{{ comida }}</option>
           </select>
-          <p v-if="validacion.errores.comida" class="mt-1 text-xs text-red-600">{{ validacion.errores.comida }}</p>
+          <p v-if="validacion.errores.comida" class="mt-1 text-sm text-red-600">{{ validacion.errores.comida }}</p>
         </div>
         <BaseInput
           id="cupo-cantidad"
@@ -211,23 +211,23 @@ onUnmounted(() => {
         />
         <div class="flex flex-wrap gap-3 md:col-span-3">
           <AsyncButton :accion="guardarCupo" texto-carga="Guardando…">{{ editandoId ? 'Guardar cambios' : 'Crear cupo' }}</AsyncButton>
-          <button class="cursor-pointer rounded-md border border-red-200 bg-red-50 px-4 py-2 font-semibold text-red-700 hover:bg-red-100" type="button" @click="mostrarFormulario = false">Cancelar</button>
+          <button class="min-h-11 cursor-pointer rounded-md border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50" type="button" @click="mostrarFormulario = false">Cancelar</button>
         </div>
       </form>
     </section>
 
     <section class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Filtros de cupos">
-      <div class="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+      <div class="grid gap-4 md:grid-cols-2 md:items-end lg:grid-cols-[1fr_1fr_auto]">
         <div>
           <label for="filtro-sector" class="mb-1.5 block text-sm font-medium text-slate-900">Sector</label>
-          <select id="filtro-sector" v-model="filtros.sector" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+          <select id="filtro-sector" v-model="filtros.sector" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
             <option value="">Todos los sectores</option>
             <option v-for="sector in sectores" :key="sector.id" :value="String(sector.id)">{{ sector.nombre }}</option>
           </select>
         </div>
         <div>
           <label for="filtro-comida" class="mb-1.5 block text-sm font-medium text-slate-900">Comida</label>
-          <select id="filtro-comida" v-model="filtros.comida" class="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
+          <select id="filtro-comida" v-model="filtros.comida" class="min-h-11 w-full cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm">
             <option value="">Todas las comidas</option>
             <option v-for="comida in comidas" :key="comida" :value="comida">{{ comida }}</option>
           </select>
@@ -241,8 +241,8 @@ onUnmounted(() => {
       <div v-if="cargando" class="py-8 text-center"><LoadingSpinner etiqueta="Cargando cupos…" /></div>
       <EmptyState v-else-if="!errorCarga && cupos.length === 0" class="mt-5" titulo="Todavía no hay cupos" descripcion="Probá cambiar los filtros o creá el primer cupo." />
       <div v-else-if="!errorCarga" class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table class="w-full min-w-160 text-left text-sm text-slate-700 max-md:text-xs">
-          <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="px-5 py-3">Sector</th><th class="px-5 py-3">Comida</th><th class="px-5 py-3">Cantidad</th><th class="px-5 py-3">Fecha de creación</th><th class="px-5 py-3">Última modificación</th><th class="px-5 py-3"><span class="sr-only">Acciones</span></th></tr></thead>
+        <table class="w-full min-w-160 text-left text-sm text-slate-700">
+          <thead class="bg-slate-50 text-sm uppercase tracking-wide text-slate-600"><tr><th class="px-5 py-3">Sector</th><th class="px-5 py-3">Comida</th><th class="px-5 py-3">Cantidad</th><th class="px-5 py-3">Fecha de creación</th><th class="px-5 py-3">Última modificación</th><th class="px-5 py-3"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="cupo in cupos" :key="cupo.id" class="hover:bg-slate-50">
               <td class="px-5 py-4 font-semibold text-slate-900">{{ cupo.sector.nombre }}</td>
@@ -250,15 +250,15 @@ onUnmounted(() => {
               <td class="px-5 py-4">{{ cupo.cantidad }}</td>
               <td class="px-5 py-4">{{ cupo.fecha_creacion ? new Date(cupo.fecha_creacion).toLocaleString('es-AR') : 'Sin datos' }}</td>
               <td class="px-5 py-4">{{ cupo.fecha_modificacion ? new Date(cupo.fecha_modificacion).toLocaleString('es-AR') : 'Sin modificaciones' }}</td>
-              <td class="px-5 py-4 text-right"><button class="cursor-pointer font-semibold text-blue-700 underline hover:text-blue-900" type="button" @click="editarCupo(cupo)">Editar</button></td>
+              <td class="px-5 py-4 text-right"><button class="min-h-11 cursor-pointer rounded px-3 py-2 text-sm font-semibold text-blue-700 underline hover:text-blue-900" type="button" @click="editarCupo(cupo)">Editar</button></td>
             </tr>
           </tbody>
         </table>
         <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3 text-sm text-slate-600">
           <span>{{ total }} cupos · Página {{ pagina }} de {{ paginas }}</span>
           <div class="flex gap-2">
-            <button class="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-50" type="button" :disabled="pagina <= 1 || cargando" @click="cambiarPagina(-1)">Anterior</button>
-            <button class="rounded border border-slate-300 px-3 py-1.5 disabled:opacity-50" type="button" :disabled="pagina >= paginas || cargando" @click="cambiarPagina(1)">Siguiente</button>
+            <button class="min-h-11 cursor-pointer rounded border border-slate-300 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="pagina <= 1 || cargando" @click="cambiarPagina(-1)">Anterior</button>
+            <button class="min-h-11 cursor-pointer rounded border border-slate-300 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="pagina >= paginas || cargando" @click="cambiarPagina(1)">Siguiente</button>
           </div>
         </footer>
       </div>

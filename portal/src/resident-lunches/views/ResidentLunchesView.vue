@@ -185,9 +185,9 @@ onMounted(cargarResidentes)
           <div class="flex flex-wrap items-end gap-3">
             <label class="grid gap-1 text-sm font-medium text-slate-800">
               Buscar por nombre, apellido o DNI
-              <input v-model="busqueda" class="min-h-10 rounded-lg border border-slate-300 bg-slate-50 px-3" type="search" autocomplete="off">
+              <input v-model="busqueda" class="min-h-11 rounded-lg border border-slate-300 bg-slate-50 px-3" type="search" autocomplete="off">
             </label>
-            <button class="min-h-10 cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60" type="button" :disabled="cargandoResidentes" @click="cargarResidentes">
+            <button class="min-h-11 cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60" type="button" :disabled="cargandoResidentes" @click="cargarResidentes">
               {{ cargandoResidentes ? 'Actualizando…' : 'Actualizar lista' }}
             </button>
           </div>
@@ -197,12 +197,15 @@ onMounted(cargarResidentes)
         <EmptyState v-else-if="!errorCarga && residentes.length === 0" titulo="No hay residentes activos" descripcion="No hay personas elegibles para generar almuerzos en este momento." />
         <EmptyState v-else-if="!errorCarga && residentesFiltrados.length === 0" titulo="No hay coincidencias" descripcion="Probá con otro nombre, apellido o DNI." />
         <div v-else class="overflow-x-auto rounded-lg border border-slate-200">
-          <table class="w-full min-w-xl text-left text-sm text-slate-700 max-md:text-xs">
+          <table class="w-full min-w-xl text-left text-sm text-slate-700">
             <caption class="sr-only">Residentes activos y exclusiones de la generación</caption>
-            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+            <thead class="bg-slate-50 text-sm uppercase tracking-wide text-slate-600">
               <tr>
-                <th scope="col" class="w-12 px-4 py-3">
-                  <input type="checkbox" aria-label="Alternar exclusión de todos los residentes visibles" :checked="residentesFiltrados.length > 0 && residentesFiltrados.every((persona) => seleccionados.includes(persona.id))" @change="alternarVisibles">
+                <th scope="col" class="min-w-28 px-4 py-3">
+                  <label for="excluir-todos-residentes" class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold normal-case">
+                    <input id="excluir-todos-residentes" type="checkbox" aria-label="Alternar exclusión de todos los residentes visibles" :checked="residentesFiltrados.length > 0 && residentesFiltrados.every((persona) => seleccionados.includes(persona.id))" @change="alternarVisibles">
+                    <span>Todos</span>
+                  </label>
                 </th>
                 <th scope="col" class="px-4 py-3">Apellido y nombre</th>
                 <th scope="col" class="px-4 py-3">DNI</th>
@@ -211,7 +214,7 @@ onMounted(cargarResidentes)
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-for="persona in residentesFiltrados" :key="persona.id" class="hover:bg-slate-50">
-                <td class="px-4 py-3"><input :id="`excluir-residente-${persona.id}`" type="checkbox" :checked="seleccionados.includes(persona.id)" :aria-label="`Excluir a ${persona.apellido}, ${persona.nombre}`" @change="alternarResidente(persona.id)"></td>
+                <td class="px-4 py-3"><input :id="`excluir-residente-${persona.id}`" type="checkbox" :checked="seleccionados.includes(persona.id)" @change="alternarResidente(persona.id)"></td>
                 <td class="px-4 py-3"><label class="cursor-pointer font-medium text-slate-900" :for="`excluir-residente-${persona.id}`">{{ persona.apellido }}, {{ persona.nombre }}</label></td>
                 <td class="px-4 py-3">{{ persona.dni }}</td>
                 <td class="px-4 py-3">{{ persona.tipo_menu?.nombre ?? 'Sin menú' }}</td>
