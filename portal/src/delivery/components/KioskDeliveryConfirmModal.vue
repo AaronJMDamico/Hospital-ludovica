@@ -425,7 +425,7 @@ onBeforeUnmount(() => {
               >
                 <span>{{ ficha.persona.nombreCompleto }}</span>
                 <span
-                  class="rounded px-1.5 py-0.5 font-mono text-[11px]"
+                  class="rounded px-1.5 py-0.5 font-mono text-sm"
                   :class="
                     responsablePersonaId === ficha.persona.id
                       ? 'bg-white/20 text-white'

@@ -226,7 +226,7 @@ function metaEstadoComida(estado) {
               tipo.id === comidaSeleccionadaId ? 'ring-2 ring-slate-900/20' : '',
             ]"
           >
-            <span class="text-[11px] font-extrabold uppercase tracking-wider">
+            <span class="text-sm font-extrabold uppercase tracking-wider">
               {{ tipo.nombre }}
             </span>
             <span class="inline-flex items-center gap-1 text-sm font-bold">

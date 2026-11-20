@@ -82,7 +82,7 @@ const emit = defineEmits(['seleccionar', 'restaurar-horario'])
           <span class="text-base font-extrabold">{{ comida.nombre }}</span>
           <span
             v-if="comida.id === comidaAutomaticaId"
-            class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide"
+            class="inline-flex items-center rounded-full px-2 py-0.5 text-sm font-extrabold uppercase tracking-wide"
             :class="
               comida.id === comidaSeleccionadaId
                 ? 'bg-white/25 text-white'

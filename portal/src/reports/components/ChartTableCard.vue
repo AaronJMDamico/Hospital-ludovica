@@ -77,7 +77,7 @@ const grafico = () => ({
     <div v-if="rows.length && columns.length" class="mt-4 overflow-x-auto">
       <table :class="[tableMinWidthClass, 'w-full text-sm']">
         <thead v-if="columns.length">
-          <tr class="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
+          <tr class="border-b border-slate-200 text-left text-sm uppercase text-slate-500">
             <th v-for="column in columns" :key="column.key" class="py-2" :class="{ 'text-right': column.align === 'right' }">
               {{ column.label }}
             </th>

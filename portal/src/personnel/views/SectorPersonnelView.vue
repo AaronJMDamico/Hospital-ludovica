@@ -133,7 +133,7 @@ onMounted(cargarPersonal)
   <section class="mx-auto max-w-304 text-slate-900" aria-labelledby="personal-titulo">
     <header class="mb-6 flex items-end justify-between gap-4 max-md:items-start max-md:flex-col">
       <div>
-        <p class="mb-1 text-[.78rem] font-bold uppercase tracking-[.06em] text-blue-700">Carga de pedidos</p>
+        <p class="mb-1 text-sm font-bold uppercase tracking-[.06em] text-blue-700">Carga de pedidos</p>
         <h1 id="personal-titulo" class="m-0 text-[clamp(1.6rem,4vw,2.1rem)] tracking-[-.03em]">Personal del sector</h1>
         <p v-if="sector?.nombre" class="mt-1 mb-0 text-slate-500">{{ sector.nombre }}</p>
       </div>
@@ -146,11 +146,11 @@ onMounted(cargarPersonal)
     </header>
 
     <form class="mb-5 flex flex-wrap items-end gap-3.5 rounded-xl border border-slate-200 bg-white p-4 max-md:items-stretch" role="search" @submit.prevent="buscar">
-      <label class="grid flex-[1_1_13rem] gap-1 text-[.84rem] font-semibold text-slate-700 max-md:basis-full">
+      <label class="grid flex-[1_1_13rem] gap-1 text-sm font-semibold text-slate-700 max-md:basis-full">
         <span>Nombre o apellido</span>
         <input v-model="filtros.q" class="min-h-11 w-full rounded-md border border-slate-300 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-3 focus:outline-blue-200" type="search" autocomplete="off" placeholder="Ej.: María Pérez" />
       </label>
-      <label class="grid flex-[1_1_13rem] gap-1 text-[.84rem] font-semibold text-slate-700 max-md:basis-full">
+      <label class="grid flex-[1_1_13rem] gap-1 text-sm font-semibold text-slate-700 max-md:basis-full">
         <span>DNI</span>
         <input v-model="filtros.dni" class="min-h-11 w-full rounded-md border border-slate-300 px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-3 focus:outline-blue-200" type="search" inputmode="numeric" autocomplete="off" placeholder="Ej.: 30123456" />
       </label>
