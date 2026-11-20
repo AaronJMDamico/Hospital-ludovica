@@ -2,7 +2,6 @@
 from flask import g, jsonify, request
 
 from app.controllers.api import api_bp
-from app.database.models.configuration import Configuration
 from app.services.api import authorizations as servicio
 from app.services.api.authorizations import AutorizacionError
 from app.utils.api.decorators import api_permission_required, token_required
@@ -65,6 +64,7 @@ def _serializar_resumen(pedido):
         "estado": pedido.estado_pedido.nombre,
         # Los días anteriores a hoy no admiten autorizar ni rechazar.
         "solo_lectura": servicio.es_dia_anterior(pedido.fecha),
+        "tiene_entregas": servicio.hay_entregas(pedido),
         "totales": servicio.calcular_totales(pedido),
     }
 
