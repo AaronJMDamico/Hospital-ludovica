@@ -163,7 +163,7 @@ def _cargar_pedido(pedido_id):
     return pedido
 
 
-def _hay_entregas(pedido):
+def hay_entregas(pedido):
     """Indica si alguna comida autorizada de este pedido ya fue entregada."""
     if pedido.autorizacion is None:
         return False
@@ -181,7 +181,7 @@ def _exigir_resoluble(pedido):
         raise ConflictoAutorizacionError(
             "No se pueden resolver pedidos de días anteriores."
         )
-    if nombre == ESTADO_AUTORIZADO and _hay_entregas(pedido):
+    if nombre == ESTADO_AUTORIZADO and hay_entregas(pedido):
         raise ConflictoAutorizacionError(
             "Ya se entregaron comidas de este pedido y no puede modificarse."
         )
