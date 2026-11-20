@@ -34,7 +34,7 @@ const CONDICION_EXCEPCION = 'Excepcion'
  * el servidor), así que el cliente no recalcula "día anterior" con su reloj.
  */
 export function modoDelPedido(pedido) {
-  if (!pedido || pedido.solo_lectura) return MODO.LECTURA
+  if (!pedido || pedido.solo_lectura || pedido.tiene_entregas) return MODO.LECTURA
   if (pedido.estado === ESTADO.CONFIRMADO) return MODO.REVISION
   if (pedido.estado === ESTADO.AUTORIZADO) return MODO.CORRECCION
   return MODO.LECTURA // Rechazado: la consigna no permite autorizarlo
