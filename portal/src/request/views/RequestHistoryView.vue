@@ -5,7 +5,8 @@ import { RouterLink } from 'vue-router'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import EmptyState from '@/components/alert/EmptyState.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
-import { COMIDAS_PEDIDO } from '@/request/constants'
+import RequestStatusBadge from '@/request/components/RequestStatusBadge.vue'
+import { COMIDAS_PEDIDO, nombreMenu } from '@/request/constants'
 import {
   AVISO_HASTA_QUITADA,
   ERROR_RANGO_FECHAS,
@@ -97,22 +98,6 @@ const tieneFiltroComidaOMenu = computed(
   () => Boolean(historyStore.filtros.tipo_comida || historyStore.filtros.tipo_menu),
 )
 const menuTipos = computed(() => requestStore.tiposMenu)
-
-/** Capitaliza la primera letra del nombre de menú solo al mostrarlo. */
-function nombreMenu(nombre) {
-  const texto = String(nombre ?? '')
-  return texto ? texto.charAt(0).toLocaleUpperCase('es-AR') + texto.slice(1) : texto
-}
-
-/** Devuelve clases con texto e iconografía para el estado del pedido. */
-function clasesEstado(estado) {
-  const clases = {
-    Confirmado: 'border-blue-200 bg-blue-50 text-blue-800',
-    Autorizado: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    Rechazado: 'border-red-200 bg-red-50 text-red-800',
-  }
-  return clases[estado] ?? 'border-slate-200 bg-slate-50 text-slate-700'
-}
 
 /** Actualiza un filtro, ajusta el rango de fechas y carga sin repetir consultas.
  *
@@ -218,7 +203,7 @@ onUnmounted(() => {
           Limpiar filtros
         </button>
       </div>
-      <form class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" novalidate @submit.prevent>
+      <form class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5" novalidate @submit.prevent>
         <label class="grid content-start gap-1.5 text-sm font-medium text-slate-800">
           Desde
           <input
@@ -389,12 +374,7 @@ onUnmounted(() => {
                 <tr v-for="pedido in pedidosPresentados" :key="pedido.id" class="hover:bg-slate-50">
                   <td class="px-3 py-3 font-semibold text-slate-900">{{ pedido.fechaVisible }}</td>
                   <td class="px-3 py-3">
-                    <span class="inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-sm font-semibold" :class="clasesEstado(pedido.estado)">
-                      <svg v-if="pedido.estado === 'Autorizado'" class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.2 7.26a1 1 0 0 1-1.42.003l-3.8-3.78a1 1 0 1 1 1.41-1.42l3.09 3.073 6.494-6.546a1 1 0 0 1 1.42-.004Z" clip-rule="evenodd" /></svg>
-                      <svg v-else-if="pedido.estado === 'Rechazado'" class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 0 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
-                      <svg v-else class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm3.28 5.78-3.75 4a.75.75 0 0 1-1.08.02l-1.75-1.75a.75.75 0 1 1 1.06-1.06l1.2 1.2 3.23-3.45a.75.75 0 0 1 1.09 1.04Z" /></svg>
-                      {{ pedido.estado }}
-                    </span>
+                    <RequestStatusBadge :estado="pedido.estado" />
                   </td>
                   <td class="px-3 py-3 text-slate-900">{{ pedido.totalSolicitado }}</td>
                   <td class="px-3 py-3 text-slate-900">
@@ -420,12 +400,7 @@ onUnmounted(() => {
             <article v-for="pedido in pedidosPresentados" :key="pedido.id" class="grid gap-3 rounded-xl border border-slate-200 p-4">
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <h3 class="m-0 text-base font-bold text-slate-950">{{ pedido.fechaVisible }}</h3>
-                <span class="inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-sm font-semibold" :class="clasesEstado(pedido.estado)">
-                  <svg v-if="pedido.estado === 'Autorizado'" class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.2 7.26a1 1 0 0 1-1.42.003l-3.8-3.78a1 1 0 1 1 1.41-1.42l3.09 3.073 6.494-6.546a1 1 0 0 1 1.42-.004Z" clip-rule="evenodd" /></svg>
-                  <svg v-else-if="pedido.estado === 'Rechazado'" class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 0 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
-                  <svg v-else class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm3.28 5.78-3.75 4a.75.75 0 0 1-1.08.02l-1.75-1.75a.75.75 0 1 1 1.06-1.06l1.2 1.2 3.23-3.45a.75.75 0 0 1 1.09 1.04Z" /></svg>
-                  {{ pedido.estado }}
-                </span>
+                <RequestStatusBadge :estado="pedido.estado" />
               </div>
               <dl class="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                 <div><dt class="text-slate-700">Pedidas</dt><dd class="m-0 font-semibold text-slate-950">{{ pedido.totalSolicitado }}</dd></div>

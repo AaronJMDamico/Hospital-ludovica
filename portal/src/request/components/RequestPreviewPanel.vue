@@ -33,7 +33,7 @@ function clasesCondicion(condicion) {
 <template>
       <section
         v-if="!modoEdicion"
-        class="order-3 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-start-1 xl:row-start-2"
+        class="order-3 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:col-start-1 lg:row-start-2"
         aria-labelledby="titulo-vista-previa"
       >
         <div>

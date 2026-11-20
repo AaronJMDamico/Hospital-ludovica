@@ -4,12 +4,14 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
+import RequestConditionBadge from '@/request/components/RequestConditionBadge.vue'
 import RequestStatusBadge from '@/request/components/RequestStatusBadge.vue'
 import ResidentSearchPanel from '@/request/components/ResidentSearchPanel.vue'
 import RequestPeopleGrid from '@/request/components/RequestPeopleGrid.vue'
 import RequestQuotaPanel from '@/request/components/RequestQuotaPanel.vue'
 import RequestPreviewPanel from '@/request/components/RequestPreviewPanel.vue'
 import RequestPeriodPanel from '@/request/components/RequestPeriodPanel.vue'
+import { nombreMenu } from '@/request/constants'
 import { esIdPedidoValido } from '@/request/detail'
 import { rutaDetallePedido, rutaEdicionPedido, rutaHistorialPedidos } from '@/request/routes'
 import {
@@ -171,27 +173,6 @@ const resumenCambiosEdicion = computed(() => requestStore.resumenDeCambios)
 /** Devuelve el nombre que se muestra en filas y etiquetas de controles. */
 function nombreCompleto(persona) {
   return `${persona.apellido}, ${persona.nombre}`
-}
-
-
-
-/** Capitaliza visualmente el menú sin alterar el dato compartido. */
-function nombreMenu(tipoMenu) {
-  const nombre = tipoMenu?.nombre
-  if (!nombre) return 'Sin tipo de menú'
-  return nombre.charAt(0).toLocaleUpperCase('es-AR') + nombre.slice(1)
-}
-
-/** Presenta la condición real del servidor con tilde en «Excepción». */
-function presentarCondicion(condicion) {
-  return condicion === 'Excepcion' ? 'Excepción' : condicion
-}
-
-/** Devuelve las clases accesibles asociadas a la condición estimada o definitiva. */
-function clasesCondicion(condicion) {
-  return presentarCondicion(condicion) === 'Regular'
-    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-    : 'border-amber-200 bg-amber-50 text-amber-900'
 }
 
 /** Confirma la carga o guarda la edición y borra la búsqueda al registrar. */
@@ -549,57 +530,31 @@ onUnmounted(() => {
             >
               <span class="text-slate-800">
                 {{ nombreCompleto(solicitud.persona) }} · {{ solicitud.tipo_comida?.nombre }} ·
-                {{ nombreMenu(solicitud.tipo_menu) }}
+                {{ nombreMenu(solicitud.tipo_menu, 'Sin tipo de menú') }}
               </span>
-              <span
-                class="inline-flex min-h-7 items-center gap-1 rounded-full border px-2 py-1 text-sm font-semibold"
-                :class="clasesCondicion(solicitud.condicion)"
-              >
-                <svg
-                  v-if="presentarCondicion(solicitud.condicion) === 'Regular'"
-                  class="size-4"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                >
-                  <path stroke-linecap="round" stroke-linejoin="round" d="m4 10 4 4 8-8" />
-                </svg>
-                <svg
-                  v-else
-                  class="size-4"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                >
-                  <path stroke-linecap="round" d="M10 6v5m0 3h.01M3 17h14L10 3 3 17Z" />
-                </svg>
-                {{ presentarCondicion(solicitud.condicion) }}
-              </span>
+              <RequestConditionBadge :condicion="solicitud.condicion" />
             </li>
           </ul>
         </details>
       </div>
     </section>
 
-    <div v-if="(!modoEdicion || idEdicionInicializado === Number(route.params.id)) && (!modoEdicion || !bloqueoInicialEdicion)" class="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(19rem,0.9fr)] xl:items-start">
+    <div v-if="(!modoEdicion || idEdicionInicializado === Number(route.params.id)) && (!modoEdicion || !bloqueoInicialEdicion)" class="grid gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(19rem,0.9fr)] lg:items-start">
       <aside
-        class="contents xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:row-span-2 xl:flex xl:max-h-[calc(100vh-2rem)] xl:flex-col xl:self-start xl:overflow-hidden xl:rounded-2xl xl:border xl:border-slate-200 xl:bg-white xl:p-4 xl:shadow-sm"
+        class="contents lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:flex lg:max-h-[calc(100vh-2rem)] lg:flex-col lg:self-start lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:p-4 lg:shadow-sm"
       >
         <div
-          class="order-1 min-w-0 xl:order-0 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overflow-x-hidden"
+          class="order-1 min-w-0 lg:order-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overflow-x-hidden"
           tabindex="0"
           role="region"
           :aria-label="modoEdicion ? 'Cupo del pedido; área desplazable' : 'Período, cupo y días del pedido; área desplazable'"
         >
           <div class="grid min-w-0 content-start gap-4">
             <div
+              v-if="!modoEdicion"
               class="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
             >
-              <RequestPeriodPanel v-if="!modoEdicion" :detalles-error-api="detallesErrorApi" />
+              <RequestPeriodPanel :detalles-error-api="detallesErrorApi" />
             </div>
 
             <RequestQuotaPanel :modo-edicion="modoEdicion" />
@@ -607,7 +562,7 @@ onUnmounted(() => {
         </div>
 
         <form
-          class="order-4 grid shrink-0 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:order-0 xl:rounded-none xl:border-0 xl:border-t xl:border-slate-200 xl:bg-white xl:px-0 xl:pb-0 xl:pt-4 xl:shadow-none"
+          class="order-4 grid shrink-0 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:order-0 lg:rounded-none lg:border-0 lg:border-t lg:border-slate-200 lg:bg-white lg:px-0 lg:pb-0 lg:pt-4 lg:shadow-none"
           novalidate
             :aria-label="modoEdicion ? 'Guardar cambios del pedido' : 'Confirmación del pedido'"
           @submit.prevent="confirmarPedido"
@@ -634,7 +589,7 @@ onUnmounted(() => {
             </dl>
             <button
               type="submit"
-              class="min-h-12 w-full cursor-pointer rounded-xl bg-blue-800 px-5 py-3 text-base font-semibold text-white transition-colors duration-150 hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-slate-400 md:w-fit xl:w-full"
+              class="min-h-12 w-full cursor-pointer rounded-xl bg-blue-800 px-5 py-3 text-base font-semibold text-white transition-colors duration-150 hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-slate-400 md:w-fit lg:w-full"
               :disabled="modoEdicion ? (!requestStore.puedeGuardarEdicion || !pedidoElegibilidad.permitido) : !requestStore.puedeConfirmar"
               :aria-busy="requestStore.enviandoPedido"
             >
@@ -678,7 +633,7 @@ onUnmounted(() => {
       </aside>
 
       <section
-        class="order-2 grid gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-start-1 xl:row-start-1"
+        class="order-2 grid gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:col-start-1 lg:row-start-1"
         aria-labelledby="titulo-borrador"
       >
         <ResidentSearchPanel ref="buscadorResidentesRef" />
