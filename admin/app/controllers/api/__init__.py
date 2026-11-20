@@ -11,9 +11,6 @@ from app.utils.api.errors import api_error
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
 
-from app.controllers.api import resident_lunches  # noqa: E402,F401
-
-
 MENSAJE_MANTENIMIENTO_POR_DEFECTO = (
     "El sitio se encuentra en mantenimiento. Intente nuevamente más tarde."
 )

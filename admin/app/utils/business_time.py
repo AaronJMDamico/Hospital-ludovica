@@ -1,9 +1,12 @@
 """Utilidades temporales que aplican la zona horaria del negocio."""
 
 from datetime import date, datetime, time, timedelta, timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-ZONA_NEGOCIO = ZoneInfo("America/Argentina/Buenos_Aires")
+try:
+    ZONA_NEGOCIO = ZoneInfo("America/Argentina/Buenos_Aires")
+except ZoneInfoNotFoundError:
+    ZONA_NEGOCIO = timezone(timedelta(hours=-3), name="America/Argentina/Buenos_Aires")
 
 
 def fecha_actual_del_negocio():

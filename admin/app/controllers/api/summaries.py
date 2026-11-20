@@ -47,7 +47,7 @@ def _responder(tipo):
 def requests_summary():
     """Resumen de pedidos: comidas pedidas según el agrupamiento.
 
-    Rol: Servicio de Alimentación.
+    Rol: Servicio de Alimentación y Jefe de Servicio (limitado a su sector).
     """
     return _responder("pedidos")
 

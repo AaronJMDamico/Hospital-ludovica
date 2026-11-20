@@ -396,11 +396,6 @@ def resolver_tipo_menu_filtro(valor):
     return None if tipo_menu is None else tipo_menu.nombre
 
 
-def pedidos_paginados(sector_id, filtros, page=1, per_page=25):
-    """Página de pedidos del sector autenticado para la interfaz web."""
-    return Request.paginar_sector(sector_id, filtros, page, per_page)
-
-
 def resumen_pedido(pedido, filtros=None):
     """Resume cantidades de un pedido por tipo de comida y menú con condición y autorización.
 
@@ -501,16 +496,6 @@ def resumen_pedidos(sector_id, filtros):
     }
 
 
-def personal_disponible(sector_id):
-    """Lista personal activo fijo del sector más residentes activos."""
-    return Staff.find_available_by_sector(sector_id)
-
-
-def cupos_del_sector(sector_id):
-    """Lista los cupos del sector para mostrarlos en el formulario."""
-    return Quota.find_by_sector(sector_id)
-
-
 def validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin):
     """Regla de dominio: el rango no puede superar lo que admite la periodicidad."""
     if fecha_fin < fecha_inicio:
@@ -520,11 +505,6 @@ def validar_rango_fechas(periodicidad, fecha_inicio, fecha_fin):
         raise ErrorPedido(
             400, f"La periodicidad {periodicidad} admite hasta {maximo} día(s)."
         )
-
-
-def obtener_pedido(sector_id, pedido_id):
-    """Obtiene el pedido y detalle solo si pertenece al sector autenticado."""
-    return _pedido_cargado(sector_id, pedido_id)
 
 
 def obtener_pedido_detalle(sector_id, pedido_id):

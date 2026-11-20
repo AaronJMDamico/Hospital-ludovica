@@ -29,39 +29,6 @@ class ErrorCupo(Exception):
         self.detalles = detalles
 
 
-def obtener_cupo(sector_id, tipo_comida_id):
-    """Devuelve el cupo de un sector para un tipo de comida.
-
-    Recibe los ids del sector y del tipo de comida. Devuelve la
-    instancia de Quota correspondiente, o None si esa combinación
-    no tiene cupo definido.
-    """
-    return Quota.por_sector_y_comida(sector_id, tipo_comida_id)
-
-
-def cantidad_de_cupo(sector_id, tipo_comida_id):
-    """Devuelve la cantidad de comensales del cupo.
-
-    Recibe los ids del sector y del tipo de comida. Devuelve la
-    cantidad como entero, o 0 si no hay cupo definido.
-    """
-    cupo = obtener_cupo(sector_id, tipo_comida_id)
-    if cupo is None:
-        return 0
-    return cupo.cantidad
-
-
-def cupos_de_sector(sector_id):
-    """Devuelve los cupos de un sector indexados por tipo de comida.
-
-    Recibe el id del sector. Devuelve un dict que asocia cada
-    tipo_comida_id con su cantidad, con un elemento por cada comida
-    que tenga cupo en ese sector. Si el sector no tiene cupos o no
-    existe, devuelve un dict vacío.
-    """
-    return Quota.cantidades_por_sector(sector_id)
-
-
 def consulta_cupos(sector_id=None, comida=None):
     """Arma la consulta de cupos con filtros opcionales, ordenada para el listado.
 

@@ -3,7 +3,6 @@ autorizado en el pedido del sector Residentes de esa fecha. No consume cupos:
 sus solicitudes no tienen condición (ni Regular ni Excepción).
 """
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 from app.database.models import (
     Authorization,
@@ -15,11 +14,11 @@ from app.database.models import (
     Staff,
 )
 from app.database.transaction import transaccion
+from app.utils.business_time import ZONA_NEGOCIO
 
 COMIDA_ALMUERZO = "Almuerzo"
 ESTADO_AUTORIZADO = "Autorizado"
 ESTADO_RECHAZADO = "Rechazado"
-ZONA_NEGOCIO = ZoneInfo("America/Argentina/Buenos_Aires")
 MOTIVO_EXCLUIDA = "Excluida por la solicitud."
 
 

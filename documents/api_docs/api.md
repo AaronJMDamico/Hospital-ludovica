@@ -258,6 +258,13 @@ En PowerShell hay que usar `curl.exe` en lugar de `curl`.
 | POST | `/api/deliveries` | Sector Comedor | Registra la entrega de una comida a una o varias personas. |
 | GET | `/api/deliveries` | Servicio de Alimentación y Sector Comedor | Lista las entregas registradas. |
 | GET | `/api/deliveries/{id}` | Servicio de Alimentación y Sector Comedor | Devuelve el detalle de una entrega. |
+| GET | `/api/deliveries/summary` | Servicio de Alimentación y Sector Comedor | Devuelve el resumen diario de entregas frente a comidas autorizadas. |
+| GET | `/api/summaries/requests` | Jefe de Servicio y Servicio de Alimentación | Resumen de pedidos por fecha, sector, estado y comida (Jefe limitado a su sector). |
+| GET | `/api/summaries/requests/export` | Servicio de Alimentación | Exporta el resumen de pedidos en formato CSV. |
+| GET | `/api/summaries/deliveries` | Servicio de Alimentación y Sector Comedor | Resumen de comidas entregadas por fecha, sector, comida, menú y personal. |
+| GET | `/api/summaries/deliveries/export` | Servicio de Alimentación y Sector Comedor | Exporta el resumen de entregas en formato CSV. |
+| GET | `/api/summaries/quotas` | Servicio de Alimentación | Resumen de cupos asignados vs. utilizados y desvíos por sector. |
+| GET | `/api/summaries/quotas/export` | Servicio de Alimentación | Exporta el resumen de cupos en formato CSV. |
 
 "Usuario autenticado" es cualquier usuario con token válido y rol con acceso a la API. Con un rol sin permiso para el endpoint, la respuesta es 403.
 
@@ -1296,7 +1303,7 @@ Orden de validación: 401 por token → 403 por permiso → 400 por body y motiv
 | Rechazar | `POST /api/authorizations/{id}/reject` | Solo en pedidos pendientes de fecha vigente. Exige motivo antes de enviar. |
 | Cualquier `409` | — | Informa el conflicto, descarta los cambios sin guardar y recarga el pedido con `GET`. |
 
-Que el pedido tenga comidas ya entregadas no figura en el detalle: el portal solo lo conoce cuando la API responde 409 al intentar corregirlo.
+Si el pedido ya tiene comidas entregadas (`tiene_entregas: true`), no admite correcciones y la API responde 409 si se intenta modificarlo.
 
 ### POST /api/resident-lunches
 

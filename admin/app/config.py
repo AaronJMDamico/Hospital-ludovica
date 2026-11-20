@@ -1,19 +1,20 @@
 """Configuración de la aplicación Flask.
 
 Los valores sensibles se leen de variables de entorno (o del archivo
-``.env``, que Flask carga solo si ``python-dotenv`` está instalado).
+``.env``, que se carga automáticamente si existe).
 """
 import os
 from datetime import timedelta
 from pathlib import Path
 
-from dotenv import load_dotenv, dotenv_values
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ADMIN_DIR = BASE_DIR.parent
 load_dotenv(ADMIN_DIR / ".env", override=True)
 load_dotenv(BASE_DIR / ".env", override=True)
 load_dotenv(override=True)
+
 DATABASE_URL = os.environ.get("DATABASE_URL") or os.environ.get("URL")
 
 DEFAULT_GOOGLE_CLIENT_ID = (
@@ -27,13 +28,14 @@ class Config:
     """Configuración base de la aplicación privada de administración."""
 
     DEBUG = False
-    values = dotenv_values(ADMIN_DIR / ".env") or dotenv_values(".env")
-    SECRET_KEY = os.environ.get("SECRET_KEY") or values.get("SECRET_KEY") or "PRODUCTION_SECRET"
-    SQLALCHEMY_DATABASE_URI = os.environ.get(
-        "DATABASE_URL",
-        "postgresql+psycopg://postgres:postgres@localhost:5432/alimentacion",
+    SECRET_KEY = os.environ.get("SECRET_KEY") or "PRODUCTION_SECRET"
+    SQLALCHEMY_DATABASE_URI = (
+        DATABASE_URL
+        or "postgresql+psycopg2://postgres:postgres@localhost:5432/alimentacion"
     )
-    GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID") or DEFAULT_GOOGLE_CLIENT_ID
+    GOOGLE_CLIENT_ID = (
+        os.environ.get("GOOGLE_CLIENT_ID") or DEFAULT_GOOGLE_CLIENT_ID
+    ).strip()
 
     # Sesiones del lado del servidor (Flask-Session).
     SESSION_TYPE = "filesystem"
