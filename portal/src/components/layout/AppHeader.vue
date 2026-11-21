@@ -197,6 +197,7 @@ async function cerrarSesion() {
   align-items: center;
   gap: 0.65rem;
   color: #0f172a;
+  cursor: pointer;
   text-decoration: none;
 }
 
@@ -225,7 +226,7 @@ async function cerrarSesion() {
 
 .app-header__marca-texto span {
   color: #475569;
-  font-size: 0.76rem;
+  font-size: 0.875rem;
 }
 
 .app-header__usuario {
@@ -261,7 +262,7 @@ async function cerrarSesion() {
 
 .app-header__rol {
   color: #64748b;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
 }
 
 .app-header__cuenta {
@@ -289,7 +290,7 @@ async function cerrarSesion() {
   border-radius: 50%;
   background: #dbeafe;
   color: #1e40af;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 800;
 }
 
@@ -331,7 +332,7 @@ async function cerrarSesion() {
   border-bottom: 1px solid #e2e8f0;
   padding: 0.75rem 1rem 0;
   color: #64748b;
-  font-size: 0.74rem;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -365,7 +366,7 @@ async function cerrarSesion() {
 .app-header__identidad span,
 .app-header__sector span {
   color: #64748b;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .app-header__sector {
@@ -378,7 +379,7 @@ async function cerrarSesion() {
 
 .app-header__sector strong {
   color: #334155;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
 }
 
 .app-header__salir {
@@ -401,7 +402,7 @@ async function cerrarSesion() {
 }
 
 .app-header__salir:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.65;
 }
 
@@ -428,7 +429,7 @@ button:focus-visible,
   .app-header__marca-texto strong {
     max-width: 5.8rem;
     overflow: hidden;
-    font-size: 0.82rem;
+    font-size: 0.875rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

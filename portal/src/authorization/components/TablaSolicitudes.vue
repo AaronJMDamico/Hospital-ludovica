@@ -46,7 +46,7 @@ const CELDA = 'border-b border-[#e5e7eb] px-2 py-1.5 text-left'
           <td :class="CELDA">{{ s.tipo_menu }}</td>
           <td :class="CELDA">
             <span
-              class="inline-block rounded-full px-2.5 py-1 text-[0.8125rem] font-bold"
+              class="inline-block rounded-full px-2.5 py-1 text-sm font-bold"
               :class="CLASE_CONDICION[s.condicion] ?? 'bg-[#e5e7eb] text-[#374151]'"
             >
               <span aria-hidden="true">{{ SIMBOLO_CONDICION[s.condicion] ?? '—' }}</span>

@@ -65,8 +65,8 @@ function confirmar() {
       :class="errorMotivo ? 'border-red-400 focus:ring-red-500' : 'border-gray-300 focus:ring-blue-500'"
       @input="errorMotivo = ''"
     />
-    <p v-if="errorMotivo" class="mt-1 text-xs text-red-600" role="alert">{{ errorMotivo }}</p>
-    <p class="mt-1 text-xs text-gray-500">{{ motivo.trim().length }}/{{ MAX_MOTIVO }}</p>
+    <p v-if="errorMotivo" class="mt-1 text-sm text-red-600" role="alert">{{ errorMotivo }}</p>
+    <p class="mt-1 text-sm text-gray-500">{{ motivo.trim().length }}/{{ MAX_MOTIVO }}</p>
 
     <template #footer>
       <BaseButton class="min-h-11" variant="secondary" :disabled="enviando" @click="emit('cancelar')">

@@ -101,7 +101,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', manejarTecla))
             <div>
               <span
                 v-if="badge"
-                class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700"
+                class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-sm font-bold text-blue-700"
               >
                 {{ badge }}
               </span>
@@ -118,7 +118,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', manejarTecla))
               <button
                 v-if="showCloseButton"
                 type="button"
-                class="min-h-10 min-w-10 cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-50"
+                class="min-h-11 min-w-11 cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="persistent"
                 aria-label="Cerrar ventana"
                 @click="intentarCerrar"

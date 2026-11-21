@@ -264,10 +264,10 @@ onBeforeUnmount(() => {
         >
           <div>
             <p class="font-bold text-slate-900">{{ item.nombreCompleto }}</p>
-            <p class="text-xs text-slate-500">DNI {{ item.dni }} · {{ item.sectorNombre }}</p>
+            <p class="text-sm text-slate-500">DNI {{ item.dni }} · {{ item.sectorNombre }}</p>
           </div>
           <span
-            class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800 capitalize"
+            class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-bold text-emerald-800 capitalize"
           >
             Menú {{ item.menuNombre }}
           </span>
@@ -308,7 +308,7 @@ onBeforeUnmount(() => {
           <li
             v-for="conflicto in personasConflicto"
             :key="conflicto.id"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-white/80 px-3 py-1.5 text-xs font-semibold text-red-900"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-white/80 px-3 py-1.5 text-sm font-semibold text-red-900"
           >
             <span>
               {{ conflicto.nombreCompleto }} (DNI {{ conflicto.dni }}) —
@@ -317,7 +317,7 @@ onBeforeUnmount(() => {
             <button
               v-if="personas.length > 1"
               type="button"
-              class="cursor-pointer rounded bg-red-100 px-2 py-1 text-xs font-bold text-red-800 hover:bg-red-200"
+              class="min-h-11 cursor-pointer rounded bg-red-100 px-3 py-2 text-sm font-bold text-red-800 hover:bg-red-200"
               @click="emit('quitar-persona', conflicto.id)"
             >
               Quitar del retiro
@@ -330,7 +330,7 @@ onBeforeUnmount(() => {
 
       <!-- Resumen de personas y menú autorizado -->
       <div class="mt-4">
-        <h3 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
+        <h3 class="text-sm font-bold tracking-wider text-slate-500 uppercase">
           Comensales incluidos ({{ personas.length }})
         </h3>
         <ul
@@ -343,12 +343,12 @@ onBeforeUnmount(() => {
           >
             <div>
               <p class="font-bold text-slate-900">{{ ficha.persona.nombreCompleto }}</p>
-              <p class="text-xs text-slate-600">
+              <p class="text-sm text-slate-600">
                 DNI {{ ficha.persona.dni }} · {{ ficha.sector?.nombre ?? 'Sin sector' }}
               </p>
             </div>
             <span
-              class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 capitalize"
+              class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-sm font-bold text-emerald-800 capitalize"
             >
               ✓ {{ comida?.nombre }} · Menú {{ menuAutorizadoDe(ficha) }}
             </span>
@@ -363,7 +363,7 @@ onBeforeUnmount(() => {
             Responsable del retiro
             <span v-if="esRetiroMultiple" class="text-red-600">*</span>
           </h3>
-          <p class="text-xs text-slate-600">
+          <p class="text-sm text-slate-600">
             {{
               esRetiroMultiple
                 ? 'Por tratarse de un retiro múltiple, es obligatorio indicar quién retira las viandas.'
@@ -401,7 +401,7 @@ onBeforeUnmount(() => {
 
         <div v-if="tipoResponsable === 'incluida'" class="mt-3">
           <template v-if="esRetiroMultiple">
-            <p class="mb-2 text-xs font-bold text-slate-700">
+            <p class="mb-2 text-sm font-bold text-slate-700">
               Tocá quién retira las comidas del grupo:
             </p>
             <div
@@ -415,7 +415,7 @@ onBeforeUnmount(() => {
                 type="button"
                 role="radio"
                 :aria-checked="responsablePersonaId === ficha.persona.id"
-                class="flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left text-xs font-bold transition-colors focus:ring-4 focus:ring-blue-200 focus:outline-none"
+                class="flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left text-sm font-bold transition-colors focus:ring-4 focus:ring-blue-200 focus:outline-none"
                 :class="
                   responsablePersonaId === ficha.persona.id
                     ? 'border-blue-700 bg-blue-700 text-white'
@@ -425,7 +425,7 @@ onBeforeUnmount(() => {
               >
                 <span>{{ ficha.persona.nombreCompleto }}</span>
                 <span
-                  class="rounded px-1.5 py-0.5 font-mono text-[11px]"
+                  class="rounded px-1.5 py-0.5 font-mono text-sm"
                   :class="
                     responsablePersonaId === ficha.persona.id
                       ? 'bg-white/20 text-white'
@@ -437,14 +437,14 @@ onBeforeUnmount(() => {
               </button>
             </div>
           </template>
-          <p v-else class="text-xs font-medium text-slate-600">
+          <p v-else class="text-sm font-medium text-slate-600">
             Responsable asignado: <strong>{{ personas[0]?.persona?.nombreCompleto }}</strong> (DNI
             {{ personas[0]?.persona?.dni }}).
           </p>
 
           <p
             v-if="errorResponsableGeneral"
-            class="mt-1.5 text-xs font-semibold text-red-600"
+            class="mt-1.5 text-sm font-semibold text-red-600"
             role="alert"
           >
             {{ errorResponsableGeneral }}
@@ -493,7 +493,7 @@ onBeforeUnmount(() => {
       </div>
       <!-- Resumen previo a confirmar: personas, comida, tipos de menú y responsable -->
       <div
-        class="mt-4 rounded-xl border-2 border-blue-200 bg-blue-50/70 p-3.5 text-xs text-slate-800"
+        class="mt-4 rounded-xl border-2 border-blue-200 bg-blue-50/70 p-3.5 text-sm text-slate-800"
         aria-label="Resumen de la entrega a confirmar"
       >
         <p class="font-extrabold uppercase tracking-wider text-blue-900">

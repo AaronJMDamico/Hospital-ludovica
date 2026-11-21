@@ -106,7 +106,7 @@ onMounted(() => {
       class="flex justify-center min-h-11 w-full"
       :class="{ 'pointer-events-none opacity-60': disabled }"
     ></div>
-    <p v-if="!disponible" class="text-xs text-center text-gray-500">
+    <p v-if="!disponible" class="text-sm text-center text-gray-500">
       El inicio de sesión con Google no está configurado en este entorno.
     </p>
   </div>

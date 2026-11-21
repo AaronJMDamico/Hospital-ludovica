@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
 import AccessDeniedView from '../views/AccessDeniedView.vue'
 import LoginView from '../views/LoginView.vue'
 import AppLayout from '../layouts/AppLayout.vue'
@@ -39,7 +38,7 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: LoginView,
-      meta: { public: true },
+      meta: { public: true, titulo: 'Iniciar sesión' },
     },
     {
       path: '/',
@@ -48,7 +47,7 @@ const router = createRouter({
         {
           path: '',
           name: 'home',
-          component: HomeView,
+          component: () => null,
           meta: {
             roles: rolesOperativos,
           },
@@ -192,7 +191,7 @@ const router = createRouter({
       path: '/403',
       name: 'forbidden',
       component: AccessDeniedView,
-      meta: { public: true },
+      meta: { public: true, titulo: 'Acceso denegado' },
     },
   ],
 })
