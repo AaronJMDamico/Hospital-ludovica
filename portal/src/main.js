@@ -18,8 +18,13 @@ app.use(router)
 const authStore = useAuthStore(pinia)
 const configurationStore = useConfigurationStore(pinia)
 
-router.afterEach(() => {
+const TITULO_BASE = 'Hospital Sor María Ludovica'
+
+router.afterEach((to) => {
   authStore.sincronizarDesdeStorage()
+  document.title = to.meta?.titulo
+    ? `${to.meta.titulo} | ${TITULO_BASE}`
+    : `Portal operativo | ${TITULO_BASE}`
 })
 
 setApiHandlers({

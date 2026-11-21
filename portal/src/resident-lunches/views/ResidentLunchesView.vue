@@ -6,6 +6,7 @@ import BaseAlert from '@/components/alert/BaseAlert.vue'
 import ConfirmModal from '@/components/modal/ConfirmModal.vue'
 import LoadingSpinner from '@/components/loader/LoadingSpinner.vue'
 import EmptyState from '@/components/alert/EmptyState.vue'
+import { formatearFecha} from '@/request/dates.js'
 import { generarAlmuerzosResidentes, listarResidentesActivos } from '@/services/residentLunches'
 
 const residentes = ref([])
@@ -47,13 +48,6 @@ function fechaLocalActual() {
   const ahora = new Date()
   const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000)
   return local.toISOString().slice(0, 10)
-}
-
-/** Presenta una fecha ISO como dd/mm/aaaa sin alterar el valor de origen. */
-function formatearFecha(fecha) {
-  if (!fecha) return '—'
-  const [anio, mes, dia] = fecha.split('-')
-  return `${dia}/${mes}/${anio}`
 }
 
 /** Carga residentes activos para permitir exclusiones por nombre. */
