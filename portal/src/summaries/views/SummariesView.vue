@@ -3,6 +3,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import ApiErrorNotice from '@/components/alert/ApiErrorNotice.vue'
 import { descargarBlob } from '@/services/download'
+import { formatearFecha} from '@/request/dates.js'
 import {
   descargarComidasAutorizadas,
   descargarResumenAutorizaciones,
@@ -153,13 +154,6 @@ async function exportarTotales() {
 function nombreGrupo(valor) {
   if (valor && typeof valor === 'object') return valor.nombre
   return valor ?? '—'
-}
-
-/** Presenta una fecha ISO sin convertirla a otra zona horaria. */
-function formatearFecha(fecha) {
-  if (!fecha) return '—'
-  const [anio, mes, dia] = fecha.split('-')
-  return `${dia}/${mes}/${anio}`
 }
 
 /** Formatea una fecha local sin desplazar el día por zona horaria. */
@@ -363,7 +357,7 @@ onMounted(() => {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="(fila, indice) in filas" :key="`${indice}-${fila.condicion}`">
-              <td class="px-4 py-3">{{ formatearFecha(fila.grupo.dia) }}</td>
+              <td class="px-4 py-3">{{ formatearFecha(fila.grupo.dia) || '-' }}</td>
               <td class="px-4 py-3">{{ nombreGrupo(fila.grupo.sector) }}</td>
               <td class="px-4 py-3">{{ nombreGrupo(fila.grupo.comida) }}</td>
               <td class="px-4 py-3">{{ nombreGrupo(fila.grupo.tipo_menu) }}</td>

@@ -10,6 +10,7 @@ import BaseInput from '@/components/input/BaseInput.vue'
 import { useFormValidation } from '@/composables/useFormValidation'
 import { rango, requerido } from '@/services/validators'
 import { actualizarCupo, crearCupo, listarCupos, listarSectoresActivos } from '@/services/quotas'
+import { formatearFechaHora } from '@/request/dates.js'
 
 const comidas = ['Desayuno', 'Almuerzo', 'Merienda', 'Cena']
 const sectores = ref([])
@@ -248,8 +249,8 @@ onUnmounted(() => {
               <td class="px-5 py-4 font-semibold text-slate-900">{{ cupo.sector.nombre }}</td>
               <td class="px-5 py-4">{{ cupo.comida }}</td>
               <td class="px-5 py-4">{{ cupo.cantidad }}</td>
-              <td class="px-5 py-4">{{ cupo.fecha_creacion ? new Date(cupo.fecha_creacion).toLocaleString('es-AR') : 'Sin datos' }}</td>
-              <td class="px-5 py-4">{{ cupo.fecha_modificacion ? new Date(cupo.fecha_modificacion).toLocaleString('es-AR') : 'Sin modificaciones' }}</td>
+              <td class="px-5 py-4">{{ formatearFechaHora(cupo.fecha_creacion) || 'Sin datos' }}</td>
+              <td class="px-5 py-4">{{ formatearFechaHora(cupo.fecha_modificacion) || 'Sin modificaciones' }}</td>
               <td class="px-5 py-4 text-right"><button class="min-h-11 cursor-pointer rounded px-3 py-2 text-sm font-semibold text-blue-700 underline hover:text-blue-900" type="button" @click="editarCupo(cupo)">Editar</button></td>
             </tr>
           </tbody>

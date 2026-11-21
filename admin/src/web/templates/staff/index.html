@@ -144,11 +144,19 @@
                     <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">DNI</dt>
                     <dd class="mt-1 break-words text-sm leading-5 text-gray-900">{{ persona.dni }}</dd>
                 </div>
+                            <div class="min-w-0">
+                <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Creación</dt>
+                <dd class="mt-1 break-words text-sm leading-5 text-gray-900">
+                    {% if persona.fecha_creacion %}
+                    <time datetime="{{ persona.fecha_creacion.isoformat() }}">{{ persona.fecha_creacion.strftime("%d/%m/%Y %H:%M") }}</time>
+                    {% else %}-{% endif %}
+                </dd>
+                </div>
                 <div class="min-w-0">
-                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Creación</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Última modificación</dt>
                     <dd class="mt-1 break-words text-sm leading-5 text-gray-900">
-                        {% if persona.fecha_creacion %}
-                        <time datetime="{{ persona.fecha_creacion.isoformat() }}">{{ persona.fecha_creacion.strftime("%d/%m/%Y %H:%M") }}</time>
+                        {% if persona.fecha_modificacion %}
+                        <time datetime="{{ persona.fecha_modificacion.isoformat() }}">{{ persona.fecha_modificacion.strftime("%d/%m/%Y %H:%M") }}</time>
                         {% else %}-{% endif %}
                     </dd>
                 </div>
@@ -162,7 +170,7 @@
                         {% if persona.sector %}{{ persona.sector.nombre }}{% else %}<span class="text-gray-600">No aplica</span>{% endif %}
                     </dd>
                 </div>
-                <div class="min-w-0 sm:col-span-2">
+                <div class="min-w-0">
                     <dt class="text-xs font-semibold uppercase tracking-wide text-gray-600">Menú</dt>
                     <dd class="mt-1 break-words text-sm leading-5 text-gray-900">{{ persona.tipo_menu.nombre }}</dd>
                 </div>
