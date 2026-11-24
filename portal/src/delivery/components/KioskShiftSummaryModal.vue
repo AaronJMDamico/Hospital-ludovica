@@ -188,10 +188,10 @@ function formatearResponsable(responsable) {
                 class="hover:bg-slate-50"
               >
                 <td class="px-4 py-3 font-bold text-slate-900">
-                  {{ fila.grupo?.comida_nombre ?? '—' }}
+                  {{ fila.grupo?.comida?.nombre ?? fila.grupo?.comida_nombre ?? '—' }}
                 </td>
                 <td class="px-4 py-3 text-slate-700 capitalize">
-                  {{ fila.grupo?.tipo_menu_nombre ?? '—' }}
+                  {{ fila.grupo?.tipo_menu?.nombre ?? fila.grupo?.tipo_menu_nombre ?? '—' }}
                 </td>
                 <td class="px-4 py-3 text-right font-semibold text-slate-900">
                   {{ fila.autorizadas ?? 0 }}
