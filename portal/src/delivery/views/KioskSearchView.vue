@@ -509,7 +509,7 @@ onBeforeUnmount(() => {
               />
               <span>
                 Mostrar solo con
-                <strong>{{ deliveryStore.comidaSeleccionada.nombre }}</strong> pendiente
+                <strong>{{ deliveryStore.comidaSeleccionada.nombre }}</strong> sin retirar
               </span>
             </label>
 

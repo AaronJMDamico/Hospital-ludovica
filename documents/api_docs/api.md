@@ -137,8 +137,8 @@ Inicia sesión. Es público.
 | Código | Motivo |
 |---|---|
 | 400 | El body no es un objeto JSON, o `email` / `password` faltan o son inválidos (`detalles` indica el campo). |
-| 401 | Email o contraseña incorrectos. Es el mismo mensaje si el email no existe. |
-| 403 | La cuenta está bloqueada (solo se informa si la contraseña es correcta) o el rol no tiene acceso a la API (por ejemplo, Administrador). |
+| 401 | Email o contraseña incorrectos. Se devuelve el mismo código y mensaje si el email no existe o si pertenece a un rol sin acceso al portal (por ejemplo, `Administrador`), para no revelar la validez de la cuenta ni su rol. |
+| 403 | La cuenta operativa está bloqueada (solo se informa si el rol tiene acceso al portal y la contraseña es correcta). |
 
 ### POST /api/auth/google
 
@@ -180,7 +180,7 @@ Devuelve exactamente la misma estructura que `POST /api/auth/login` (`token`, `t
 |---|---|
 | 400 | El body no es un objeto JSON, o `id_token` falta, está vacío o supera el largo máximo (`detalles` indica el campo). |
 | 401 | El ID token de Google es inválido o está vencido (firma inválida, emisor incorrecto, expirado o audiencia distinta de `GOOGLE_CLIENT_ID`). |
-| 403 | El email de Google no está verificado, no pertenece a un usuario registrado, la cuenta está desactivada/bloqueada o el usuario tiene rol `Administrador`. |
+| 403 | El email de Google no está verificado, la cuenta operativa está desactivada/bloqueada o la cuenta no está habilitada para operar en el portal (no pertenece a un usuario registrado o tiene rol sin acceso, como `Administrador`, devolviendo el mismo mensaje genérico sin distinguir el motivo). |
 | 503 | `GOOGLE_CLIENT_ID` no está configurado en el servidor o no se pudieron obtener los certificados públicos de Google. |
 
 ### POST /api/auth/logout

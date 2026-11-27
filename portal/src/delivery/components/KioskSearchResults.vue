@@ -4,7 +4,7 @@
  *
  * Muestra de forma destacada y legible a un brazo de distancia el nombre y apellido,
  * DNI, sector, tipo de menú y el estado de las 4 comidas del día (distinguiendo
- * con color, ícono y texto simultáneamente entre ``Autorizada pendiente``, ``Entregada``
+ * con color, ícono y texto simultáneamente entre ``Autorizada``, ``Ya entregada``
  * y ``No autorizada``), permitiendo incorporar o quitar personas para la operación de retiro.
  */
 import { TIPOS_COMIDA_KIOSCO } from '@/services/delivery'
@@ -114,7 +114,7 @@ function metaEstadoComida(estado) {
   if (estado === 'pendiente') {
     return {
       icono: '✓',
-      texto: 'Autorizada pendiente',
+      texto: 'Autorizada',
       clasesPastilla: 'border-emerald-300 bg-emerald-50 text-emerald-800',
       clasesCelda: 'border-emerald-300 bg-emerald-50/70 text-emerald-900',
     }
@@ -150,7 +150,7 @@ function metaEstadoComida(estado) {
         class="min-h-12 cursor-pointer rounded-lg border-2 border-emerald-700 bg-white px-3.5 py-2 text-sm font-extrabold text-emerald-700 transition-colors hover:bg-emerald-50 focus:ring-4 focus:ring-emerald-200 focus:outline-none"
         @click="emit('seleccionar-todas-pendientes')"
       >
-        Seleccionar pendientes de {{ nombreComidaSeleccionada }}
+        Seleccionar autorizadas sin retirar de {{ nombreComidaSeleccionada }}
       </button>
     </div>
 
