@@ -7,7 +7,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from app.controllers.api import api_bp
 from app.database.models.user import User
 from app.services.api.api_token import emitir_token, revocar_token
-from app.utils.api.decorators import MENSAJE_ROL, ROLES_API, token_required
+from app.utils.api.decorators import ROLES_API, token_required
 from app.utils.api.errors import api_error
 from app.services.api.google_auth import (
     GoogleNoDisponible,
@@ -77,7 +77,16 @@ def login():
     """Autentica con email y contraseña y emite un token Bearer.
 
     Es un endpoint público: ignora cualquier header Authorization y no
-    usa la sesión web (la API solo usa tokens, sin cookies).
+    usa la sesión web (la API solo usa tokens, sin cookies). Si la cuenta
+    pertenece a un rol sin acceso al portal (por ejemplo, Administrador),
+    responde 401 con el mismo mensaje que ante credenciales inválidas para
+    no revelar la validez de la cuenta ni su rol.
+
+    Returns:
+        Respuesta JSON: 200 con el token Bearer y el usuario; 400 si el
+        cuerpo es inválido; 401 si las credenciales son incorrectas o el
+        rol no tiene acceso al portal; 403 si la cuenta operativa está
+        desactivada.
     """
     cuerpo = request.get_json(silent=True)
     datos, errores = validar_login(cuerpo)
@@ -88,12 +97,12 @@ def login():
     if usuario is None or not check_password_hash(candidato, datos["password"]):
         current_app.logger.warning("Login de API rechazado: credenciales inválidas.")
         return api_error(401, _MENSAJE_CREDENCIALES)
+    if usuario.rol is None or usuario.rol.nombre not in ROLES_API:
+        current_app.logger.warning("Login de API rechazado: rol sin acceso.")
+        return api_error(401, _MENSAJE_CREDENCIALES)
     if not usuario.activo:
         current_app.logger.warning("Login de API rechazado: usuario bloqueado.")
         return api_error(403, _MENSAJE_BLOQUEADO)
-    if usuario.rol.nombre not in ROLES_API:
-        current_app.logger.warning("Login de API rechazado: rol sin acceso.")
-        return api_error(403, MENSAJE_ROL)
     current_app.logger.info("Login de API exitoso (usuario_id=%s).", usuario.id)
     return _respuesta_token(usuario)
 
@@ -109,8 +118,9 @@ def login_google():
     Returns:
         Respuesta JSON: 200 con el token Bearer y el usuario; 400 si falta
         el ID token; 401 si es inválido o está vencido; 403 si el email no
-        está verificado o el usuario no existe, está bloqueado o es
-        Administrador; 503 si la verificación no está disponible.
+        está verificado, la cuenta operativa está bloqueada o la cuenta no
+        está habilitada para operar en el portal; 503 si la verificación no
+        está disponible.
     """
     cuerpo = request.get_json(silent=True)
     datos, errores = validar_login_google(cuerpo)
