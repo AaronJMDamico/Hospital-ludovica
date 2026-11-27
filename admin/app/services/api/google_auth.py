@@ -16,11 +16,9 @@ _TOLERANCIA_RELOJ_SEGUNDOS = 10
 
 MENSAJE_EMAIL_NO_VERIFICADO = "El email de la cuenta de Google no está verificado."
 MENSAJE_NO_REGISTRADO = (
-    "La cuenta de Google no corresponde a un usuario registrado. "
-    "Solicitá el alta al Administrador."
+    "No fue posible iniciar sesión con esta cuenta de Google."
 )
 MENSAJE_BLOQUEADO = "Tu cuenta está desactivada. Contactá al administrador."
-MENSAJE_ROL_NO_OPERATIVO = "Tu rol no puede iniciar sesión con Google en el portal."
 
 # Transporte HTTP reutilizable para descargar los certificados públicos de Google.
 _transporte = google_requests.Request()
@@ -91,8 +89,10 @@ def obtener_usuario_operativo(claims: dict) -> User:
     """Obtiene el usuario operativo asociado a los claims de Google.
 
     No da de alta usuarios: el email verificado tiene que pertenecer a
-    un usuario ya registrado, activo y con un rol distinto de
-    Administrador.
+    un usuario ya registrado, activo y con un rol operativo habilitado en
+    ``ROLES_API``. Para cuentas inexistentes o con rol sin acceso al portal
+    (como Administrador) lanza el mismo mensaje genérico sin revelar la
+    validez de la cuenta ni su rol.
 
     Args:
         claims: Claims de un ID token ya verificado con ``verificar_id_token``.
@@ -101,18 +101,16 @@ def obtener_usuario_operativo(claims: dict) -> User:
         El ``User`` habilitado para recibir un token Bearer.
 
     Raises:
-        UsuarioGoogleRechazado: Si el email no está verificado, no existe
-            un usuario con ese email, la cuenta está bloqueada o el rol
-            es Administrador.
+        UsuarioGoogleRechazado: Si el email no está verificado, la cuenta no
+            está habilitada para operar en el portal (no existe o tiene rol
+            sin acceso) o la cuenta operativa está bloqueada.
     """
     email = claims.get("email")
     if claims.get("email_verified") is not True or not isinstance(email, str):
         raise UsuarioGoogleRechazado(MENSAJE_EMAIL_NO_VERIFICADO)
     usuario = User.find_by_email(email.strip().lower())
-    if usuario is None:
+    if usuario is None or usuario.rol is None or usuario.rol.nombre not in ROLES_API:
         raise UsuarioGoogleRechazado(MENSAJE_NO_REGISTRADO)
     if not usuario.activo:
         raise UsuarioGoogleRechazado(MENSAJE_BLOQUEADO)
-    if usuario.rol is None or usuario.rol.nombre not in ROLES_API:
-        raise UsuarioGoogleRechazado(MENSAJE_ROL_NO_OPERATIVO)
     return usuario
